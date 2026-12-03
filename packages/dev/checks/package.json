@@ -16,14 +16,14 @@
         "@hiero-hackers/automation-capabilities": "workspace:*",
         "@hiero-hackers/automation-core": "workspace:*",
         "@hiero-hackers/automation-testkit": "workspace:*",
-        "@types/node": "^24.19.2",
+        "@types/node": "^24.19.4",
         "ajv": "8.20.0",
-        "dependency-cruiser": "^18.7.2",
-        "jsdom": "^31.0.0",
-        "mermaid": "^12.3.0",
+        "dependency-cruiser": "^18.9.0",
+        "jsdom": "^31.0.1",
+        "mermaid": "^12.4.0",
         "tsx": "^4.23.15",
         "typescript": "^5.6.0",
-        "vitest": "^5.1.0",
+        "vitest": "^5.1.2",
         "yaml": "^2.9.1"
     }
 }

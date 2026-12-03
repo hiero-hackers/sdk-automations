@@ -32,11 +32,11 @@
         "@hiero-hackers/automation-testkit": "workspace:*",
         "@stryker-mutator/core": "^10.1.1",
         "@stryker-mutator/vitest-runner": "^10.1.1",
-        "@types/node": "^24.19.2",
+        "@types/node": "^24.19.4",
         "esbuild": "0.28.2",
-        "fast-check": "^4.10.2",
+        "fast-check": "^4.11.0",
         "tsx": "^4.23.15",
         "typescript": "^5.6.0",
-        "vitest": "^5.1.0"
+        "vitest": "^5.1.2"
     }
 }
