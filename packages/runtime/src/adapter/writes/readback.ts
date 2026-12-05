@@ -28,6 +28,7 @@ import {
     readChangesRequestedAt,
     readLastCommitAt,
     readPullRequestActivity,
+    readWorkingBy,
 } from "../reads/facts.js";
 import { readAssigneesOf } from "../reads/resolvers.js";
 import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.js";
@@ -272,6 +273,10 @@ export function createReadBack({
         }
         try {
             await sleep(ABSENCE_CONFIRMATION_GAP_MS);
+            // A timer keeps the monotonic clock, so the wall clock can read its second a millisecond short;
+            // the top-up is capped so a clock set back cannot stall the sweep.
+            const short = firstAt + ABSENCE_CONFIRMATION_GAP_MS - clock().getTime();
+            if (short > 0) await sleep(Math.min(short, ABSENCE_CONFIRMATION_GAP_MS));
         } catch {
             return "unknown";
         }
@@ -321,10 +326,10 @@ export function createReadBack({
         labels,
         item: readItem,
         changesRequested: changesRequestedOn,
-        pullRequestActivity: (item, working) =>
+        activity: (item, working, login) =>
             item.kind === "pullRequest"
                 ? readPullRequestActivity(reads, item.number, working)
-                : Promise.resolve({ ok: true, value: null }),
+                : readWorkingBy(reads, item.number, working, login),
         // The resolvers' reader, not a second one: assignees arrive whole on the item (6.9).
 
         assignees: (item) => readAssigneesOf(reads, item.number),
