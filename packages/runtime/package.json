@@ -30,8 +30,8 @@
     },
     "devDependencies": {
         "@hiero-hackers/automation-testkit": "workspace:*",
-        "@stryker-mutator/core": "^10.1.1",
-        "@stryker-mutator/vitest-runner": "^10.1.1",
+        "@stryker-mutator/core": "^10.2.0",
+        "@stryker-mutator/vitest-runner": "^10.2.0",
         "@types/node": "^24.19.5",
         "esbuild": "0.28.2",
         "fast-check": "^4.11.0",

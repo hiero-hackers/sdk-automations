@@ -27,8 +27,8 @@
     "devDependencies": {
         "@vitest/coverage-v8": "^5.1.2",
         "eslint": "^10.17.0",
-        "prettier": "^3.10.2",
-        "typescript-eslint": "^8.75.0"
+        "prettier": "^3.10.3",
+        "typescript-eslint": "^8.76.0"
     },
     "pnpm": {
         "overrides": {
