@@ -1497,3 +1497,89 @@ describe("describeChange — safety.md's exact item and value, pinned", () => {
         ).toBe("unlock issue: the thread has cooled");
     });
 });
+describe("assignment notice command rendering", () => {
+    const assigner = declareCapability({
+        ...declaration,
+        intents: ["assign"],
+    });
+
+    const assigning = (withHint: boolean): EngineCapability => ({
+        declaration: assigner as never,
+
+        async evaluate(facts: never): Promise<readonly AnyIntent[]> {
+            const o = facts as IssueFacts;
+
+            return [
+                intentFactory("triage", {
+                    repository: o.repository,
+                    item: o.item,
+                    observedAt: o.observedAt,
+                })({
+                    operation: "assign",
+                    desired: {
+                        login: "alice",
+                        notice: {
+                            topic: "alice",
+                            body: "You are assigned.",
+                            ...(withHint
+                                ? {
+                                      commandHint: {
+                                          command: "unassign" as const,
+                                          prefix: " To step away, comment ",
+                                      },
+                                  }
+                                : {}),
+                        },
+                    },
+                    cause: "claimRequested",
+                    explain: { summary: "Assigned the commenter." },
+                }),
+            ];
+        },
+    });
+
+    async function noticeFor(spelling: string, withHint = true) {
+        const config = configIn("active");
+
+        const decision = await decide(
+            { kind: "facts", facts: webhookIssue() },
+            {
+                ...config,
+                mappings: {
+                    ...config.mappings,
+                    commands: {
+                        ...config.mappings.commands,
+                        unassign: spelling,
+                    },
+                },
+            },
+            [assigning(withHint)],
+            externals,
+        );
+
+        expect(decision.approved).toHaveLength(1);
+
+        return decision.approved[0]!.intent.desired;
+    }
+
+    it.each(["/unassign", "/release"])(
+        "renders the configured unassign command %s",
+        async (spelling) => {
+            expect(await noticeFor(spelling)).toMatchObject({
+                notice: {
+                    topic: "alice",
+                    body: `You are assigned. To step away, comment \`${spelling}\`.`,
+                },
+            });
+        },
+    );
+
+    it("leaves the notice unchanged without a command hint", async () => {
+        expect(await noticeFor("/release", false)).toMatchObject({
+            notice: {
+                topic: "alice",
+                body: "You are assigned.",
+            },
+        });
+    });
+});

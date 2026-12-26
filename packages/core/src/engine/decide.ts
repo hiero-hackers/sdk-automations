@@ -153,10 +153,30 @@ async function orderingFor(
 }
 
 /**
- * The intent as the platform will act on it, with a comment's principal name
- * resolved into its handle. Here, so everything downstream reads the same bytes.
+ * Resolve configured command spellings and principal handles before
+ * downstream consumers read the intent.
  */
 function addressed(intent: AnyIntent, config: RepositoryConfig): AnyIntent {
+    if (intent.operation === "assign") {
+        const notice = intent.desired.notice;
+        if (notice === undefined || notice.commandHint === undefined) return intent;
+
+        const { command, prefix } = notice.commandHint;
+        const spelling = config.mappings.commands[command];
+
+        if (spelling === undefined) return intent;
+
+        const body = `${notice.body}${prefix}\`${spelling}\`.`;
+
+        return {
+            ...intent,
+            desired: {
+                ...intent.desired,
+                notice: { topic: notice.topic, body },
+            },
+        };
+    }
+
     if (intent.operation !== "postManagedComment") return intent;
     const body = addressManagedComment(
         intent.desired.body,

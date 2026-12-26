@@ -256,6 +256,11 @@ export type ManagedCommentKind = (typeof MANAGED_COMMENT_KINDS)[number];
 export interface ActNotice {
     readonly topic: string;
     readonly body: string;
+    /** A command hint resolved using the repository's configured spelling. */
+    readonly commandHint?: {
+        readonly command: "unassign";
+        readonly prefix: string;
+    };
 }
 
 /**
