@@ -22,7 +22,7 @@ export function claimed(login: string, canRelease: boolean): string {
 /** The holders are named, not mentioned: the refusal is for the commenter alone. */
 export function alreadyClaimed(login: string, holders: readonly string[]): string {
     const named = holders.map((holder) => inert(`@${holder}`)).join(", ");
-    return `Hi ${mentions([login])} — this issue is already assigned to ${named}, so it cannot be claimed. Try again when it has no assignees.`;
+    return `Hi ${mentions([login])}, this issue is already assigned to ${named}. Try again when it has no assignees.`;
 }
 
 /** The next step: triage ends with `ready` and the claim can follow; otherwise the rule's own condition. */
@@ -33,7 +33,7 @@ const nextStep = (carried: readonly MappableMeaning[], otherwise: string): strin
 
 /** A claim refused by the `notClaimableWhen` meanings the issue carries. */
 export function deniedBy(login: string, carried: readonly MappableMeaning[]): string {
-    return `Hi ${mentions([login])} — this issue cannot be claimed while it is marked ${listed(carried, "and")}.${nextStep(carried, "Try again when those restrictions are lifted.")}`;
+    return `Hi ${mentions([login])}, this issue cannot be claimed while it is marked ${listed(carried, "and")}.${nextStep(carried, "Try again when the team removes the restriction.")}`;
 }
 
 /** A claim refused because the issue carries none of the `claimableOnlyWhen` meanings. */
@@ -42,13 +42,13 @@ export function notYetClaimable(
     required: readonly MappableMeaning[],
     carried: readonly MappableMeaning[],
 ): string {
-    return `Hi ${mentions([login])} — only an issue marked ${listed(required, "or")} can be claimed in this repository, and this one is not yet.${nextStep(carried, "Try again when it has a required label.")}`;
+    return `Hi ${mentions([login])}, only an issue marked ${listed(required, "or")} can be claimed here.${nextStep(carried, "Try again once the team adds a required label.")}`;
 }
 
 /** A claim refused at `maxOpen`, counting only the assignments `capIgnores` leaves in. */
 export function atCap(login: string, held: number, limit: number, canRelease: boolean): string {
     const assignments = held === 1 ? "1 open assignment" : `${String(held)} open assignments`;
-    return `Hi ${mentions([login])} — you already have ${assignments}, and this repository's limit is ${String(limit)}. Try again when you are below the limit.${stepAway(canRelease)}`;
+    return `Hi ${mentions([login])}, you already have ${assignments}, and this repository's limit is ${String(limit)}. Try again when you are below the limit.${stepAway(canRelease)}`;
 }
 
 /** Rewrites the claim notice in place, so it tells the whole story: claimed, then released. */

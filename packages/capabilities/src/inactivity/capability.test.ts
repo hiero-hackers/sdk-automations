@@ -821,6 +821,16 @@ describe("what pauses or ends a ladder", () => {
         });
 
         expect(await decide(conflicted)).toEqual([]);
+        const pull = pullRecord({
+            position: {
+                kind: "conflict",
+                positions: ["needsRevision", "readyToMerge"],
+                blocked: false,
+                closedBy: null,
+                ignored: [],
+            },
+        });
+        expect(await decide(pull)).toEqual([]);
     });
 
     /** The closed item is the platform's stop: this ladder never sees one (D59). */

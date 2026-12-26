@@ -404,7 +404,7 @@ describe("claims, refusals and releases", () => {
             "postManagedComment",
         ]);
         expect(noticeOf(refused.intents, "maintainer").body).toContain(
-            "@maintainer — you already have 1 open assignment, and this repository's limit is 1",
+            "@maintainer, you already have 1 open assignment, and this repository's limit is 1",
         );
         expect(refused.queries()).toEqual(["isAutomationActor", "assigneesOf", "openAssignments"]);
 
@@ -519,7 +519,7 @@ describe("the order of the guards", () => {
             view,
         );
         expect(noticeOf(denied.intents).body).toBe(
-            "Hi @alice — this issue cannot be claimed while it is marked `awaitingTriage`. Try again after the team finishes triage.",
+            "Hi @alice, this issue cannot be claimed while it is marked `awaitingTriage`. Try again after the team finishes triage.",
         );
 
         const accepted = await run(comment("assign", "alice", { meaning: "ready" }), {}, view);
@@ -542,7 +542,7 @@ describe("the order of the guards", () => {
         it("tells the commenter it is already claimed when someone else holds it", async () => {
             const taken = await run(unclaimable, { holders: ["bob"] }, view);
             expect(noticeOf(taken.intents).body).toBe(
-                "Hi @alice — this issue is already assigned to @\u200bbob, so it cannot be claimed. Try again when it has no assignees.",
+                "Hi @alice, this issue is already assigned to @\u200bbob. Try again when it has no assignees.",
             );
 
             const free = await run(unclaimable, { holders: [] }, view);
@@ -582,7 +582,7 @@ describe("the switches, the guard and the lists", () => {
 
         const notYet = await run(atGate, {}, viewWith({ claimableOnlyWhen: ["ready"] }));
         expect(noticeOf(notYet.intents).body).toBe(
-            `Hi @alice — only an issue marked \`ready\` can be claimed in this repository, and this one is not yet. ${next}`,
+            `Hi @alice, only an issue marked \`ready\` can be claimed here. ${next}`,
         );
 
         const elsewhere = await run(
@@ -598,7 +598,7 @@ describe("the switches, the guard and the lists", () => {
             viewWith({ notClaimableWhen: ["blocked", "awaitingTriage"] }),
         );
         expect(noticeOf(paused.intents).body).toBe(
-            "Hi @alice — this issue cannot be claimed while it is marked `blocked`. Try again when those restrictions are lifted.",
+            "Hi @alice, this issue cannot be claimed while it is marked `blocked`. Try again when the team removes the restriction.",
         );
     });
 
@@ -607,7 +607,7 @@ describe("the switches, the guard and the lists", () => {
 
         const refused = await run(comment("assign"), {}, view);
         expect(noticeOf(refused.intents).body).toBe(
-            "Hi @alice — only an issue marked `ready`, `inProgress` or `awaitingTriage` can be claimed in this repository, and this one is not yet. Try again when it has a required label.",
+            "Hi @alice, only an issue marked `ready`, `inProgress` or `awaitingTriage` can be claimed here. Try again once the team adds a required label.",
         );
 
         const accepted = await run(
@@ -621,7 +621,7 @@ describe("the switches, the guard and the lists", () => {
     it("names every holder of the issue, and pings none of them", async () => {
         const refused = await run(comment("assign"), { holders: ["bob", "carol", "dave"] });
         expect(noticeOf(refused.intents).body).toBe(
-            "Hi @alice — this issue is already assigned to @\u200bbob, @\u200bcarol, @\u200bdave, so it cannot be claimed. Try again when it has no assignees.",
+            "Hi @alice, this issue is already assigned to @\u200bbob, @\u200bcarol, @\u200bdave. Try again when it has no assignees.",
         );
 
         const accepted = await run(comment("assign"), { holders: [] });
@@ -725,7 +725,7 @@ describe("the switches, the guard and the lists", () => {
             view,
         );
         expect(noticeOf(refused.intents).body).toBe(
-            "Hi @alice — this issue cannot be claimed while it is marked `blocked` and `awaitingTriage`. Try again after the team finishes triage.",
+            "Hi @alice, this issue cannot be claimed while it is marked `blocked` and `awaitingTriage`. Try again after the team finishes triage.",
         );
 
         const accepted = await run(comment("assign", "alice", { meaning: "ready" }), {}, view);

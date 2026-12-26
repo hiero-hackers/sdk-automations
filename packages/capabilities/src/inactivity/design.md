@@ -28,13 +28,13 @@ Pull request reminder, naming its reason (one per reapable state):
 > working on it, otherwise the pull request will be closed on
 > **2026-11-07**.
 
-Pull request close, naming the reason it closed for and the way back:
+When the Action closes a draft, the author sees this message.
 
 > This pull request was closed: it has been in **draft** without development activity for 60 days.
 > Want to keep going? Push your changes and ask a maintainer to reopen it.
 
-The close's own reason, which the act's change carries, stays `This pull request was closed after
-60 days of inactivity.`: rewording it would void every warning already standing.
+The stored reason stays `This pull request was closed after 60 days of inactivity.`
+Changing it would invalidate existing warnings.
 
 A level with no `reap` block reminds in the same words and promises nothing, because nothing
 follows:
@@ -143,10 +143,9 @@ Never acts on maintainer staleness or paused work:
 - a bot assignee, always; with `exemptBots: true`, a pull request a bot opened too. A bot is a login
   with GitHub's `[bot]` suffix, and an author that cannot be judged skips the evaluation
 
-An exemption that holds back a reminder or a release is recorded, never silent: one
-`capabilityExempted` row naming the rule (`exemptBlocked`, `exemptMaintainers`, `exemptBots`) and
-what it held back, which the job summary gathers into one table (D252). Only where it held
-something back: a blocked issue no clock has reached records nothing. No comment is posted.
+If a rule prevents a reminder, release or closure, the summary names the rule and the
+action it prevented (D252). No comment is posted. A blocked issue that is too recent for
+a reminder has nothing to report.
 
 ```mermaid
 flowchart LR
@@ -222,10 +221,10 @@ left alone.
 | Review flips a PR `needsReview` → `needsRevision` | its clock starts; the reverse flip stops it |
 | pr-dashboard labels a failing PR `needsRevision` | the reaper's clock runs on it — detection is composed, not duplicated |
 | Item gains the `blocked` meaning mid-cycle | all clocks pause, including linked PRs |
-| A blocked issue or pull request past its reminder | nothing posted; one `capabilityExempted` row names `exemptBlocked` and what it held back |
-| A blocked issue no clock has reached | nothing recorded — an exemption is counted only where it held something back |
+| A blocked issue or pull request past its reminder | the summary names `exemptBlocked` and the action it prevented |
+| A blocked issue before its reminder is due | no exemption recorded |
 | A listed maintainer or a bot author past the reminder | the same row, naming `exemptMaintainers` or `exemptBots` |
-| A close lands | its notice names the reason it closed for and how to come back |
+| The Action closes a pull request | the notice explains why and how to ask for it to be reopened |
 | Draft PR marked ready for review, no `needsRevision` | leaves the reapable state; its clock stops |
 | Two assignees, one recent | only the stale one is released |
 | Issue gains an open linked PR | the issue ladder falls silent; the PR ladder governs |
