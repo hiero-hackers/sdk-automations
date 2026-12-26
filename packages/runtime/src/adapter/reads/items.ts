@@ -407,17 +407,32 @@ export async function readChangesRequestedAt(
     );
     if (!read.ok) return read;
 
-    // Each reviewer's standing request; `null` once their latest decision is not one.
-    const standing = new Map<string, Date | null>();
+    // Outstanding requests by login. Only the latest anonymous request can affect the result.
+    const standing = new Map<string | null, Date>();
     for (const entry of read.value) {
         const state = field(entry, "state");
-        const login = field(field(entry, "user"), "login");
-        if (typeof state !== "string" || typeof login !== "string") {
+        const user = field(entry, "user");
+        const login = user === null ? null : (field(user, "login") ?? undefined);
+        if (typeof state !== "string" || (login !== null && typeof login !== "string")) {
             return unreadable(`#${String(number)} reviews: a review was unreadable`);
         }
-        if (!DECIDING_REVIEW_STATES.has(state)) continue;
+        if (!DECIDING_REVIEW_STATES.has(state)) {
+            if (login !== null || state === "COMMENTED" || state === "PENDING") continue;
+            return unreadable(`#${String(number)} reviews: a review was unreadable`);
+        }
+        // A review id identifies a review, not its author. A later anonymous approval or
+        // dismissal might belong to the same person as a standing request, or to someone else.
+        if (login === null) {
+            const id = field(entry, "id");
+            if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) {
+                return unreadable(`#${String(number)} reviews: a review was unreadable`);
+            }
+            if (state !== "CHANGES_REQUESTED" && standing.has(null)) {
+                return unreadable(`#${String(number)} reviews: the reviewer was unknown`);
+            }
+        }
         if (state !== "CHANGES_REQUESTED") {
-            standing.set(login, null);
+            standing.delete(login);
             continue;
         }
         const at = instant(field(entry, "submitted_at"));

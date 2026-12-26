@@ -720,6 +720,83 @@ describe("the review group — the three reads protocol 6.9 confirmed", () => {
         });
     });
 
+    const deleted = (id: number, state: string, at: string) => ({
+        id,
+        state,
+        user: null,
+        submitted_at: at,
+    });
+
+    it("keeps the latest anonymous request when an account named ghost approves", async () => {
+        const reviews = {
+            "/pulls/34/reviews": json([
+                deleted(1, "CHANGES_REQUESTED", "2026-08-25T00:00:00Z"),
+                deleted(2, "CHANGES_REQUESTED", "2026-08-26T00:00:00Z"),
+                deleted(3, "COMMENTED", "2026-08-26T01:00:00Z"),
+                deleted(4, "PENDING", "2026-08-26T02:00:00Z"),
+                review("ghost", "APPROVED", "2026-08-27T00:00:00Z"),
+            ]),
+        };
+        await expect(readChangesRequestedAt(context(reviews), 34)).resolves.toEqual({
+            ok: true,
+            value: new Date("2026-08-26T00:00:00Z"),
+        });
+    });
+
+    it.each(["APPROVED", "DISMISSED"])(
+        "cannot tell whose request an anonymous %s would clear",
+        async (state) => {
+            const reviews = {
+                "/pulls/34/reviews": json([
+                    deleted(1, "CHANGES_REQUESTED", "2026-08-26T00:00:00Z"),
+                    deleted(2, state, "2026-08-27T00:00:00Z"),
+                ]),
+            };
+            await expect(readChangesRequestedAt(context(reviews), 34)).resolves.toEqual({
+                ok: false,
+                detail: "#34 reviews: the reviewer was unknown",
+            });
+        },
+    );
+
+    it("does not act on a request followed by an unknown anonymous state", async () => {
+        const reviews = {
+            "/pulls/34/reviews": json([
+                deleted(1, "CHANGES_REQUESTED", "2026-08-26T00:00:00Z"),
+                deleted(2, "approved", "2026-08-27T00:00:00Z"),
+            ]),
+        };
+        await expect(readChangesRequestedAt(context(reviews), 34)).resolves.toEqual({
+            ok: false,
+            detail: "#34 reviews: a review was unreadable",
+        });
+    });
+
+    it("reads a dismissed anonymous review as no standing request", async () => {
+        const reviews = {
+            "/pulls/34/reviews": json([deleted(1, "DISMISSED", "2026-08-26T00:00:00Z")]),
+        };
+        await expect(readChangesRequestedAt(context(reviews), 34)).resolves.toEqual({
+            ok: true,
+            value: null,
+        });
+    });
+
+    it.each([
+        { id: 1, user: {} },
+        { id: 1, user: { login: null } },
+        { user: null },
+        { id: 0, user: null },
+        { id: 1.5, user: null },
+        { id: Number.MAX_SAFE_INTEGER + 1, user: null },
+    ])("refuses an unreadable reviewer or review id %j", async (entry) => {
+        const reviews = { "/pulls/34/reviews": json([{ ...entry, state: "APPROVED" }]) };
+        await expect(readChangesRequestedAt(context(reviews), 34)).resolves.toEqual({
+            ok: false,
+            detail: "#34 reviews: a review was unreadable",
+        });
+    });
+
     it("refuses an undated change request rather than guessing when it stood", async () => {
         const undated = {
             "/pulls/34/reviews": json([{ state: "CHANGES_REQUESTED", user: { login: "linus" } }]),
