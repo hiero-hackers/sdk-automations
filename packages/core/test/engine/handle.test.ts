@@ -209,6 +209,8 @@ describe("decide contains the sentinel", () => {
             expect.objectContaining({
                 code: "capabilityExempted",
                 severity: "notice",
+                subject: { kind: "capability", capability: "triage" },
+                summary: "Exempt.",
                 detail: ["why"],
             }),
         ]);

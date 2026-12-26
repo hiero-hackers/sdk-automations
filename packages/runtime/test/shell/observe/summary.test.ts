@@ -141,6 +141,7 @@ describe("the job summary", () => {
             capabilities: [exempting],
         });
         const text = renderSummary(store, run, outcome);
+        expect(text).toContain("| triageQueue | notice | capabilityExempted |");
         expect(text).toContain(
             [
                 "### Left alone by an exemption",
@@ -641,7 +642,7 @@ describe("appendSummary", () => {
             { repository, eventName: "schedule", runUrl: null },
             outcome,
         );
-        expect(text).not.toContain("exited non-zero");
+        expect(text).toBe("## o/r: schedule (idle)\n\n");
         expect(annotations(outcome)).toEqual([]);
         store.close();
     });
