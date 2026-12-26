@@ -10,14 +10,16 @@ function listed(meanings: readonly MappableMeaning[], conjunction: "and" | "or")
     return rest.length === 0 ? last : `${rest.join(", ")} ${conjunction} ${last}`;
 }
 
-/** Only a repository that releases on request is told how to. */
-const stepAway = (canRelease: boolean): string =>
-    canRelease ? " If you need to step away, comment this repository's unassign command." : "";
-
 /** The claim, confirmed to the commenter it was made for. */
-export function claimed(login: string, canRelease: boolean): string {
-    return `✅ Hi ${mentions([login])} — you are assigned to this issue. Thank you for picking it up!${stepAway(canRelease)}`;
+export function claimed(login: string) {
+    return `✅ Hi ${mentions([login])} — you are assigned to this issue. Thank you for picking it up!`;
 }
+
+/** The platform supplies the repository's configured command spelling. */
+export const releaseHint = {
+    command: "unassign",
+    prefix: " If you need to step away, comment ",
+} as const;
 
 /** The holders are named, not mentioned: the refusal is for the commenter alone. */
 export function alreadyClaimed(login: string, holders: readonly string[]): string {

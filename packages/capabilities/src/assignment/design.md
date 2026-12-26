@@ -10,7 +10,7 @@ and tells the contributor what they can do next (D253). The notice topic is the 
 Claim accepted, with the `unassign` block on:
 
 > ✅ Hi @alice — you are assigned to this issue. Thank you for picking it up! If you need to step
-> away, comment this repository's unassign command.
+> away, comment `/unassign`.
 
 Claim accepted, with the `unassign` block off:
 
@@ -58,8 +58,10 @@ Released, someone else still assigned or `autoAssign` off:
 
 > @alice claimed this issue and has since been unassigned at their request.
 
-No sentence prints a command's spelling: the view carries mapped names only (contract.md §2), so a
-comment says "this repository's unassign command". A meaning is named, never its label.
+The capability view carries mapped names only (contract.md §2). When unassignment is enabled,
+the claim confirmation includes a command hint that the engine resolves using the repository's
+configured unassign command. For example, a repository mapping `unassign` to `/release` displays
+`/release` in the confirmation. A meaning is named, never its label.
 
 ## What the config looks like
 
