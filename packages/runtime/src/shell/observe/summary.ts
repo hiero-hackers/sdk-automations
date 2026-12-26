@@ -84,6 +84,22 @@ const named = (event: ShellEvent): string =>
         ? `${event.event} (${event.event === "deliveryCompleted" ? event.kind : event.reason})`
         : event.event;
 
+/** Every exemption the run's items recorded, in one table, so work a rule held back is counted (D252). */
+function exemptionSection(
+    store: Store,
+    repository: RepositoryRef,
+    items: readonly ItemRef[],
+): string[] {
+    const rows = items.flatMap((item) =>
+        store.ledger
+            .decisionsOn(repository, item)
+            .filter(({ code }) => code === EXEMPTED)
+            .map(({ capability, detail }) => row([spelled(item), capability, detail])),
+    );
+    if (rows.length === 0) return [];
+    return ["### Left alone by an exemption", "", ...table(["item", "capability", "rule"], rows)];
+}
+
 /** One item's heading and tables, or nothing when no decision and no effect names it. */
 function itemSection(store: Store, repository: RepositoryRef, item: ItemRef): string[] {
     const decisions = store.ledger.decisionsOn(repository, item);
@@ -103,22 +119,6 @@ function itemSection(store: Store, repository: RepositoryRef, item: ItemRef): st
             effects.map((effectId) => row([effectId, standing(store, effectId)])),
         ),
     ];
-}
-
-/** Every exemption the run's items recorded, in one table, so work a rule held back is counted (D252). */
-function exemptionSection(
-    store: Store,
-    repository: RepositoryRef,
-    items: readonly ItemRef[],
-): string[] {
-    const rows = items.flatMap((item) =>
-        store.ledger
-            .decisionsOn(repository, item)
-            .filter(({ code }) => code === EXEMPTED)
-            .map(({ capability, detail }) => row([spelled(item), capability, detail])),
-    );
-    if (rows.length === 0) return [];
-    return ["### Left alone by an exemption", "", ...table(["item", "capability", "rule"], rows)];
 }
 
 export function renderSummary(store: Store, run: SummaryRun, outcome: RunOutcome): string {

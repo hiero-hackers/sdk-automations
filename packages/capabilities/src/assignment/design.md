@@ -42,7 +42,7 @@ Refused — the issue carries none of the `claimableOnlyWhen` meanings (two or m
 Refused — at the cap, with the `unassign` block on:
 
 > Hi @alice, you already have 2 open assignments, and this repository's limit is 2. Try again
-> when you are below the limit. If you need to step away, comment this repository's unassign command.
+> when you are below the limit. You can release an assignment with this repository's unassign command.
 
 Refused — at the cap, with the `unassign` block off:
 

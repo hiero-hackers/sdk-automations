@@ -667,14 +667,18 @@ describe("the switches, the guard and the lists", () => {
         const claimed = await run(comment("assign"), {}, offering);
         expect(noticeOf(claimed.intents).body).toContain("this repository's unassign command");
         const capped = await run(comment("assign"), { open: open(1) }, offering);
-        expect(noticeOf(capped.intents).body).toContain("this repository's unassign command");
+        expect(noticeOf(capped.intents).body).toContain(
+            "You can release an assignment with this repository's unassign command.",
+        );
     });
 
     it("tells a capped commenter with no release command what frees a claim", async () => {
         const quiet = viewWith({ maxOpen: 1 }, { enabled: false });
         const capped = await run(comment("assign"), { open: open(1) }, quiet);
 
-        expect(noticeOf(capped.intents).body).toContain("Try again when you are below the limit.");
+        expect(noticeOf(capped.intents).body).toBe(
+            "Hi @alice, you already have 1 open assignment, and this repository's limit is 1. Try again when you are below the limit.",
+        );
     });
 
     it("offers the claim back after a release only where claims are on", async () => {

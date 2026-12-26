@@ -48,7 +48,10 @@ export function notYetClaimable(
 /** A claim refused at `maxOpen`, counting only the assignments `capIgnores` leaves in. */
 export function atCap(login: string, held: number, limit: number, canRelease: boolean): string {
     const assignments = held === 1 ? "1 open assignment" : `${String(held)} open assignments`;
-    return `Hi ${mentions([login])}, you already have ${assignments}, and this repository's limit is ${String(limit)}. Try again when you are below the limit.${stepAway(canRelease)}`;
+    const release = canRelease
+        ? " You can release an assignment with this repository's unassign command."
+        : "";
+    return `Hi ${mentions([login])}, you already have ${assignments}, and this repository's limit is ${String(limit)}. Try again when you are below the limit.${release}`;
 }
 
 /** Rewrites the claim notice in place, so it tells the whole story: claimed, then released. */
