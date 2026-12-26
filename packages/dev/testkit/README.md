@@ -9,12 +9,10 @@ it extends. `history(name)` is a real repository's items cut at one instant, pul
 the lab's `history.ts` (protocol 7.1), and `seedsOf` makes them a world, so a replayed sweep can be
 held to what the live one wrote.
 
-The world pages a list by `per_page` and `page` with a `Link` header, and matches a label name
-without regard to case, keeping the repository's spelling, as GitHub does. The rest of GitHub's rough
-edges are set by the test that wants them: a seeded `locked` item refuses comments with 403,
-`transfer(n)` makes every route to an item answer 301, and `losesWriteReply` applies a write but
-answers 502. [`rough-edges.test.ts`](../../runtime/test/shell/compose/rough-edges.test.ts) runs the Action
-through each of them.
+The test world paginates lists and preserves the repository's spelling of labels.
+Set `locked` to refuse comments with 403 or call `transfer(n)` to return 301 for that item.
+To simulate a lost reply, use `losesWriteReply`. The write succeeds but the caller sees 502.
+See the [Action tests](../../runtime/test/shell/compose/rough-edges.test.ts) for examples.
 
 **A fixture is reached through the module, never through a path.** `capture("issues.opened.json")`
 and `WEBHOOK_CAPTURES`, never a URL assembled from another package. Stryker's sandbox is the mutated
