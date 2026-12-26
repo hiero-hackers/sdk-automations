@@ -22,18 +22,18 @@ export function claimed(login: string, canRelease: boolean): string {
 /** The holders are named, not mentioned: the refusal is for the commenter alone. */
 export function alreadyClaimed(login: string, holders: readonly string[]): string {
     const named = holders.map((holder) => inert(`@${holder}`)).join(", ");
-    return `Hi ${mentions([login])} — this issue is already assigned to ${named}, so it cannot be claimed.`;
+    return `Hi ${mentions([login])} — this issue is already assigned to ${named}, so it cannot be claimed. Try again when it has no assignees.`;
 }
 
-/** An issue still at the gate has a next step: triage ends with `ready`, and the claim can follow. */
-const inTriage = (carried: readonly MappableMeaning[]): string =>
+/** The next step: triage ends with `ready` and the claim can follow; otherwise the rule's own condition. */
+const nextStep = (carried: readonly MappableMeaning[], otherwise: string): string =>
     carried.includes("awaitingTriage")
-        ? " It is in the triage queue; once the team marks it ready, it can be claimed."
-        : "";
+        ? " Try again after the team finishes triage."
+        : ` ${otherwise}`;
 
 /** A claim refused by the `notClaimableWhen` meanings the issue carries. */
 export function deniedBy(login: string, carried: readonly MappableMeaning[]): string {
-    return `Hi ${mentions([login])} — this issue cannot be claimed while it is marked ${listed(carried, "and")}.${inTriage(carried)}`;
+    return `Hi ${mentions([login])} — this issue cannot be claimed while it is marked ${listed(carried, "and")}.${nextStep(carried, "Try again when those restrictions are lifted.")}`;
 }
 
 /** A claim refused because the issue carries none of the `claimableOnlyWhen` meanings. */
@@ -42,20 +42,20 @@ export function notYetClaimable(
     required: readonly MappableMeaning[],
     carried: readonly MappableMeaning[],
 ): string {
-    return `Hi ${mentions([login])} — only an issue marked ${listed(required, "or")} can be claimed in this repository, and this one is not yet.${inTriage(carried)}`;
+    return `Hi ${mentions([login])} — only an issue marked ${listed(required, "or")} can be claimed in this repository, and this one is not yet.${nextStep(carried, "Try again when it has a required label.")}`;
 }
 
 /** A claim refused at `maxOpen`, counting only the assignments `capIgnores` leaves in. */
 export function atCap(login: string, held: number, limit: number, canRelease: boolean): string {
     const assignments = held === 1 ? "1 open assignment" : `${String(held)} open assignments`;
-    const release = canRelease
-        ? " Release one with this repository's unassign command, and you can claim this issue."
-        : "";
-    return `Hi ${mentions([login])} — you already have ${assignments}, and this repository's limit is ${String(limit)}.${release}`;
+    return `Hi ${mentions([login])} — you already have ${assignments}, and this repository's limit is ${String(limit)}. Try again when you are below the limit.${stepAway(canRelease)}`;
 }
 
 /** Rewrites the claim notice in place, so it tells the whole story: claimed, then released. */
-export function released(login: string, othersRemain: boolean): string {
-    const next = othersRemain ? "" : " The issue is open for anyone to pick up.";
+export function released(login: string, othersRemain: boolean, canClaim: boolean): string {
+    const next =
+        !othersRemain && canClaim
+            ? " To request this issue again, comment this repository's assign command."
+            : "";
     return `${mentions([login])} claimed this issue and has since been unassigned at their request.${next}`;
 }
