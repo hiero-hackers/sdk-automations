@@ -9,6 +9,11 @@ it extends. `history(name)` is a real repository's items cut at one instant, pul
 the lab's `history.ts` (protocol 7.1), and `seedsOf` makes them a world, so a replayed sweep can be
 held to what the live one wrote.
 
+The test world paginates lists and preserves the repository's spelling of labels.
+Set `locked` to refuse comments with 403 or call `transfer(n)` to return 301 for that item.
+To simulate a lost reply, use `losesWriteReply`. The write succeeds but the caller sees 502.
+See the [Action tests](../../runtime/test/shell/compose/rough-edges.test.ts) for examples.
+
 **A fixture is reached through the module, never through a path.** `capture("issues.opened.json")`
 and `WEBHOOK_CAPTURES`, never a URL assembled from another package. Stryker's sandbox is the mutated
 package's own directory, so a fixture read by path from above it is simply absent when the mutants
