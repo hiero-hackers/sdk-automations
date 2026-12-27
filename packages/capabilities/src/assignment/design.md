@@ -51,8 +51,8 @@ Refused — at the cap, with the `unassign` block off:
 
 Released, nobody else assigned, with the `autoAssign` block on:
 
-> @alice claimed this issue and has since been unassigned at their request. To request this
-> issue again, comment this repository's assign command.
+> @alice claimed this issue and has since been unassigned at their request. You can request
+> this issue again with the repository's assign command when it is open for claims.
 
 Released, someone else still assigned or `autoAssign` off:
 

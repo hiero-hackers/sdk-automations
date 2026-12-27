@@ -19,7 +19,7 @@ import {
 } from "@hiero-hackers/automation-core/author";
 import type { LadderContext } from "./context.js";
 import type { InactivityDeclaration, IssueLadderFacts } from "./declaration.js";
-import { exemptedAsBlocked, exemptedAssignee } from "./exemptions.js";
+import { exemptedAsBlocked, exemptedAssignee, heldBack } from "./exemptions.js";
 import {
     exemptAsBlocked,
     exemptLogin,
@@ -55,36 +55,32 @@ async function onIssueLadder(
     ladder: Ladder,
     context: LadderContext,
 ): Promise<readonly IntentFor<InactivityDeclaration>[]> {
-    const stale = await contributorsPastReminder(facts, ladder, context);
-    if (stale.length === 0) return [];
-    if (exemptAsBlocked(facts, context.settings)) {
-        exemptedAsBlocked(context.platform, stale.map(staleness));
-        return [];
-    }
-    return stale.map(({ assignee, clock }) =>
-        reaps(ladder)
-            ? release(context, assignee, clock, ladder)
-            : remind(context, assignee, clock, ladder),
-    );
-}
-
-/** The human assignees whose own clock passed the reminder, minus listed maintainers, each recorded. */
-async function contributorsPastReminder(
-    facts: IssueLadderFacts,
-    ladder: Ladder,
-    context: LadderContext,
-): Promise<readonly StaleAssignee[]> {
     const stale: StaleAssignee[] = [];
     for (const assignee of await people(context.platform, facts.assignees)) {
         const clock = assigneeClock(assignee, context.observedAt);
-        if (clock.idleHours < ladder.remindAfter) continue;
-        if (exemptLogin(assignee.login, context.settings)) {
-            exemptedAssignee(context.platform, assignee.login, staleness({ assignee, clock }));
-        } else {
-            stale.push({ assignee, clock });
-        }
+        if (clock.idleHours >= ladder.remindAfter) stale.push({ assignee, clock });
     }
-    return stale;
+    if (stale.length === 0) return [];
+
+    const action = heldBack(ladder, "release");
+    if (exemptAsBlocked(facts, context.settings)) {
+        exemptedAsBlocked(context.platform, action, ...stale.map(staleness));
+        return [];
+    }
+    const intents: IntentFor<InactivityDeclaration>[] = [];
+    for (const person of stale) {
+        const { assignee, clock } = person;
+        if (exemptLogin(assignee.login, context.settings)) {
+            exemptedAssignee(context.platform, assignee.login, action, staleness(person));
+            continue;
+        }
+        intents.push(
+            reaps(ladder)
+                ? release(context, assignee, clock, ladder)
+                : remind(context, assignee, clock, ladder),
+        );
+    }
+    return intents;
 }
 
 const staleness = ({ assignee, clock }: StaleAssignee): string =>

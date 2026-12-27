@@ -22,7 +22,7 @@ import {
 } from "@hiero-hackers/automation-core/author";
 import type { InactivitySettings, LadderContext } from "./context.js";
 import type { InactivityDeclaration, PullLadderFacts } from "./declaration.js";
-import { exemptedAsBlocked, exemptedAuthor, type AuthorExemption } from "./exemptions.js";
+import { exemptedAsBlocked, exemptedAuthor, heldBack, type AuthorExemption } from "./exemptions.js";
 import {
     exemptAsBlocked,
     exemptLogin,
@@ -106,14 +106,15 @@ async function onPullRequestLadder(
     clock: Clock,
     context: LadderContext,
 ): Promise<readonly IntentFor<InactivityDeclaration>[]> {
+    const action = heldBack(reapable, "closure");
     const stale = `stale in ${reapable.reason}, idle ${lasting(clock.idleHours)}`;
     if (exemptAsBlocked(facts, context.settings)) {
-        exemptedAsBlocked(context.platform, [stale]);
+        exemptedAsBlocked(context.platform, action, stale);
         return [];
     }
     const exemption = await authorExemption(facts.author, context);
     if (exemption !== null) {
-        exemptedAuthor(context.platform, exemption, facts.author, stale);
+        exemptedAuthor(context.platform, exemption, facts.author, action, stale);
         return [];
     }
 

@@ -58,7 +58,7 @@ export function atCap(login: string, held: number, limit: number, canRelease: bo
 export function released(login: string, othersRemain: boolean, canClaim: boolean): string {
     const next =
         !othersRemain && canClaim
-            ? " To request this issue again, comment this repository's assign command."
+            ? " You can request this issue again with the repository's assign command when it is open for claims."
             : "";
     return `${mentions([login])} claimed this issue and has since been unassigned at their request.${next}`;
 }

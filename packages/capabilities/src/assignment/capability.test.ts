@@ -382,7 +382,7 @@ describe("claims, refusals and releases", () => {
         const holder = await run(comment("unassign", "alice"), { holders: ["alice"] });
         expectRelease(holder.intents);
         expect(noticeOf(holder.intents).body).toContain(
-            "@alice claimed this issue and has since been unassigned at their request. To request this issue again, comment this repository's assign command.",
+            "@alice claimed this issue and has since been unassigned at their request. You can request this issue again with the repository's assign command when it is open for claims.",
         );
     });
 

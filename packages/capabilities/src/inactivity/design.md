@@ -8,30 +8,29 @@ One reminder, one action; each names the reason, the fix, and the date.
 
 Issue reminder:
 
-> ⏰ Hi @alice — you are assigned to this issue, but there is no pull request after 30 days. Still
+> Hi @alice, we found no open pull request linked to your issue after 30 days. Still
 > working on it? Comment `/working` to let us know development is active, otherwise this
 > assignment will be released on **2026-09-21**.
 
 Issue release:
 
-> This assignment was released after 60 days of inactivity. There is no linked open pull request. To
-> resume work, ask a maintainer about reassignment.
+> This assignment was released after 60 days of inactivity. The sweep found no linked open pull request.
+> To resume work, ask a maintainer about reassignment.
 
 Pull request reminder, naming its reason (one per reapable state):
 
-> ⏰ Hi @alice — this pull request has had **changes requested** without development activity for
+> Hi @alice, this pull request has had **changes requested** without development activity for
 > 30 days. Push a commit or comment `/working` to let us know you are working on it, otherwise
 > the pull request will be closed on **2026-11-07**.
 
-> ⏰ Hi @alice — this pull request has carried the **status: changes requested** label without
-> development activity for 30 days. Push a commit or comment `/working` to let us know you are
-> working on it, otherwise the pull request will be closed on
-> **2026-11-07**.
+> Hi @alice, this pull request has been marked for revision without development activity for
+> 30 days. Push a commit or comment `/working` to let us know you are working on it, otherwise
+> the pull request will be closed on **2026-11-07**.
 
 When the Action closes a draft, the author sees this message.
 
-> This pull request was closed: it has been in **draft** without development activity for 60 days.
-> Want to keep going? Push your changes and ask a maintainer to reopen it.
+> We closed this pull request because it has been in **draft** without development activity
+> for 60 days. Want to keep going? Push your changes and ask a maintainer to reopen it.
 
 The stored reason stays `This pull request was closed after 60 days of inactivity.`
 Changing it would invalidate existing warnings.
@@ -39,7 +38,7 @@ Changing it would invalidate existing warnings.
 A level with no `reap` block reminds in the same words and promises nothing, because nothing
 follows:
 
-> ⏰ Hi @alice — you are assigned to this issue, but there is no pull request after 30 days. Still
+> Hi @alice, we found no open pull request linked to your issue after 30 days. Still
 > working on it? Comment `/working` to let us know development is active.
 
 ## What the config looks like
@@ -143,9 +142,10 @@ Never acts on maintainer staleness or paused work:
 - a bot assignee, always; with `exemptBots: true`, a pull request a bot opened too. A bot is a login
   with GitHub's `[bot]` suffix, and an author that cannot be judged skips the evaluation
 
-If a rule prevents a reminder, release or closure, the summary names the rule and the
-action it prevented (D252). No comment is posted. A blocked issue that is too recent for
-a reminder has nothing to report.
+Once a reminder is due, the summary names the exemption and says whether the repository
+only sends reminders or can also release an assignment or close a pull request after grace
+(D252). The exemption check cannot tell whether a prior warning has expired. A pause on
+the whole item takes precedence over individual exemptions. No comment is posted.
 
 ```mermaid
 flowchart LR
