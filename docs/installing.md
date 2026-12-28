@@ -20,7 +20,8 @@ A workflow in an open pull request does not run for your repository; merge it fi
 ## What the permissions grant
 
 The workflow's `permissions` block gives the run `contents: read`, `issues: write` and
-`pull-requests: write`, plus `actions: read` to find the sweep's cursor, and nothing else. That is
+`pull-requests: write`, plus `actions: read` to find the sweep's cursor and to see whether
+pull-request runs are refused, and nothing else. That is
 the ceiling: whatever the configuration says, the run cannot write anywhere those do not reach. Do
 not widen it.
 
@@ -32,9 +33,30 @@ yourself. By rule, a release is tagged only from a commit the sandbox conformanc
 
 ## Why there is no checkout step
 
-The Action reads your configuration through the API, so it never needs your code. The workflow
-runs on `pull_request_target`, which carries this repository's token; a checkout there would run a
-fork's code with that token. Never add one.
+The Action reads your configuration through the API, so it never needs your code. Never add a
+checkout: under the pull-request trigger below, it would run a fork's code with this repository's
+token.
+
+## Pull requests
+
+The example has no pull-request trigger. The hourly sweep reads every open pull request, so the
+dashboard and the configuration report arrive within the hour of a push, not on it.
+
+To act on a pull request as it changes, add the trigger to the workflow's `on:` block:
+
+```yaml
+  # zizmor: ignore[dangerous-triggers] no checkout: the Action reads the configuration through the API
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed, labeled, unlabeled]
+```
+
+On a public repository GitHub
+[refuses that event by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
+Allow it first, or every pull-request run ends as a startup failure: under **Settings → Actions →
+Policies**, for the repository or its organization, add a policy that allows `pull_request_target`
+for `.github/workflows/sdk-automations.yml`. A private or internal repository needs no policy.
+Either way the sweep still handles every pull request, and says in its job summary when it finds
+the runs refused.
 
 ## Arming writes
 
@@ -69,7 +91,8 @@ cannot write fails the run.
 
 The first active sweep acts on everything already open, not only on what arrives next: the
 dashboard comments on and labels every open pull request, defining any label the repository lacks
-at the spelling in force, and the inactivity ladders start on every stale assignment and every
+at the spelling in force, the configuration report lands on every open pull request that changes
+`sdk-automations.yml`, and the inactivity ladders start on every stale assignment and every
 reapable pull request at once.
 
 ## Rolling back

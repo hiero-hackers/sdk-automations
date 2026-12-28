@@ -137,6 +137,7 @@ describe("the job summary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         const text = renderSummary(store, run, outcome);
@@ -161,6 +162,35 @@ describe("the job summary", () => {
         expect(text).toContain("did not arm writes");
         expect(annotations(outcome)[0]).toMatch(/^::notice::/);
         expect(annotations(outcome)).toHaveLength(1);
+        store.close();
+    });
+
+    it("says pull-request runs are refused, as a warning, and only notes them where unconfirmed", () => {
+        const store = runStore();
+        const swept = (pullRequestEvents: RunOutcome["pullRequestEvents"]): RunOutcome => ({
+            kind: "sweep",
+            events: [],
+            items: [],
+            effects: [],
+            modeLowered: false,
+            configAbsent: false,
+            pullRequestEvents,
+            exitCode: 0,
+        });
+        const run = runOf();
+        const refused = renderSummary(store, run, swept("refused"));
+        const unconfirmed = renderSummary(store, run, swept("unconfirmed"));
+        const handled = "pull requests are handled on the sweep, up to one interval late.";
+
+        expect(refused).toContain("GitHub is refusing this workflow's `pull_request_target` runs");
+        expect(refused).toContain(`Until one allows it, ${handled}`);
+        expect(unconfirmed).toContain("This repository is public");
+        expect(unconfirmed).toContain(`If it does, ${handled}`);
+        expect(renderSummary(store, run, swept(null))).not.toContain("pull_request_target");
+        expect(annotations(swept("refused"))).toEqual([
+            expect.stringMatching(/^::warning::GitHub is refusing this workflow's/),
+        ]);
+        expect(annotations(swept("unconfirmed"))).toEqual([]);
         store.close();
     });
 
@@ -349,6 +379,7 @@ describe("the machine-readable rows", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         expect(rowLines(store, repository, idle)).toEqual([]);
@@ -430,6 +461,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 1,
         };
         const text = renderSummary(
@@ -470,6 +502,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         const text = renderSummary(
@@ -509,6 +542,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         const text = renderSummary(
@@ -530,6 +564,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 1,
         };
         const repository = { owner: "o", repo: "r" } as const;
@@ -562,6 +597,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 1,
         };
         const repository = { owner: "o", repo: "r" } as const;
@@ -589,6 +625,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: true,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         const repository = { owner: "o", repo: "r" } as const;
@@ -617,6 +654,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         expect(renderSummary(store, run, rejected)).toContain(
@@ -648,6 +686,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         const repository = { owner: "o", repo: "r" } as const;
@@ -677,6 +716,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         const repository = { owner: "o", repo: "r" } as const;
@@ -704,6 +744,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 1,
         };
         const repository = { owner: "o", repo: "r" } as const;
@@ -747,6 +788,7 @@ describe("appendSummary", () => {
             ],
             modeLowered: false,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 0,
         };
         expect(annotations(outcome)).toEqual([
@@ -773,6 +815,7 @@ describe("appendSummary", () => {
             effects: [],
             modeLowered: true,
             configAbsent: false,
+            pullRequestEvents: null,
             exitCode: 1,
         };
         expect(annotations(outcome)).toEqual([

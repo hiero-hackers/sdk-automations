@@ -70,12 +70,29 @@ const ROUTES: Record<string, unknown> = {
     "": { full_name: "scrubbed-1/scrubbed-2", default_branch: "main", private: false },
     "/issues": items,
     "/issues/12/timeline": [{ event: "assigned", assignee: { login: "ada" }, created_at: UPDATED }],
-    "/issues/34/timeline": [{ event: "assigned", assignee: { login: "ada" }, created_at: UPDATED }],
+    "/issues/34/timeline": [
+        {
+            event: "assigned",
+            actor: { login: "ada", type: "User" },
+            assignee: { login: "ada" },
+            created_at: UPDATED,
+        },
+    ],
     "/issues/12/comments": [],
     "/issues/34/comments": [],
-    "/pulls/34": { draft: false, created_at: UPDATED },
+    "/pulls/34": { number: 34, draft: false, created_at: UPDATED, head: { sha: "b".repeat(40) } },
     "/pulls/34/reviews": [],
-    "/pulls/34/commits": [{ commit: { committer: { date: UPDATED } } }],
+    "/pulls/34/commits": [
+        {
+            sha: "b".repeat(40),
+            parents: [],
+            commit: {
+                message: "Change the configuration",
+                committer: { date: UPDATED },
+                verification: { verified: false },
+            },
+        },
+    ],
     "/issues/37": {
         number: 37,
         state: "open",
@@ -90,6 +107,8 @@ const ROUTES: Record<string, unknown> = {
     "/issues/38/timeline": [],
     "/pulls/38": { number: 38, mergeable: true, head: { sha: "a".repeat(40) } },
     "/pulls/38/files": [{ filename: "sdk-automations.yml", status: "modified" }],
+    "/pulls/34/files": [{ filename: "sdk-automations.yml", status: "modified" }],
+    "/actions/workflows/refused.yml/runs": { workflow_runs: [{ conclusion: "startup_failure" }] },
     "/pulls/38/commits": [
         {
             sha: "a".repeat(40),

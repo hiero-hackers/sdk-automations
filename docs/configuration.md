@@ -122,9 +122,10 @@ Every block inherits it.
 |---|---|
 | `inactivity` | an idle clock that started earlier starts on that day, so an old assignment is reminded a full `remindAfter` later and released a full `reap.after` later; none is exempt |
 | `prDashboard` | a pull request neither opened nor pushed to since that day gets no dashboard and no label, until its next push |
-| `triageQueue`, `assignment`, `configReport` | nothing: they act on events, so only a `since` still in the future holds them back |
+| `configReport` | a pull request neither opened nor pushed to since that day gets no report, until its next push |
+| `triageQueue`, `assignment` | nothing: they act on events, so only a `since` still in the future holds them back |
 
-A pull request `prDashboard` leaves alone is recorded as `beforeSince`, and the job summary counts
+A pull request `prDashboard` or `configReport` leaves alone is recorded as `beforeSince`, and the job summary counts
 those per capability ("14 older items left alone") instead of listing them. A label or an edit does
 not bring one in; a push does. A dashboard posted before you set `since` stops being refreshed on a
 pull request nobody has pushed to since that day, until the next push. Every idle clock older than

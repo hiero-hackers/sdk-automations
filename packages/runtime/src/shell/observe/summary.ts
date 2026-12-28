@@ -24,6 +24,11 @@ const LOWERED =
     "The configuration asked for `active`; it was decided as `dry-run` because the workflow did not arm writes.";
 const ABSENT =
     "No `sdk-automations.yml` at the default branch: nothing is enabled, so nothing was decided.";
+const ON_THE_SWEEP = "pull requests are handled on the sweep, up to one interval late";
+const PULL_REQUEST_EVENTS = {
+    refused: `GitHub is refusing this workflow's \`pull_request_target\` runs: on a public repository the event needs an Actions policy. Until one allows it, ${ON_THE_SWEEP}.`,
+    unconfirmed: `This repository is public, where GitHub refuses \`pull_request_target\` runs unless an Actions policy allows them. If it does, ${ON_THE_SWEEP}.`,
+} as const;
 
 /** One table cell: backslashes first, then the pipe, so no input can close the cell. */
 const cell = (value: string | number | null): string =>
@@ -171,6 +176,9 @@ export function renderSummary(store: Store, run: SummaryRun, outcome: RunOutcome
     const lines = [`## ${owner}/${repo}: ${run.eventName} (${outcome.kind})${link}`, ""];
     if (outcome.modeLowered) lines.push(LOWERED, "");
     if (outcome.configAbsent) lines.push(ABSENT, "");
+    if (outcome.pullRequestEvents !== null) {
+        lines.push(PULL_REQUEST_EVENTS[outcome.pullRequestEvents], "");
+    }
     const items = distinct(outcome.items);
     const read = items.map((item) => rowsOf(store, run.repository, item));
     const silent = read.filter(
@@ -208,13 +216,16 @@ const effectLine = (effect: EffectOutcome): string =>
     `${effect.capability} ${effect.operation} ${spelled(effect.item)} ${effect.outcome}` +
     (effect.code === null ? "" : ` ${effect.code}`);
 
-/** One command per applied or refused effect, per failure and per reason nothing was decided; one for a lowered mode or an absent file. */
+/** One command per applied or refused effect, per failure and per reason nothing was decided; one for a lowered mode, an absent file or refused pull-request runs. */
 export function annotations(outcome: RunOutcome): string[] {
     const detail = (event: ShellEvent): string =>
         detailOf(event) === "" ? "" : ` ${detailOf(event)}`;
     return [
         ...(outcome.modeLowered ? [command("notice", LOWERED)] : []),
         ...(outcome.configAbsent ? [command("warning", ABSENT)] : []),
+        ...(outcome.pullRequestEvents === "refused"
+            ? [command("warning", PULL_REQUEST_EVENTS.refused)]
+            : []),
         ...outcome.effects.flatMap((effect) => {
             const level = LEVEL[effect.outcome];
             return level === undefined ? [] : [command(level, effectLine(effect))];

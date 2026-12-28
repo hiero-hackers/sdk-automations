@@ -9,6 +9,11 @@ export { githubMintInstallationToken, type GitHubMintOptions } from "./client/mi
 export { githubConfigSource, type GitHubConfigSourceOptions } from "./reads/config.js";
 export { createResolverSource, type ResolverSourceOptions } from "./reads/resolvers.js";
 export {
+    pullRequestRunsOf,
+    type PullRequestRuns,
+    type PullRequestRunsOptions,
+} from "./reads/pull-request-runs.js";
+export {
     CONFIRMED_SWEEP_READS,
     createFactsReader,
     GROUP_READS,

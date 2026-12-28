@@ -16,6 +16,7 @@ import {
 import {
     UNREAD,
     type AssigneeClock,
+    type CommitAttestation,
     type Facts,
     type PullRequestFacts,
     type ResolverAnswer,
@@ -178,6 +179,16 @@ export function latestOf(instants: readonly (Date | null)[]): Date | null {
         if (instant !== null && (newest === null || instant.getTime() > newest.getTime())) {
             newest = instant;
         }
+    }
+    return newest;
+}
+
+/** When its author last touched a pull request: its opening or its newest commit (D255). */
+export function lastTouched(openedAt: Date, commits: readonly CommitAttestation[]): Date {
+    let newest = openedAt;
+    for (const { committedAt } of commits) {
+        // Stryker disable next-line EqualityOperator: at a tie the kept and the replacing Date are equal values.
+        if (committedAt.getTime() > newest.getTime()) newest = committedAt;
     }
     return newest;
 }

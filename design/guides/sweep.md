@@ -63,7 +63,9 @@ An issue then costs its timeline page, and its comments page where
 the repository maps a `working` spelling: two, or one without. A pull request costs five, in this order:
 the timeline, the comments, the reviews, the pull request, the commits — four without `working`. The
 timeline and the pull request are each read once an item and folded twice, so no group pays for a
-page another group already asked for. At the fleet design point (fifty repositories, twenty open
+page another group already asked for. `configReport` adds one file-list read to each pull
+request, and the commits read to one that changes `sdk-automations.yml` (D256). At the fleet
+design point (fifty repositories, twenty open
 items each) that is a thousand items an hour at the default cadence.
 
 That is the cold price, and it is paid once. A firing over a list nothing has touched sends the list
@@ -102,7 +104,7 @@ is untouched.
 | --- | --- | --- | --- |
 | triageQueue | New issue, welcome on, locking off | 2 | 0 |
 | prDashboard | All checks on, one signed commit and one assigned linked issue | 5 | 1 |
-| configReport | PR changes sdk-automations.yml, proposed config is valid | 5 | 0 |
+| configReport | PR changes sdk-automations.yml, proposed config is valid | 6 | 0 |
 | assignment | `/assign` on an unclaimed issue, under `maxOpen` | 4 | 0 |
 
 The two dashboard commit checks share one commits read. A claim reads the issue's assignees and

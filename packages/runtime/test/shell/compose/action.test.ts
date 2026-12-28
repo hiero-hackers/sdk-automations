@@ -219,6 +219,19 @@ describe("the runner's environment, at its edges", () => {
         expect(parsed.run.deliveryId).toBe(deliveryIdOf("42", "1"));
     });
 
+    it("reads the workflow's file name off the ref the runner gives, and none where it gives none", () => {
+        const workflowOf = (ref: string | undefined) => {
+            const parsed = parseActionEnvironment({ ...ENVIRONMENT, GITHUB_WORKFLOW_REF: ref });
+            return parsed.ok ? parsed.run.workflow : undefined;
+        };
+        expect(workflowOf("octo/repo/.github/workflows/automation.yml@refs/heads/main")).toBe(
+            "automation.yml",
+        );
+        expect(workflowOf(undefined)).toBeNull();
+        expect(workflowOf("octo/repo/automation.yml@refs/heads/main")).toBeNull();
+        expect(workflowOf("octo/repo/.github/workflows/nested/a.yml@refs/heads/main")).toBeNull();
+    });
+
     it("keeps no sweep cursor unless the workflow names a file for it", () => {
         const cursorOf = (spelled: string | undefined) => {
             const parsed = parseActionEnvironment({
@@ -565,6 +578,84 @@ mappings:
         expect(outcome.kind).toBe("sweep");
         expect(outcome.exitCode).toBe(0);
         expect(kinds(outcome.events)).toContain("sweepFinished");
+        store.close();
+    });
+
+    /** The sweep is what reaches a pull request whose events GitHub never starts a run for (D256). */
+    it("reports on a swept pull request that changes the configuration", async () => {
+        const github = scriptedGitHub({
+            now: () => START,
+            config: () => configFor("configReport"),
+        });
+        const store = runStore();
+        await runAction(runOf({ eventName: "schedule" }), {
+            payload: Buffer.from("{}"),
+            store,
+            clock: () => START,
+            log: () => undefined,
+        });
+        expect(
+            github.calls
+                .filter(({ path }) => path.includes("/pulls/34"))
+                .map(
+                    ({ path, status }) => `${path.replace(/^.*\/pulls\/34/, "")} ${String(status)}`,
+                ),
+        ).toEqual([" 200", "/files 200", " 304", "/commits 200"]);
+        expect(
+            store.ledger
+                .decisionsOn(REPOSITORY, { kind: "pullRequest", number: 34 })
+                .filter(({ code }) => code === "wouldApply")
+                .map(({ capability }) => capability),
+        ).toEqual(["configReport"]);
+        store.close();
+    });
+
+    /** The sweep is read first; the two reads about the runs come last, from the same allowance. */
+    it("says after the sweep that a public repository's pull-request runs are refused", async () => {
+        const github = scriptedGitHub({
+            now: () => START,
+            config: () => configFor("configReport"),
+        });
+        const store = runStore();
+        const outcome = await runAction(runOf({ eventName: "schedule", workflow: "refused.yml" }), {
+            payload: Buffer.from("{}"),
+            store,
+            clock: () => START,
+            log: () => undefined,
+        });
+        expect(outcome.kind).toBe("sweep");
+        expect(outcome.pullRequestEvents).toBe("refused");
+        expect(
+            github.calls.slice(-2).map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, "")),
+        ).toEqual(["", "/actions/workflows/refused.yml/runs"]);
+        store.close();
+    });
+
+    it("leaves a public repository's pull-request runs unconfirmed where it may not read them", async () => {
+        scriptedGitHub({ now: () => START, config: () => configFor("prDashboard") });
+        const store = runStore();
+        const outcome = await runAction(runOf({ eventName: "schedule", workflow: "unread.yml" }), {
+            payload: Buffer.from("{}"),
+            store,
+            clock: () => START,
+            log: () => undefined,
+        });
+        expect(outcome.pullRequestEvents).toBe("unconfirmed");
+        store.close();
+    });
+
+    it("asks nothing about pull-request runs when no enabled capability hears a pull request", async () => {
+        const github = scriptedGitHub({ now: () => START, config: () => configFor("inactivity") });
+        const store = runStore();
+        const outcome = await runAction(runOf({ eventName: "schedule", workflow: "refused.yml" }), {
+            payload: Buffer.from("{}"),
+            store,
+            clock: () => START,
+            log: () => undefined,
+        });
+        expect(outcome.kind).toBe("sweep");
+        expect(outcome.pullRequestEvents).toBeNull();
+        expect(github.calls.map(({ path }) => path)).not.toContain("/repos/scrubbed-1/scrubbed-2");
         store.close();
     });
 

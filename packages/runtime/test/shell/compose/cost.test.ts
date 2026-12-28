@@ -202,6 +202,7 @@ describe("installation cost through the composed client and reader", () => {
                 "/pulls/38/files",
                 "/pulls/38",
                 "/contents/sdk-automations.yml",
+                "/pulls/38/commits",
                 "/issues/38/timeline",
             ],
         },

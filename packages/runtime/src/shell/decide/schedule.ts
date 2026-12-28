@@ -35,6 +35,20 @@ export function wantsSweeping(
     );
 }
 
+/** Does this repository enable a capability a pull-request event wakes? */
+export function hearsPullRequests(
+    config: RepositoryConfig,
+    capabilities: readonly EngineCapability[],
+): boolean {
+    return capabilities.some(
+        ({ declaration }) =>
+            config.capabilities[declaration.name]?.enabled === true &&
+            declaration.triggers.some(
+                (trigger) => trigger.kind === "event" && trigger.event === "pull_request",
+            ),
+    );
+}
+
 /** One enabled capability a sweep would wake: `only` when no event wakes it either. */
 export interface IdleSchedule {
     readonly name: string;

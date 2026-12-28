@@ -38,11 +38,14 @@ import {
     factsFor,
     OBSERVED_AT,
     REPOSITORY,
+    sweptPullRequest,
     webhookPullRequest,
 } from "@hiero-hackers/automation-core/author/testing";
 
 const ITEM = { kind: "pullRequest", number: 12 } as const;
 const REVISION = "sha256:abcdef012345";
+const OPENED = new Date("2026-07-01T08:00:00.000Z");
+const COMMITTED = new Date("2026-07-03T08:00:00.000Z");
 
 /** The declarations a proposed document is judged against: the real ones. */
 const KNOWN: readonly AdmittedCapability[] = [
@@ -62,6 +65,7 @@ const pullRequest = (state: Partial<WorkItemState<PrMeaning>>) =>
         configReportDeclaration,
         webhookPullRequest({
             item: ITEM,
+            readiness: { draft: false, openedAt: OPENED },
             position: {
                 kind: "position",
                 state: { meaning: null, blocked: false, closedBy: null, ...state },
@@ -89,9 +93,36 @@ const externals = (resolve: ResolverSource): Externals => ({
 const parsed = (text: string): ConfigResult =>
     parseConfigDocument(text, { revision: revisionOf(text), knownCapabilities: KNOWN });
 
-/** A resolver source answering with one proposed document. */
-const proposing = (text: string): ResolverSource =>
-    answering({ ok: true, value: { touched: true, revision: REVISION, result: parsed(text) } });
+const commit = (committedAt: Date) => ({
+    sha: "a1b2c3d",
+    summary: "chore: change the configuration",
+    signedOff: true,
+    verified: true,
+    committedAt,
+    merge: false,
+});
+
+const RATE_LIMITED = {
+    ok: false,
+    reason: "rateLimited",
+    detail: "secondary rate limit on this installation",
+} as const;
+
+/** A resolver source answering with one proposed document, and with the commits that carry it. */
+const proposing = (
+    text: string,
+    commits: unknown = { ok: true, value: [commit(COMMITTED)] },
+    asked: string[] = [],
+): ResolverSource => {
+    const proposed = {
+        ok: true,
+        value: { touched: true, revision: REVISION, result: parsed(text) },
+    };
+    return (async (query: string) => {
+        asked.push(query);
+        return await Promise.resolve(query === "configAtHead" ? proposed : commits);
+    }) as ResolverSource;
+};
 
 /** The one comment body this capability asked for. */
 async function bodyFor(text: string): Promise<string> {
@@ -162,13 +193,7 @@ describe("configReport", () => {
     });
 
     it("reads an unanswerable resolver as unknown, never as an untouched file", async () => {
-        const { facts, handle, platform } = probe(
-            answering({
-                ok: false,
-                reason: "rateLimited",
-                detail: "secondary rate limit on this installation",
-            }),
-        );
+        const { facts, handle, platform } = probe(answering(RATE_LIMITED));
 
         await expect(configReport.evaluate(facts, view(), platform)).rejects.toBeDefined();
         expect(handle.skipped).toBe(true);
@@ -229,6 +254,7 @@ describe("configReport", () => {
                 desired: { kind: "summary", body: expect.any(String) },
                 claims: { meaningsPresent: [], meaningsAbsent: [], closed: false },
                 cause: { cause: "pullRequestChangesConfiguration", observedAt: OBSERVED_AT },
+                touchedAt: COMMITTED,
                 explanation: {
                     capability: "configReport",
                     summary: "Reported what this pull request's sdk-automations.yml would mean.",
@@ -236,6 +262,61 @@ describe("configReport", () => {
                 },
                 grace: null,
                 idempotencyKey: expect.any(String),
+            },
+        ]);
+    });
+
+    /** The sweep is what reaches a pull request whose events never arrive. */
+    it("reports on a swept pull request exactly as on a delivered one", async () => {
+        const swept = factsFor(
+            configReportDeclaration,
+            sweptPullRequest({ item: ITEM, readiness: { draft: false, openedAt: OPENED } }),
+        );
+        const delivered = probe(proposing(CLEAN));
+
+        const onSweep = await configReport.evaluate(
+            swept,
+            view(),
+            handleFor(configReportDeclaration, swept, proposing(CLEAN)),
+        );
+        const onEvent = await configReport.evaluate(delivered.facts, view(), delivered.platform);
+
+        expect(onSweep.map((intent) => intent.desired)).toEqual(
+            onEvent.map((intent) => intent.desired),
+        );
+        expect(onSweep).toHaveLength(1);
+    });
+
+    /** The file's `since` judges the touch, so the intent states it and is not keyed by it (D255). */
+    it("dates the comment at the newest commit, or at the opening when that is later", async () => {
+        const asked: string[] = [];
+        const stale = new Date("2026-06-01T00:00:00.000Z");
+        const pushed = probe(proposing(CLEAN, undefined, asked));
+        const opened = probe(proposing(CLEAN, { ok: true, value: [commit(stale)] }));
+
+        const [late] = await configReport.evaluate(pushed.facts, view(), pushed.platform);
+        const [early] = await configReport.evaluate(opened.facts, view(), opened.platform);
+
+        expect(asked).toEqual(["configAtHead", "commitAttestations"]);
+        expect(late?.touchedAt).toEqual(COMMITTED);
+        expect(early?.touchedAt).toEqual(OPENED);
+        expect(early?.idempotencyKey).toBe(late?.idempotencyKey);
+    });
+
+    it("dates the comment from the opening when the commits cannot be read, and says so", async () => {
+        const { facts, handle, platform } = probe(proposing(CLEAN, RATE_LIMITED));
+
+        const intents = await configReport.evaluate(facts, view(), platform);
+
+        expect(intents.map((intent) => intent.touchedAt)).toEqual([OPENED]);
+        expect(handle.explanations).toEqual([
+            {
+                capability: "configReport",
+                summary: "Dated the pull request from its opening: its commits could not be read.",
+                detail: [
+                    "resolver reason: rateLimited",
+                    "secondary rate limit on this installation",
+                ],
             },
         ]);
     });
@@ -550,6 +631,36 @@ capabilities:
                 operation: "postManagedComment",
             },
         ]);
+    });
+
+    /** A sweep is dated now, so the touch is what holds an older pull request back (D255). */
+    it("leaves alone a pull request nobody touched since the file's since", async () => {
+        const decided = async (since: string) => {
+            const file = parseConfig(
+                {
+                    schemaVersion: 2,
+                    mode: "active",
+                    since,
+                    capabilities: { configReport: { enabled: true } },
+                },
+                { revision: "rev-since", knownCapabilities: [configReportDeclaration] },
+            );
+            if (!file.ok) throw new Error("the configuration is invalid");
+            return await decide(
+                { kind: "facts", facts: pullRequest({}) as Facts },
+                file.config,
+                [toEngine(configReport)],
+                externals(proposing(CLEAN)),
+            );
+        };
+
+        const older = await decided("2026-07-04");
+        const newer = await decided("2026-07-03");
+
+        expect(older.approved).toEqual([]);
+        expect(older.report.findings.map((finding) => finding.code)).toContain("beforeSince");
+        expect(newer.approved).toHaveLength(1);
+        expect(newer.report.findings.map((finding) => finding.code)).not.toContain("beforeSince");
     });
 
     /** The renderer is total over whatever the resolver's answer carried. */
@@ -880,17 +991,20 @@ mappings:
         });
     });
 
-    /** The narrow shape again, with the three lists the trigger implies filled in. */
-    it("declares one event trigger, one resolver, one comment and no group", () => {
+    /** The narrow shape again, with the lists the event trigger implies filled in. */
+    it("declares the event and the sweep, the readiness group, two resolvers and one comment", () => {
         expect(configReport.declaration).toEqual({
             name: "configReport",
-            triggers: [{ kind: "event", event: "pull_request" }],
+            triggers: [
+                { kind: "event", event: "pull_request" },
+                { kind: "schedule", description: "hourly recheck of every open pull request" },
+            ],
             settings: CONFIG_REPORT_SETTINGS,
             requiredMappings: {},
             labels: [],
             facts: ["pullRequest"],
-            needs: { issue: [], pullRequest: [] },
-            resolvers: ["configAtHead"],
+            needs: { issue: [], pullRequest: ["readiness"] },
+            resolvers: ["configAtHead", "commitAttestations"],
             intents: ["postManagedComment"],
         });
     });

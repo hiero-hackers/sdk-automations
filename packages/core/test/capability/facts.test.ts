@@ -24,6 +24,7 @@ import {
     isPaused,
     ISSUE_EDGES,
     lasting,
+    lastTouched,
     latestOf,
     meaningsOf,
     mentions,
@@ -391,6 +392,22 @@ describe("the clocks", () => {
         // The second is older than the first: the loop must keep what it has
         // rather than take whatever it saw last.
         expect(latestOf([ago(10), ago(30)])).toEqual(ago(10));
+    });
+
+    it("dates a pull request's last touch at its opening or its newest commit, whichever is later", () => {
+        const commit = (committedAt: Date) => ({
+            sha: "a1",
+            summary: "one",
+            signedOff: true,
+            verified: true,
+            committedAt,
+            merge: false,
+        });
+        expect(lastTouched(ago(20), [])).toEqual(ago(20));
+        expect(lastTouched(ago(20), [commit(ago(30)), commit(ago(5)), commit(ago(9))])).toEqual(
+            ago(5),
+        );
+        expect(lastTouched(ago(20), [commit(ago(30)), commit(ago(25))])).toEqual(ago(20));
     });
 });
 
