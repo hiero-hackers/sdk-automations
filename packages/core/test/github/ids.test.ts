@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { asDeliveryGuid, asDeliveryRecordId } from "../../src/github/ids.js";
 
 /**
