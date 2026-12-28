@@ -281,6 +281,9 @@ where the label is one act among several lists the positions it may set, like pr
 | `readyToMerge` | Approved, awaiting merge | `status: ready to merge` | `#006b75` Approved and waiting to merge |
 | `blocked` | Paused by a human — the App reads this and never sets it | `status: blocked` | `#b60205` Paused by a person; every clock waits |
 
+To pause an issue or pull request, add the label mapped to `blocked`. The Action leaves
+the item alone until someone removes the label. Only people can set it (D79, D251).
+
 Rules: a label must be a non-empty string, and no two meanings may share one. The duplicate check
 ignores case and surrounding spaces, but the label is otherwise used **exactly as written** — it has
 to match your real GitHub label character for character.

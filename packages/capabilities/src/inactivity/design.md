@@ -8,34 +8,37 @@ One reminder, one action; each names the reason, the fix, and the date.
 
 Issue reminder:
 
-> ⏰ Hi @alice — you are assigned to this issue, but there is no pull request after 30 days. Still
+> Hi @alice, we found no open pull request linked to your issue after 30 days. Still
 > working on it? Comment `/working` to let us know development is active, otherwise this
 > assignment will be released on **2026-09-21**.
 
 Issue release:
 
-> This assignment was released after 60 days of inactivity. The issue is open for anyone to pick
-> up — you are welcome to `/assign` it again when you have capacity.
+> This assignment was released after 60 days of inactivity. The sweep found no linked open pull request.
+> To resume work, ask a maintainer about reassignment.
 
 Pull request reminder, naming its reason (one per reapable state):
 
-> ⏰ Hi @alice — this pull request has had **changes requested** without development activity for
+> Hi @alice, this pull request has had **changes requested** without development activity for
 > 30 days. Push a commit or comment `/working` to let us know you are working on it, otherwise
 > the pull request will be closed on **2026-11-07**.
 
-> ⏰ Hi @alice — this pull request has carried the **status: changes requested** label without
-> development activity for 30 days. Push a commit or comment `/working` to let us know you are
-> working on it, otherwise the pull request will be closed on
-> **2026-11-07**.
+> Hi @alice, this pull request has been marked for revision without development activity for
+> 30 days. Push a commit or comment `/working` to let us know you are working on it, otherwise
+> the pull request will be closed on **2026-11-07**.
 
-Pull request close:
+When the Action closes a draft, the author sees this message.
 
-> This pull request was closed after 60 days of inactivity.
+> We closed this pull request because it has been in **draft** without development activity
+> for 60 days. Want to keep going? Push your changes and ask a maintainer to reopen it.
+
+The stored reason stays `This pull request was closed after 60 days of inactivity.`
+Changing it would invalidate existing warnings.
 
 A level with no `reap` block reminds in the same words and promises nothing, because nothing
 follows:
 
-> ⏰ Hi @alice — you are assigned to this issue, but there is no pull request after 30 days. Still
+> Hi @alice, we found no open pull request linked to your issue after 30 days. Still
 > working on it? Comment `/working` to let us know development is active.
 
 ## What the config looks like
@@ -139,6 +142,11 @@ Never acts on maintainer staleness or paused work:
 - a bot assignee, always; with `exemptBots: true`, a pull request a bot opened too. A bot is a login
   with GitHub's `[bot]` suffix, and an author that cannot be judged skips the evaluation
 
+Once a reminder is due, the summary names the exemption and says whether the repository
+only sends reminders or can also release an assignment or close a pull request after grace
+(D252). The exemption check cannot tell whether a prior warning has expired. A pause on
+the whole item takes precedence over individual exemptions. No comment is posted.
+
 ```mermaid
 flowchart LR
     S["schedule → issue and pull-request facts"] --> X{"blocked, or PR awaiting review: needsReview with no change request outstanding, or ready-for-review without needsRevision?"}
@@ -213,6 +221,10 @@ left alone.
 | Review flips a PR `needsReview` → `needsRevision` | its clock starts; the reverse flip stops it |
 | pr-dashboard labels a failing PR `needsRevision` | the reaper's clock runs on it — detection is composed, not duplicated |
 | Item gains the `blocked` meaning mid-cycle | all clocks pause, including linked PRs |
+| A blocked issue or pull request past its reminder | the summary names `exemptBlocked` and the action it prevented |
+| A blocked issue before its reminder is due | no exemption recorded |
+| A listed maintainer or a bot author past the reminder | the same row, naming `exemptMaintainers` or `exemptBots` |
+| The Action closes a pull request | the notice explains why and how to ask for it to be reopened |
 | Draft PR marked ready for review, no `needsRevision` | leaves the reapable state; its clock stops |
 | Two assignees, one recent | only the stale one is released |
 | Issue gains an open linked PR | the issue ladder falls silent; the PR ladder governs |

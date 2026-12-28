@@ -382,7 +382,7 @@ describe("claims, refusals and releases", () => {
         const holder = await run(comment("unassign", "alice"), { holders: ["alice"] });
         expectRelease(holder.intents);
         expect(noticeOf(holder.intents).body).toContain(
-            "@alice claimed this issue and has since been unassigned at their request. The issue is open for anyone to pick up.",
+            "@alice claimed this issue and has since been unassigned at their request. You can request this issue again with the repository's assign command when it is open for claims.",
         );
     });
 
@@ -392,7 +392,7 @@ describe("claims, refusals and releases", () => {
         expectRelease(intents);
         expect(acts(intents).filter(({ operation }) => operation === "unassign")).toHaveLength(1);
         // Bob still holds it, so it is not offered to anyone.
-        expect(noticeOf(intents).body).not.toContain("open for anyone");
+        expect(noticeOf(intents).body).not.toContain("request this issue again");
     });
 
     it("A maintainer types `/assign` at the cap", async () => {
@@ -404,7 +404,7 @@ describe("claims, refusals and releases", () => {
             "postManagedComment",
         ]);
         expect(noticeOf(refused.intents, "maintainer").body).toContain(
-            "@maintainer — you already have 1 open assignment, and this repository's limit is 1",
+            "@maintainer, you already have 1 open assignment, and this repository's limit is 1",
         );
         expect(refused.queries()).toEqual(["isAutomationActor", "assigneesOf", "openAssignments"]);
 
@@ -519,7 +519,7 @@ describe("the order of the guards", () => {
             view,
         );
         expect(noticeOf(denied.intents).body).toBe(
-            "Hi @alice — this issue cannot be claimed while it is marked `awaitingTriage`. It is in the triage queue; once the team marks it ready, it can be claimed.",
+            "Hi @alice, this issue cannot be claimed while it is marked `awaitingTriage`. Try again after the team finishes triage.",
         );
 
         const accepted = await run(comment("assign", "alice", { meaning: "ready" }), {}, view);
@@ -542,7 +542,7 @@ describe("the order of the guards", () => {
         it("tells the commenter it is already claimed when someone else holds it", async () => {
             const taken = await run(unclaimable, { holders: ["bob"] }, view);
             expect(noticeOf(taken.intents).body).toBe(
-                "Hi @alice — this issue is already assigned to @\u200bbob, so it cannot be claimed.",
+                "Hi @alice, this issue is already assigned to @\u200bbob. Try again when it has no assignees.",
             );
 
             const free = await run(unclaimable, { holders: [] }, view);
@@ -577,12 +577,12 @@ describe("the switches, the guard and the lists", () => {
     });
 
     it("tells a commenter refused at the gate what comes next, on either refusal", async () => {
-        const next = "It is in the triage queue; once the team marks it ready, it can be claimed.";
+        const next = "Try again after the team finishes triage.";
         const atGate = comment("assign", "alice", { meaning: "awaitingTriage" });
 
         const notYet = await run(atGate, {}, viewWith({ claimableOnlyWhen: ["ready"] }));
         expect(noticeOf(notYet.intents).body).toBe(
-            `Hi @alice — only an issue marked \`ready\` can be claimed in this repository, and this one is not yet. ${next}`,
+            `Hi @alice, only an issue marked \`ready\` can be claimed here. ${next}`,
         );
 
         const elsewhere = await run(
@@ -598,7 +598,7 @@ describe("the switches, the guard and the lists", () => {
             viewWith({ notClaimableWhen: ["blocked", "awaitingTriage"] }),
         );
         expect(noticeOf(paused.intents).body).toBe(
-            "Hi @alice — this issue cannot be claimed while it is marked `blocked`.",
+            "Hi @alice, this issue cannot be claimed while it is marked `blocked`. Try again when the team removes the restriction.",
         );
     });
 
@@ -607,7 +607,7 @@ describe("the switches, the guard and the lists", () => {
 
         const refused = await run(comment("assign"), {}, view);
         expect(noticeOf(refused.intents).body).toBe(
-            "Hi @alice — only an issue marked `ready`, `inProgress` or `awaitingTriage` can be claimed in this repository, and this one is not yet.",
+            "Hi @alice, only an issue marked `ready`, `inProgress` or `awaitingTriage` can be claimed here. Try again once the team adds a required label.",
         );
 
         const accepted = await run(
@@ -621,7 +621,7 @@ describe("the switches, the guard and the lists", () => {
     it("names every holder of the issue, and pings none of them", async () => {
         const refused = await run(comment("assign"), { holders: ["bob", "carol", "dave"] });
         expect(noticeOf(refused.intents).body).toBe(
-            "Hi @alice — this issue is already assigned to @\u200bbob, @\u200bcarol, @\u200bdave, so it cannot be claimed.",
+            "Hi @alice, this issue is already assigned to @\u200bbob, @\u200bcarol, @\u200bdave. Try again when it has no assignees.",
         );
 
         const accepted = await run(comment("assign"), { holders: [] });
@@ -668,7 +668,27 @@ describe("the switches, the guard and the lists", () => {
         expect(noticeOf(claimed.intents).body).toContain("this repository's unassign command");
         const capped = await run(comment("assign"), { open: open(1) }, offering);
         expect(noticeOf(capped.intents).body).toContain(
-            "Release one with this repository's unassign command",
+            "You can release an assignment with this repository's unassign command.",
+        );
+    });
+
+    it("tells a capped commenter with no release command what frees a claim", async () => {
+        const quiet = viewWith({ maxOpen: 1 }, { enabled: false });
+        const capped = await run(comment("assign"), { open: open(1) }, quiet);
+
+        expect(noticeOf(capped.intents).body).toBe(
+            "Hi @alice, you already have 1 open assignment, and this repository's limit is 1. Try again when you are below the limit.",
+        );
+    });
+
+    it("offers the claim back after a release only where claims are on", async () => {
+        const releasing = await run(comment("unassign", "alice"), { holders: ["alice"] });
+        expect(noticeOf(releasing.intents).body).toContain("request this issue again");
+
+        const claimsOff = viewWith({ enabled: false });
+        const quiet = await run(comment("unassign", "alice"), { holders: ["alice"] }, claimsOff);
+        expect(noticeOf(quiet.intents).body).toBe(
+            "@alice claimed this issue and has since been unassigned at their request.",
         );
     });
 
@@ -681,7 +701,7 @@ describe("the switches, the guard and the lists", () => {
 
         const released = await run(comment("unassign", "alice"), { holders: ["Alice"] });
         expectRelease(released.intents);
-        expect(noticeOf(released.intents).body).toContain("open for anyone");
+        expect(noticeOf(released.intents).body).toContain("request this issue again");
     });
 
     it("`/unassign` by a bot", async () => {
@@ -709,7 +729,7 @@ describe("the switches, the guard and the lists", () => {
             view,
         );
         expect(noticeOf(refused.intents).body).toBe(
-            "Hi @alice — this issue cannot be claimed while it is marked `blocked` and `awaitingTriage`. It is in the triage queue; once the team marks it ready, it can be claimed.",
+            "Hi @alice, this issue cannot be claimed while it is marked `blocked` and `awaitingTriage`. Try again after the team finishes triage.",
         );
 
         const accepted = await run(comment("assign", "alice", { meaning: "ready" }), {}, view);

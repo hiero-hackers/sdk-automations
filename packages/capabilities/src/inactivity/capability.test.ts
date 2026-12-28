@@ -176,6 +176,13 @@ const decide = async (facts: InactivityFacts, on = view, source = human) => {
     return intents;
 };
 
+/** What the capability recorded as exempt, beside the intents it returned (D252). */
+const exempted = async (facts: InactivityFacts, on = view, source = human) => {
+    const platform = handleFor(inactivity.declaration, facts, source);
+    const intents = await inactivity.evaluate(facts, on, platform);
+    return { intents, exemptions: platform.exemptions };
+};
+
 const ENGINE = [toEngine(inactivity)];
 
 const CONFIG = configEnabling(
@@ -272,7 +279,7 @@ describe("the pull-request ladder judges the contributor's wait", () => {
                 operation: "closePullRequest",
                 grace: {
                     warning: {
-                        body: "⏰ Hi @alice — this pull request has had **changes requested** without development activity for 14 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-10-25**.",
+                        body: "Hi @alice, this pull request has had **changes requested** without development activity for 14 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-10-25**.",
                     },
                 },
             },
@@ -475,10 +482,10 @@ describe("the pull-request ladder judges the contributor's wait", () => {
                     hours: 3 * 24,
                     topic: "needsRevision",
                     warning: {
-                        body: "⏰ Hi @alice — this pull request has carried the `needsRevision` label without development activity for 2 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-09-12**.",
+                        body: "Hi @alice, this pull request has been marked for revision without development activity for 2 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-09-12**.",
                     },
                     notice: {
-                        body: "This pull request was closed after 5 days of inactivity.",
+                        body: "We closed this pull request because it has been marked for revision without development activity for 5 days. Want to keep going? Push your changes and ask a maintainer to reopen it.",
                     },
                     cancelledBy: "a commit or a /working comment",
                     reversesWith: "re-assign / reopen",
@@ -535,11 +542,19 @@ describe("the pull-request ladder judges the contributor's wait", () => {
                 claims: { pullRequestMode: "draft" },
                 grace: {
                     warning: {
-                        body: "⏰ This pull request has been in **draft** without development activity for 14 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-10-25**.",
+                        body: "This pull request has been in **draft** without development activity for 14 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-10-25**.",
                     },
                 },
             },
         ]);
+    });
+
+    it("names the reason in the close notice, and the way back", async () => {
+        const [close] = await decide(pullRecord());
+
+        expect(close?.grace?.notice.body).toBe(
+            "We closed this pull request because it has been in **draft** without development activity for 60 days. Want to keep going? Push your changes and ask a maintainer to reopen it.",
+        );
     });
 
     it("Reaper closes a PR", async () => {
@@ -588,10 +603,10 @@ describe("the issue ladder judges each assignment on its own clock", () => {
                     hours: 7 * 24,
                     topic: "alice",
                     warning: {
-                        body: "⏰ Hi @alice — you are assigned to this issue, but there is no pull request after 14 days. Still working on it? Comment `/working` to let us know development is active, otherwise this assignment will be released on **2026-09-16**.",
+                        body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment `/working` to let us know development is active, otherwise this assignment will be released on **2026-09-16**.",
                     },
                     notice: {
-                        body: "This assignment was released after 21 days of inactivity. The issue is open for anyone to pick up — you are welcome to `/assign` it again when you have capacity.",
+                        body: "This assignment was released after 21 days of inactivity. The sweep found no linked open pull request. To resume work, ask a maintainer about reassignment.",
                     },
                     cancelledBy: "a commit or a /working comment",
                     reversesWith: "re-assign / reopen",
@@ -647,7 +662,7 @@ describe("the issue ladder judges each assignment on its own clock", () => {
                 },
                 grace: expect.objectContaining({
                     warning: {
-                        body: "⏰ Hi @alice — you are assigned to this issue, but there is no pull request after 14 days. Still working on it? Comment `/working` to let us know development is active, otherwise this assignment will be released on **2026-09-16**.",
+                        body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment `/working` to let us know development is active, otherwise this assignment will be released on **2026-09-16**.",
                     },
                 }),
             }),
@@ -655,9 +670,11 @@ describe("the issue ladder judges each assignment on its own clock", () => {
     });
 
     it("Issue gains an open linked PR", async () => {
-        const record = issueRecord({ links: { openPullRequests: [PULL] } });
+        const links = { openPullRequests: [PULL] };
+        const paused = issueRecord({ links, position: position({ blocked: true }) });
 
-        expect(await decide(record)).toEqual([]);
+        expect(await decide(issueRecord({ links }))).toEqual([]);
+        expect(await exempted(paused)).toEqual({ intents: [], exemptions: [] });
     });
 });
 
@@ -686,7 +703,7 @@ describe("a ladder with no reap block reminds and never releases", () => {
                 desired: {
                     kind: "warning",
                     topic: "alice",
-                    body: "⏰ Hi @alice — you are assigned to this issue, but there is no pull request after 14 days. Still working on it? Comment `/working` to let us know development is active.",
+                    body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment `/working` to let us know development is active.",
                 },
                 claims: { meaningsPresent: [], meaningsAbsent: [], closed: false },
                 cause: { cause: "assignmentWentStale", observedAt: ago(40) },
@@ -718,7 +735,7 @@ describe("a ladder with no reap block reminds and never releases", () => {
                 desired: {
                     kind: "warning",
                     topic: "needsRevision",
-                    body: "⏰ Hi @alice — this pull request has carried the `needsRevision` label without development activity for 2 days. Push a commit or comment `/working` to let us know you are working on it.",
+                    body: "Hi @alice, this pull request has been marked for revision without development activity for 2 days. Push a commit or comment `/working` to let us know you are working on it.",
                 },
                 claims: { meaningsPresent: ["needsRevision"], meaningsAbsent: [], closed: false },
                 cause: { cause: "pullRequestWentStale", observedAt: ago(70) },
@@ -760,6 +777,55 @@ describe("what pauses or ends a ladder", () => {
         expect(await decide(pausedPull)).toEqual([]);
     });
 
+    it("records a blocked issue it would have warned about as exempt under exemptBlocked", async () => {
+        const paused = issueRecord({ position: position({ blocked: true }) });
+
+        expect(await exempted(paused)).toEqual({
+            intents: [],
+            exemptions: [
+                {
+                    capability: "inactivity",
+                    summary: "Exempt under exemptBlocked: the item carries the blocked meaning.",
+                    detail: ["reminder and possible release after grace", "alice idle 40 days"],
+                },
+            ],
+        });
+    });
+
+    it("records a blocked pull request it would have warned about, with its reason", async () => {
+        const paused = pullRecord({ position: position({ blocked: true }) });
+
+        const { exemptions } = await exempted(paused);
+        expect(exemptions.map((exemption) => exemption.detail)).toEqual([
+            ["reminder and possible closure after grace", "stale in draft, idle 70 days"],
+        ]);
+    });
+
+    it("reports only a reminder when the same issue and draft cannot be released or closed", async () => {
+        const reminders = viewWith({
+            issues: { enabled: true },
+            pullRequests: { enabled: true, reapWhen: { draft: { enabled: true } } },
+        });
+        const paused = position({ blocked: true });
+        const issue = await exempted(issueRecord({ position: paused }), reminders);
+        const draft = await exempted(pullRecord({ position: paused }), reminders);
+
+        expect(issue.exemptions[0]?.detail).toEqual(["reminder only", "alice idle 40 days"]);
+        expect(draft.exemptions[0]?.detail).toEqual([
+            "reminder only",
+            "stale in draft, idle 70 days",
+        ]);
+    });
+
+    it("records nothing for a blocked issue no clock has reached", async () => {
+        const fresh = issueRecord({
+            position: position({ blocked: true }),
+            assignees: [assignee("alice", 2)],
+        });
+
+        expect((await exempted(fresh)).exemptions).toEqual([]);
+    });
+
     /** A position no ladder can read. */
     it("says nothing about an item it cannot judge", async () => {
         const conflicted = issueRecord({
@@ -773,6 +839,16 @@ describe("what pauses or ends a ladder", () => {
         });
 
         expect(await decide(conflicted)).toEqual([]);
+        const pull = pullRecord({
+            position: {
+                kind: "conflict",
+                positions: ["needsRevision", "readyToMerge"],
+                blocked: false,
+                closedBy: null,
+                ignored: [],
+            },
+        });
+        expect(await decide(pull)).toEqual([]);
     });
 
     /** The closed item is the platform's stop: this ladder never sees one (D59). */
@@ -867,6 +943,65 @@ describe("exempted maintainers and bots are left alone (D246)", () => {
         expect(close).toMatchObject({ operation: "closePullRequest" });
         expect(close?.grace?.warning.body).toContain("@alice");
         expect(close?.grace?.warning.body).not.toContain("maya");
+    });
+
+    it("records the item pause once for all stale humans before considering individual exemptions", async () => {
+        const paused = issueRecord({
+            position: position({ blocked: true }),
+            assignees: [
+                assignee("maya", 40),
+                assignee("alice", 21),
+                assignee("bob", 1),
+                assignee("renovate[bot]", 45),
+            ],
+        });
+        const { intents, exemptions } = await exempted(paused, maintainers, bySuffix);
+
+        expect(intents).toEqual([]);
+        expect(exemptions).toEqual([
+            {
+                capability: "inactivity",
+                summary: "Exempt under exemptBlocked: the item carries the blocked meaning.",
+                detail: [
+                    "reminder and possible release after grace",
+                    "maya idle 40 days",
+                    "alice idle 21 days",
+                ],
+            },
+        ]);
+    });
+
+    it("records the exempt assignee it left alone, and only that one", async () => {
+        const record = issueRecord({ assignees: [assignee("maya", 40), assignee("alice", 40)] });
+
+        const { intents, exemptions } = await exempted(record, maintainers);
+        expect(intents).toHaveLength(1);
+        expect(exemptions).toEqual([
+            expect.objectContaining({
+                summary: "Exempt under exemptMaintainers: maya is listed.",
+                detail: ["reminder and possible release after grace", "maya idle 40 days"],
+            }),
+        ]);
+    });
+
+    it("records a pull request an exempt maintainer opened", async () => {
+        const { exemptions } = await exempted(stale("maya"), maintainers);
+
+        expect(exemptions.map((exemption) => exemption.summary)).toEqual([
+            "Exempt under exemptMaintainers: maya, a listed maintainer, opened this pull request.",
+        ]);
+    });
+
+    it("records a pull request a bot opened once bots are exempt", async () => {
+        const { exemptions } = await exempted(stale("renovate[bot]"), bots, bySuffix);
+
+        expect(exemptions[0]?.detail).toEqual([
+            "reminder and possible closure after grace",
+            "stale in needsRevision, idle 70 days",
+        ]);
+        expect(exemptions.map((exemption) => exemption.summary)).toEqual([
+            "Exempt under exemptBots: renovate[bot], a bot, opened this pull request.",
+        ]);
     });
 
     it("never closes a pull request a bot opened once bots are exempt", async () => {

@@ -13,9 +13,9 @@ on every commit. The plain-language explanations still require review.*
 ## Reading a run
 
 An Action run writes a job summary that lists each item's decisions and effects with the codes
-below. A run that exits non-zero names the event that failed. The hourly sweep is a floor on
-latency, not a promise: GitHub's schedule can lag or skip an hour, so a deadline that depends on
-the sweep can arrive late.
+below. For `capabilityExempted`, check the last table to see which rule applied.
+If a run fails, the summary names the event that failed. GitHub can delay or skip a
+scheduled run, so a reminder or release may arrive late.
 
 ## It did nothing on purpose
 

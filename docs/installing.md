@@ -108,7 +108,8 @@ Either stops every run at once; nothing else needs undoing.
 ## Reading a run
 
 Each run writes a job summary that lists every item it decided, the decisions and effects for each,
-and their codes. [Troubleshooting](troubleshooting.md) explains every code. A run that fails
+and their codes. [Troubleshooting](troubleshooting.md) explains every code. If an exemption prevented a reminder,
+release or closure, **Left alone by an exemption** shows the item and the rule that applied. A run that fails
 names the event that failed, and the job turns red. GitHub emails a scheduled run's failure to
 whoever last edited the workflow file, so that person should be someone who will read it.
 
