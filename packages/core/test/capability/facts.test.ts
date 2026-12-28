@@ -176,14 +176,16 @@ describe("what a record read of the native modes", () => {
     } as const;
 
     it("reports each mode the record's own group carried", () => {
-        expect(modesOf(pull({ readiness: { draft: true }, review: reviewRead }))).toEqual({
+        expect(
+            modesOf(pull({ readiness: { draft: true, openedAt: ago(30) }, review: reviewRead })),
+        ).toEqual({
             draft: true,
             changesRequested: true,
         });
         expect(
             modesOf(
                 pull({
-                    readiness: { draft: false },
+                    readiness: { draft: false, openedAt: ago(30) },
                     review: { ...reviewRead, changesRequestedAt: null },
                 }),
             ),
@@ -197,7 +199,9 @@ describe("what a record read of the native modes", () => {
     });
 
     it("leaves an unread group's mode OUT rather than calling it false", () => {
-        expect(modesOf(pull({ readiness: { draft: true } }))).toEqual({ draft: true });
+        expect(modesOf(pull({ readiness: { draft: true, openedAt: ago(30) } }))).toEqual({
+            draft: true,
+        });
         expect(modesOf(pull({ review: reviewRead }))).toEqual({ changesRequested: true });
         expect(modesOf(pull())).toEqual({});
     });
@@ -275,7 +279,7 @@ describe("who counts as a person", () => {
 
 describe("the clocks", () => {
     it("starts an assignee's clock at the assignment", () => {
-        expect(assigneeClock(assignee("alice", 40), AT)).toEqual({
+        expect(assigneeClock(assignee("alice", 40), AT, null)).toEqual({
             idleSince: ago(40),
             idleHours: 40 * 24,
         });
@@ -284,11 +288,11 @@ describe("the clocks", () => {
     it("moves the start forward to a later `/working`, and never back to an earlier one", () => {
         // A reset before the start belongs to a previous run of idleness, which
         // is why the start is a maximum rather than a preference.
-        expect(assigneeClock(assignee("alice", 40, ago(3)), AT)).toEqual({
+        expect(assigneeClock(assignee("alice", 40, ago(3)), AT, null)).toEqual({
             idleSince: ago(3),
             idleHours: 3 * 24,
         });
-        expect(assigneeClock(assignee("alice", 40, ago(50)), AT)).toEqual({
+        expect(assigneeClock(assignee("alice", 40, ago(50)), AT, null)).toEqual({
             idleSince: ago(40),
             idleHours: 40 * 24,
         });
@@ -297,9 +301,9 @@ describe("the clocks", () => {
     it("counts whole hours only", () => {
         const half = new Date(AT.getTime() - 1.5 * HOUR_MS);
 
-        expect(
-            assigneeClock({ login: "alice", assignedAt: half, lastWorkingAt: null }, AT).idleHours,
-        ).toBe(1);
+        const alice = { login: "alice", assignedAt: half, lastWorkingAt: null };
+
+        expect(assigneeClock(alice, AT, null).idleHours).toBe(1);
     });
 
     const review = (
@@ -316,7 +320,7 @@ describe("the clocks", () => {
     });
 
     it("starts a pull request's clock at the mode it is in", () => {
-        expect(pullRequestClock({ assignees: [], review: review() }, "draft", AT)).toEqual({
+        expect(pullRequestClock({ assignees: [], review: review() }, "draft", AT, null)).toEqual({
             idleSince: ago(70),
             idleHours: 70 * 24,
         });
@@ -334,9 +338,9 @@ describe("the clocks", () => {
             }),
         };
 
-        expect(pullRequestClock(facts, "needsRevision", AT).idleSince).toEqual(ago(2));
-        expect(pullRequestClock(facts, "changesRequested", AT).idleSince).toEqual(ago(5));
-        expect(pullRequestClock(facts, "draft", AT).idleSince).toEqual(ago(8));
+        expect(pullRequestClock(facts, "needsRevision", AT, null).idleSince).toEqual(ago(2));
+        expect(pullRequestClock(facts, "changesRequested", AT, null).idleSince).toEqual(ago(5));
+        expect(pullRequestClock(facts, "draft", AT, null).idleSince).toEqual(ago(8));
     });
 
     it("resets a pull request's clock from a commit or from anyone on it", () => {
@@ -351,6 +355,7 @@ describe("the clocks", () => {
                 },
                 "draft",
                 AT,
+                null,
             ),
         ).toEqual({ idleSince: ago(20), idleHours: 20 * 24 });
         expect(
@@ -358,8 +363,25 @@ describe("the clocks", () => {
                 { assignees: [], review: review({ lastCommitAt: ago(30) }) },
                 "draft",
                 AT,
+                null,
             ),
         ).toEqual({ idleSince: ago(30), idleHours: 30 * 24 });
+    });
+
+    /** An assignment older than the file's `since` is reminded a full ladder after it (D255). */
+    it("starts no clock before the file's since, and leaves a later start alone", () => {
+        const facts = { assignees: [], review: review() };
+
+        expect(assigneeClock(assignee("alice", 40), AT, ago(10))).toEqual({
+            idleSince: ago(10),
+            idleHours: 10 * 24,
+        });
+        expect(pullRequestClock(facts, "draft", AT, ago(10))).toEqual({
+            idleSince: ago(10),
+            idleHours: 10 * 24,
+        });
+        expect(assigneeClock(assignee("alice", 40, ago(3)), AT, ago(10)).idleSince).toEqual(ago(3));
+        expect(pullRequestClock(facts, "draft", AT, ago(90)).idleSince).toEqual(ago(70));
     });
 
     it("finds the newest instant, or none at all", () => {

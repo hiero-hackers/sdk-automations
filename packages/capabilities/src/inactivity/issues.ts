@@ -57,7 +57,7 @@ async function onIssueLadder(
 ): Promise<readonly IntentFor<InactivityDeclaration>[]> {
     const stale: StaleAssignee[] = [];
     for (const assignee of await people(context.platform, facts.assignees)) {
-        const clock = assigneeClock(assignee, context.observedAt);
+        const clock = assigneeClock(assignee, context.observedAt, context.since);
         if (clock.idleHours >= ladder.remindAfter) stale.push({ assignee, clock });
     }
     if (stale.length === 0) return [];

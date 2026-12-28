@@ -28,6 +28,8 @@ import {
 const ITEM = { kind: "pullRequest", number: 12 } as const;
 const ISSUE_11 = { kind: "issue", number: 11 } as const;
 const ISSUE_9 = { kind: "issue", number: 9 } as const;
+const OPENED = new Date("2026-07-01T00:00:00.000Z");
+const COMMITTED = new Date("2026-07-03T00:00:00.000Z");
 
 const view = (settings: Readonly<Record<string, unknown>>) =>
     projectCapabilityView(
@@ -51,7 +53,7 @@ const pullRequest = (state: Partial<WorkItemState<PrMeaning>> = {}, draft = fals
         prDashboard.declaration,
         webhookPullRequest({
             item: ITEM,
-            readiness: { draft },
+            readiness: { draft, openedAt: OPENED },
             position: {
                 kind: "position",
                 state: { meaning: null, blocked: false, closedBy: null, ...state },
@@ -65,6 +67,7 @@ const commit = (sha: string, summary: string, over: Partial<Commit> = {}): Commi
     summary,
     signedOff: true,
     verified: true,
+    committedAt: COMMITTED,
     merge: false,
     ...over,
 });
@@ -73,6 +76,7 @@ interface Commit {
     summary: string;
     signedOff: boolean;
     verified: boolean;
+    committedAt: Date;
     merge: boolean;
 }
 
@@ -82,14 +86,20 @@ const RATE_LIMITED: ResolverAnswer<never> = {
     detail: "secondary rate limit on this installation",
 };
 
-/** A source answering each resolver by name; an unlisted one is rate limited. */
+const COMMITS = [commit("abc1234def", "fix: handle empty payload")];
+
+/**
+ * A source answering each resolver by name; an unlisted one is rate limited.
+ * The two every evaluation asks default to a person and one clean commit.
+ */
 function answers(
     scripted: Partial<Record<ResolverName, unknown>>,
     asked: { query: string; input: unknown }[] = [],
 ): ResolverSource {
+    const script = { isAutomationActor: false, commitAttestations: COMMITS, ...scripted };
     return async (query, input) => {
         asked.push({ query, input });
-        const answer = query === "isAutomationActor" ? (scripted[query] ?? false) : scripted[query];
+        const answer = script[query];
         return await Promise.resolve(
             (answer === undefined ? RATE_LIMITED : { ok: true, value: answer }) as never,
         );
@@ -98,7 +108,7 @@ function answers(
 
 /** Everything answered, every check passing. */
 const CLEAN: Partial<Record<ResolverName, unknown>> = {
-    commitAttestations: [commit("abc1234def", "fix: handle empty payload")],
+    commitAttestations: COMMITS,
     mergeability: true,
     linkedIssues: [ISSUE_11],
     assigneesOf: ["opener"],
@@ -168,6 +178,7 @@ describe("prDashboard", () => {
                     detail: ["linkedIssues: fail"],
                 },
                 grace: null,
+                touchedAt: COMMITTED,
                 idempotencyKey: expect.any(String),
             },
         ]);
@@ -300,15 +311,17 @@ describe("prDashboard", () => {
                 await Promise.resolve(
                     (query === "isAutomationActor"
                         ? { ok: true, value: false }
-                        : query === "linkedIssues"
-                          ? { ok: true, value: [ISSUE_9, ISSUE_11] }
-                          : {
-                                ok: true,
-                                value:
-                                    (input as { item: { number: number } }).item.number === 11
-                                        ? ["opener"]
-                                        : ["someone"],
-                            }) as never,
+                        : query === "commitAttestations"
+                          ? { ok: true, value: COMMITS }
+                          : query === "linkedIssues"
+                            ? { ok: true, value: [ISSUE_9, ISSUE_11] }
+                            : {
+                                  ok: true,
+                                  value:
+                                      (input as { item: { number: number } }).item.number === 11
+                                          ? ["opener"]
+                                          : ["someone"],
+                              }) as never,
                 ),
         );
         expect(body).toBe(
@@ -338,7 +351,11 @@ describe("prDashboard", () => {
         expect(body).toContain(
             "❌ **Assignment** — No issue is linked, so we cannot tell whether you are assigned to it. Link the issue this pull request closes to check assignment.\nSee the guide: https://example.test/assign",
         );
-        expect(asked.map(({ query }) => query)).toEqual(["isAutomationActor", "linkedIssues"]);
+        expect(asked.map(({ query }) => query)).toEqual([
+            "isAutomationActor",
+            "commitAttestations",
+            "linkedIssues",
+        ]);
         expect(handle.explanations).toEqual([]);
     });
 
@@ -465,7 +482,7 @@ describe("prDashboard", () => {
     it("rechecks a swept pull request exactly as a delivered one", async () => {
         const swept = factsFor(
             prDashboard.declaration,
-            sweptPullRequest({ item: ITEM, readiness: { draft: false } }),
+            sweptPullRequest({ item: ITEM, readiness: { draft: false, openedAt: OPENED } }),
         );
         const { intents, body } = await evaluate(
             view({ checks: { mergeConflicts: on } }),
@@ -475,6 +492,52 @@ describe("prDashboard", () => {
         expect(intents).toHaveLength(1);
         expect(intents[0]?.cause).toEqual({ cause: "pullRequestChecked", observedAt: OBSERVED_AT });
         expect(body).toContain("❌ **Merge conflicts**");
+    });
+
+    /** The file's `since` judges the touch, so every intent states it and none is keyed by it (D255). */
+    it("dates both intents at the newest commit, or at the opening when that is later", async () => {
+        const newest = new Date("2026-07-09T00:00:00.000Z");
+        const pushed = await evaluate(
+            labelling(BOTH, LINKS),
+            answers({
+                linkedIssues: [],
+                commitAttestations: [
+                    commit("a1", "one"),
+                    commit("b2", "two", { committedAt: newest }),
+                ],
+            }),
+        );
+        expect(pushed.intents.map((intent) => intent.touchedAt)).toEqual([newest, newest]);
+        const stale = new Date("2026-06-01T00:00:00.000Z");
+        const opened = await evaluate(
+            labelling(BOTH, LINKS),
+            answers({
+                linkedIssues: [],
+                commitAttestations: [commit("a1", "one", { committedAt: stale })],
+            }),
+        );
+        expect(opened.intents.map((intent) => intent.touchedAt)).toEqual([OPENED, OPENED]);
+        expect(opened.intents.map((intent) => intent.idempotencyKey)).toEqual(
+            pushed.intents.map((intent) => intent.idempotencyKey),
+        );
+    });
+
+    it("dates the pull request from its opening when the commits cannot be read, and says so", async () => {
+        const { intents, handle } = await evaluate(
+            linksOnly,
+            answers({ linkedIssues: [], commitAttestations: undefined }),
+        );
+        expect(intents.map((intent) => intent.touchedAt)).toEqual([OPENED]);
+        expect(handle.explanations).toEqual([
+            {
+                capability: "prDashboard",
+                summary: "Dated the pull request from its opening: its commits could not be read.",
+                detail: [
+                    "resolver reason: rateLimited",
+                    "secondary rate limit on this installation",
+                ],
+            },
+        ]);
     });
 
     /** The words ask a person to sign off and self-assign; a bot can do neither. */
@@ -613,7 +676,7 @@ describe("prDashboard", () => {
                 prDashboard.declaration,
                 webhookPullRequest({
                     item: ITEM,
-                    readiness: { draft: false },
+                    readiness: { draft: false, openedAt: OPENED },
                     position: {
                         kind: "conflict",
                         positions: ["needsReview", "needsRevision"],

@@ -114,13 +114,22 @@ minted for a write that will not happen.
 | Required | no |
 | Default | none — the automations act on everything |
 
-The day the automations start caring about. An intent whose occasion falls before the start of that
-day is recorded as `beforeSince`, not acted on, and the job summary counts those per capability
-("14 older items left alone"). It is judged against the intent's occasion, never the item's
-`updated_at`, which moves for every label, comment and bot write. An item held back is not held
-back for good: a later occasion (a push, a `/working`, a reassignment) brings it into coverage on
-the next run. Every block inherits it. A date that does not exist (`2026-02-30`) or carries a time of
-day is `sinceInvalid`.
+The day the automations start caring about. Nothing is done about time that passed before it, and
+it is never judged by an item's `updated_at`, which moves for every label, comment and bot write.
+Every block inherits it.
+
+| Capability | What `since` does |
+|---|---|
+| `inactivity` | an idle clock that started earlier starts on that day, so an old assignment is reminded a full `remindAfter` later and released a full `reap.after` later; none is exempt |
+| `prDashboard` | a pull request neither opened nor pushed to since that day gets no dashboard and no label, until its next push |
+| `triageQueue`, `assignment`, `configReport` | nothing: they act on events, so only a `since` still in the future holds them back |
+
+A pull request `prDashboard` leaves alone is recorded as `beforeSince`, and the job summary counts
+those per capability ("14 older items left alone") instead of listing them. A label or an edit does
+not bring one in; a push does. A dashboard posted before you set `since` stops being refreshed on a
+pull request nobody has pushed to since that day, until the next push. Every idle clock older than
+`since` comes due at the same hour, so expect those reminders together.
+A date that does not exist (`2026-02-30`) or carries a time of day is `sinceInvalid`.
 
 ### `capabilities`
 

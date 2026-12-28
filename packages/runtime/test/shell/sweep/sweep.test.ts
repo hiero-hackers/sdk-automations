@@ -217,7 +217,7 @@ function scriptedReader(script: Script = {}): ScriptedReader {
                         : { issues: closes.map((item) => ({ item, assignees: CLOCK })) },
                 // Never filled: the three reads it is built from are unconfirmed.
                 review: UNREAD,
-                readiness: { draft: false },
+                readiness: { draft: false, openedAt: new Date("2026-07-01T00:00:00.000Z") },
             };
             return Promise.resolve(record);
         },

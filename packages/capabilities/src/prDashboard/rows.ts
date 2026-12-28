@@ -1,9 +1,10 @@
 /**
- * What each enabled check asks the platform, and the row it earns: one read
- * shared by the two commit checks, one per linked issue for the assignment.
+ * What each enabled check asks the platform, and the row it earns: the commits
+ * the capability already read, one read per linked issue for the assignment.
  */
 
 import {
+    type CommitAttestation,
     type ItemRef,
     type ResolverAnswer,
     type SettingsOf,
@@ -43,11 +44,12 @@ export const anyEnabled = (checks: Checks): boolean =>
         (check) => check.enabled,
     );
 
-/** The two commit checks share one read of the commits. */
-async function commitRows(checks: Checks, item: ItemRef, platform: Platform): Promise<Row[]> {
+/** The pull request's commits as the platform answered, read once for the checks and the touch. */
+export type Commits = ResolverAnswer<readonly CommitAttestation[]>;
+
+/** The two commit checks share the one read of the commits. */
+function commitRows(checks: Checks, commits: Commits, platform: Platform): Row[] {
     const { dcoSignoff: dco, gpgSignature: gpg } = checks;
-    if (!dco.enabled && !gpg.enabled) return [];
-    const commits = await platform.resolve("commitAttestations", { item });
     const rows: Row[] = [];
     if (dco.enabled) {
         rows.push(
@@ -129,12 +131,13 @@ async function linkRows(
 /** Every enabled check's row, in the dashboard's order. */
 export async function rowsFor(
     checks: Checks,
+    commits: Commits,
     item: ItemRef,
     author: string,
     platform: Platform,
 ): Promise<Row[]> {
     return [
-        ...(await commitRows(checks, item, platform)),
+        ...commitRows(checks, commits, platform),
         ...(await mergeRows(checks, item, platform)),
         ...(await linkRows(checks, item, author, platform)),
     ];

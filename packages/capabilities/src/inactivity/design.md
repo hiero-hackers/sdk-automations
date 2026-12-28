@@ -243,5 +243,8 @@ left alone.
 | Unlinked PR stale in draft mode | reminded and closed like any other; nothing to release |
 | Redelivered sweep / restart between remind and act | one reminder, one act — journal + managed identity |
 | Released then re-assigned | a fresh cycle; the old reminder does not suppress the new one |
+| Issue assigned before `since` | its clock starts at `since`: nothing at adoption, the reminder a full `remindAfter` later (D255) |
+| Pull request stale since before `since` | the same, on the pull-request ladder |
+| `/working` after `since` | the clock runs from the `/working`, as on any item |
 | Kill switch mid-grace | the act is refused and recorded |
 | `mode: dry-run` | the exact unassign/close is named as `wouldApply`; nothing written |

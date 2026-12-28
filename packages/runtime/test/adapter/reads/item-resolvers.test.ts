@@ -293,11 +293,14 @@ function reader(steps: readonly ResponseStep[]) {
     };
 }
 
+const COMMITTED = "2026-08-01T09:00:00Z";
+
 const commitRow = (over: Record<string, unknown> = {}) => ({
     sha: "abc1234def",
     parents: [{ sha: "0000000" }],
     commit: {
         message: "fix: handle empty payload\n\nSigned-off-by: Ada <ada@example.com>",
+        committer: { date: COMMITTED },
         verification: { verified: true },
     },
     ...over,
@@ -408,7 +411,11 @@ describe("the commit reader", () => {
                     commitRow({
                         sha: "999",
                         parents: [{ sha: "a" }, { sha: "b" }],
-                        commit: { message: "Merge branch 'main'", verification: {} },
+                        commit: {
+                            message: "Merge branch 'main'",
+                            committer: { date: "2026-08-02T09:00:00Z" },
+                            verification: {},
+                        },
                     }),
                 ]),
             ),
@@ -422,6 +429,7 @@ describe("the commit reader", () => {
                     summary: "fix: handle empty payload",
                     signedOff: true,
                     verified: true,
+                    committedAt: new Date(COMMITTED),
                     merge: false,
                 },
                 {
@@ -429,6 +437,7 @@ describe("the commit reader", () => {
                     summary: "Merge branch 'main'",
                     signedOff: false,
                     verified: false,
+                    committedAt: new Date("2026-08-02T09:00:00Z"),
                     merge: true,
                 },
             ],
@@ -462,6 +471,10 @@ describe("the commit reader", () => {
         ["a body that is not an array", "{}"],
         ["a commit with no sha", JSON.stringify([commitRow({ sha: "" })])],
         ["a commit with no message", JSON.stringify([commitRow({ commit: {} })])],
+        [
+            "a commit with no committer date",
+            JSON.stringify([commitRow({ commit: { message: "fix: undated" } })]),
+        ],
         ["a commit with no parent list", JSON.stringify([commitRow({ parents: "none" })])],
     ])("refuses %s", async (_what, body) => {
         const { options } = reader([success(body)]);

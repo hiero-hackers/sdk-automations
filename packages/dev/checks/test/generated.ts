@@ -402,7 +402,7 @@ const REFUSAL_CODES: { readonly [C in SafetyRefusalCode]: CodeFacts } = {
 const RECORD_ONLY_CODES: { readonly [C in RecordOnlyCode]: string } = {
     observation: "The request's class is `observation`.",
     beforeSince:
-        "The occasion predates the file's `since`: the effect is recorded, not applied. Never judged against the item's `updated_at`.",
+        "The intent's `touchedAt`, or its occasion where it states none, predates the file's `since`: the effect is recorded, not applied. Never judged against the item's `updated_at`.",
     modeRecordsOnly:
         "The capability's mode is `observe` or `dry-run`: its block's own `mode`, or the file's where the block states none.",
 };

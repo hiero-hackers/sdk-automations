@@ -137,21 +137,36 @@ function clockFrom(idleSince: Date, observedAt: Date): Clock {
     };
 }
 
-/** One assignee's own clock: their assignment, reset by their own `/working`. */
-export function assigneeClock(assignee: AssigneeClock, observedAt: Date): Clock {
-    return clockFrom(startedAt(assignee.assignedAt, [assignee.lastWorkingAt]), observedAt);
+/**
+ * One assignee's own clock: their assignment, reset by their own `/working`.
+ * It never starts before `notBefore`, the file's `since` (D255).
+ */
+export function assigneeClock(
+    assignee: AssigneeClock,
+    observedAt: Date,
+    notBefore: Date | null,
+): Clock {
+    return clockFrom(
+        startedAt(assignee.assignedAt, [assignee.lastWorkingAt, notBefore]),
+        observedAt,
+    );
 }
 
-/** A pull request's one clock: the reason's start, reset by a commit or any `/working` on it. */
+/**
+ * A pull request's one clock: the reason's start, reset by a commit or any `/working` on it.
+ * It never starts before `notBefore`, the file's `since` (D255).
+ */
 export function pullRequestClock(
     facts: PullRequestClockFacts,
     reason: keyof PullRequestClockFacts["review"]["reapableSince"],
     observedAt: Date,
+    notBefore: Date | null,
 ): Clock {
     return clockFrom(
         startedAt(facts.review.reapableSince[reason], [
             facts.review.lastCommitAt,
             ...facts.assignees.map((assignee) => assignee.lastWorkingAt),
+            notBefore,
         ]),
         observedAt,
     );

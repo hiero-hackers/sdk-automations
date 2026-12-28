@@ -5,13 +5,13 @@
  */
 
 import { appendFileSync } from "node:fs";
-import type { ItemRef, RepositoryRef } from "@hiero-hackers/automation-core";
+import type { ItemRef, RecordOnlyCode, RepositoryRef } from "@hiero-hackers/automation-core";
 import type { RunOutcome } from "../compose/action/run.js";
 import { EXEMPTED } from "../decide/decisions.js";
 import type { EffectOutcome, EffectOutcomeName } from "../effects.js";
 import type { ShellEvent } from "../log.js";
 import { standing } from "./explain.js";
-import type { Store } from "../../store/index.js";
+import type { Decision, Store } from "../../store/index.js";
 
 /** What names the run in its heading. */
 export interface SummaryRun {
@@ -100,17 +100,43 @@ function exemptionSection(
     return ["### Left alone by an exemption", "", ...table(["item", "capability", "rule"], rows)];
 }
 
-/** One item's heading and tables, or nothing when no decision and no effect names it. */
-function itemSection(store: Store, repository: RepositoryRef, item: ItemRef): string[] {
+/** The code a decision carries when the file's `since` held it back. */
+const HELD_BACK: RecordOnlyCode = "beforeSince";
+
+/** What the store holds about one item, and the capabilities `since` left alone on it. */
+interface ItemRows {
+    readonly item: ItemRef;
+    readonly decisions: readonly Decision[];
+    readonly effects: readonly string[];
+    readonly alone: ReadonlySet<string>;
+}
+
+/** The capabilities `since` held back on an item with nothing else decided there but explanations. */
+function leftAloneOn(decisions: readonly Decision[]): Set<string> {
+    const held = decisions.filter(({ code }) => code === HELD_BACK);
+    const alone = new Set(held.map(({ capability }) => capability));
+    for (const { capability, code, verdict } of decisions) {
+        if (code !== HELD_BACK && verdict !== "info") alone.delete(capability);
+    }
+    return alone;
+}
+
+function rowsOf(store: Store, repository: RepositoryRef, item: ItemRef): ItemRows {
     const decisions = store.ledger.decisionsOn(repository, item);
     const effects = store.ledger.effectsOn(repository, item);
-    if (decisions.length === 0 && effects.length === 0) return [];
+    return { item, decisions, effects, alone: leftAloneOn(decisions) };
+}
+
+/** One item's heading and tables, less the capabilities counted as left alone; nothing when none remain. */
+function itemSection(store: Store, { item, decisions, effects, alone }: ItemRows): string[] {
+    const listed = decisions.filter(({ capability }) => !alone.has(capability));
+    if (listed.length === 0 && effects.length === 0) return [];
     return [
         `### ${spelled(item)}`,
         "",
         ...table(
             ["capability", "verdict", "code", "detail"],
-            decisions.map(({ capability, verdict, code, detail }) =>
+            listed.map(({ capability, verdict, code, detail }) =>
                 row([capability, verdict, code, detail]),
             ),
         ),
@@ -121,27 +147,20 @@ function itemSection(store: Store, repository: RepositoryRef, item: ItemRef): st
     ];
 }
 
-/** The verdict code a decision carries when the file's `since` held an older item back. */
-const HELD_BACK = "beforeSince";
-
-/** Per capability, how many distinct items `since` left alone this run. Nothing when none. */
-function leftAlone(store: Store, repository: RepositoryRef, items: readonly ItemRef[]): string[] {
-    const held = new Map<string, Set<string>>();
-    for (const item of items) {
-        for (const { capability, code } of store.ledger.decisionsOn(repository, item)) {
-            if (code !== HELD_BACK) continue;
-            const seen = held.get(capability) ?? new Set<string>();
-            held.set(capability, seen.add(spelled(item)));
-        }
+/** Per capability, how many items `since` left alone: counted, never listed. Nothing when none. */
+function leftAlone(items: readonly ItemRows[]): string[] {
+    const counts = new Map<string, number>();
+    for (const capability of items.flatMap(({ alone }) => [...alone])) {
+        counts.set(capability, (counts.get(capability) ?? 0) + 1);
     }
-    if (held.size === 0) return [];
+    if (counts.size === 0) return [];
     return [
-        ...[...held]
+        ...[...counts]
             .sort(([a], [b]) => a.localeCompare(b))
-            .map(([capability, seen]) => {
-                const count = seen.size;
-                return `- \`${capability}\`: ${String(count)} older ${count === 1 ? "item" : "items"} left alone (before \`since\`)`;
-            }),
+            .map(
+                ([capability, count]) =>
+                    `- \`${capability}\`: ${String(count)} older ${count === 1 ? "item" : "items"} left alone (before \`since\`)`,
+            ),
         "",
     ];
 }
@@ -153,10 +172,12 @@ export function renderSummary(store: Store, run: SummaryRun, outcome: RunOutcome
     if (outcome.modeLowered) lines.push(LOWERED, "");
     if (outcome.configAbsent) lines.push(ABSENT, "");
     const items = distinct(outcome.items);
-    const sections = items.map((item) => itemSection(store, run.repository, item));
-    const silent = sections.filter((section) => section.length === 0).length;
-    lines.push(...leftAlone(store, run.repository, distinct(outcome.items)));
-    lines.push(...sections.flat());
+    const read = items.map((item) => rowsOf(store, run.repository, item));
+    const silent = read.filter(
+        ({ decisions, effects }) => decisions.length === 0 && effects.length === 0,
+    ).length;
+    lines.push(...leftAlone(read));
+    lines.push(...read.flatMap((rows) => itemSection(store, rows)));
     lines.push(...exemptionSection(store, run.repository, items));
     if (silent > 0) lines.push(`Items decided with no rows: ${String(silent)}.`, "");
     for (const event of undecided(outcome.events)) {

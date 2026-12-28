@@ -336,3 +336,79 @@ mappings:
         expect(issue?.comments).toHaveLength(2);
     });
 });
+
+describe("prDashboard rechecks on a later sweep, under one store", () => {
+    const CHECKING = `schemaVersion: 2
+mode: active
+since: 2026-09-01
+capabilities:
+  prDashboard:
+    enabled: true
+    checks:
+      mergeConflicts:
+        enabled: true
+`;
+    const prDashboard = CAPABILITIES.filter((c) => c.declaration.name === "prDashboard");
+
+    /** Each sweep is its own effect (D65): the touch dates coverage and is not in the key (D255). */
+    it("rewrites the merge row when the base moves between two sweeps", async () => {
+        let at = START;
+        let began = Date.now();
+        const clock = (): Date => new Date(at.getTime() + Date.now() - began);
+        const shown: Record<string, unknown> = { mergeable: true };
+        const world = createWorld({
+            now: clock,
+            items: [
+                {
+                    number: 34,
+                    pullRequest: true,
+                    author: "ada",
+                    pull: {
+                        shown,
+                        commits: [
+                            {
+                                sha: "a".repeat(40),
+                                parents: [],
+                                commit: {
+                                    message: "fix: one",
+                                    committer: { date: "2026-09-10T00:00:00Z" },
+                                },
+                            },
+                        ],
+                    },
+                },
+            ],
+        });
+        scriptedGitHub({ now: clock, config: () => CHECKING, world });
+        const comments = world.items.get(34)?.comments ?? [];
+        const store = runStore();
+
+        const sweepAfter = async (hours: number): Promise<void> => {
+            at = new Date(START.getTime() + hours * 60 * 60 * 1000);
+            began = Date.now();
+            const outcome = await runAction(runFor("schedule", true, "scrubbed-1/scrubbed-2"), {
+                payload: Buffer.from("{}"),
+                store,
+                clock,
+                log: () => undefined,
+                capabilities: prDashboard,
+            });
+            expect(outcome.exitCode).toBe(0);
+        };
+
+        try {
+            await sweepAfter(0);
+            expect(comments.map(({ body }) => body)).toEqual([
+                expect.stringContaining("✅ **Merge conflicts**"),
+            ]);
+
+            shown["mergeable"] = false;
+            await sweepAfter(2);
+            expect(comments.map(({ body }) => body)).toEqual([
+                expect.stringContaining("❌ **Merge conflicts**"),
+            ]);
+        } finally {
+            store.close();
+        }
+    });
+});

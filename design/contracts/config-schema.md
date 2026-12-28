@@ -69,7 +69,7 @@ The accepted top-level keys are exactly:
 |---|---|
 | `schemaVersion` | Optional; omission is version `2`, the only version read. Every other stated value — `1`, a present null, a quoted number — is `schemaVersionUnsupported` (D222). A future format must state its own version to be read as one. |
 | `mode` | Optional; omission defaults to `observe`, while a present null or invalid value is rejected. |
-| `since` | Optional `YYYY-MM-DD` UTC date, inherited by every block; absent is no bound. An intent whose occasion predates it is recorded as `beforeSince`, never judged against `updated_at`. |
+| `since` | Optional `YYYY-MM-DD` UTC date, inherited by every block; absent is no bound. An idle clock that started before it starts at it, and an intent on an item last touched before it is recorded as `beforeSince`. Never judged against `updated_at` (D255). |
 | `capabilities` | Optional mapping from an admitted capability name to a flat block: an `enabled` boolean, an optional `mode`, and beside them the keys the capability's spec reads. |
 | `mappings` | Optional; contains the `labels`, `commands` and `skills` families. |
 | `principals` | Optional string-to-string mapping. |

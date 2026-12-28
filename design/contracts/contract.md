@@ -92,6 +92,8 @@ interface CapabilityView<D extends TypedDeclaration> {
     readonly alerts: readonly string[];
   };
   readonly principals: readonly string[];
+  /** The start of the file's `since` day, or `null`: a clock that started earlier starts there (D255). */
+  readonly since: Date | null;
 }
 
 interface PlatformHandle<D extends TypedDeclaration> {
@@ -159,6 +161,9 @@ interface Intent<K extends IntentOperation> {
   observation time from the record, requires an explanation, and derives the idempotency key. An act with a
   clock of its own dates itself at that clock's start instead, through `occasion`, so the effect identity is
   stable across sweeps and a reset mints a new one (`design/guides/grace.md` §1).
+- **`touchedAt` dates the item, never the effect.** A capability whose occasion is the check itself states
+  when the item's author last touched it. The file's `since` judges that date in place of the occasion, and
+  it is no part of the idempotency key (D255).
 - **Claims are derived from the record** unless the request narrows them: closure as observed, every mapped
   meaning observed as present, and a label's meaning as absent. A wider claim refuses on a moved world, which
   is the safe side, and the next delivery re-evaluates.

@@ -44,6 +44,15 @@ describe("projectCapabilityView (contract.md §2)", () => {
         expect(view.settings).toEqual({ announce: true });
     });
 
+    it("carries the start of the file's since day, or null where the file states none", () => {
+        const dated = { ...config, since: "2026-11-04" };
+
+        expect(projectCapabilityView(declaration, dated).since).toEqual(
+            new Date("2026-11-04T00:00:00.000Z"),
+        );
+        expect(projectCapabilityView(declaration, config).since).toBeNull();
+    });
+
     it("never exposes another capability's configuration", () => {
         expect(JSON.stringify(projectCapabilityView(declaration, config))).not.toContain("theirs");
     });

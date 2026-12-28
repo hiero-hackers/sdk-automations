@@ -68,7 +68,10 @@ describe("each group module's row", () => {
 });
 
 describe("a webhook's groups", () => {
-    const delivery = { item: { locked: true, draft: false }, skills: ["beginner"] } as const;
+    const delivery = {
+        item: { locked: true, draft: false, created_at: "2026-07-01T00:00:00Z" },
+        skills: ["beginner"],
+    } as const;
 
     it("reads what its row names and leaves every other group unread", () => {
         expect(deliveredGroups("issues", "issue", delivery)).toEqual({
@@ -87,7 +90,7 @@ describe("a webhook's groups", () => {
                 assignees: UNREAD,
                 links: UNREAD,
                 review: UNREAD,
-                readiness: { draft: false },
+                readiness: { draft: false, openedAt: new Date("2026-07-01T00:00:00.000Z") },
             },
         });
     });
@@ -113,7 +116,10 @@ describe("a webhook's groups", () => {
         expect(deliveredGroups("pull_request", "pullRequest", { item: {}, skills: [] })).toEqual({
             ok: false,
             code: "draftMissing",
-            detail: "pull_request: draft missing",
+            detail: "pull_request: draft or created_at missing",
         });
+        expect(
+            deliveredGroups("pull_request", "pullRequest", { item: { draft: false }, skills: [] }),
+        ).toMatchObject({ ok: false, code: "draftMissing" });
     });
 });

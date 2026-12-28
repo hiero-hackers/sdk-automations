@@ -251,6 +251,7 @@ function warningEffectFor(act: AnyIntent, grace: DestructiveGrace): Intent<"post
         desired: { kind: "warning", topic: grace.topic ?? "", body: grace.warning.body },
         cause: act.cause,
         ...(act.evaluatedAt === undefined ? {} : { evaluatedAt: act.evaluatedAt }),
+        ...(act.touchedAt === undefined ? {} : { touchedAt: act.touchedAt }),
         explanation: act.explanation,
         idempotencyKey: `${act.idempotencyKey}:warning`,
         grace: null,

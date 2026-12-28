@@ -64,6 +64,7 @@ describe("the check order is contract, and now assertable directly", () => {
                 actionClass: write.actionClass,
                 config: config(),
                 mode: { mode: "active", source: "inherited" } as const,
+                since: null,
                 context: context({ latestHumanChangeAt: "unknown" }),
                 capabilityEnabled: true,
                 missing: [] as readonly string[],
@@ -146,6 +147,26 @@ describe("the standing rules — the item-independent half a resend re-checks", 
         });
         expect(at("2026-11-04T00:00:00Z")).toEqual({ outcome: "apply" });
         expect(at("2026-12-01T00:00:00Z")).toEqual({ outcome: "apply" });
+    });
+
+    it("judges the touch where the capability dated one, in place of the occasion", () => {
+        const since = config({ since: "2026-11-04" });
+        const now = new Date("2026-12-01T00:00:00Z");
+        const touched = (iso: string) =>
+            evalWrite(
+                request({ causeObservedAt: now, touchedAt: new Date(iso) }),
+                context(),
+                since,
+            );
+        expect(touched("2026-11-03T23:59:59Z")).toMatchObject({
+            outcome: "record-only",
+            code: "beforeSince",
+        });
+        expect(touched("2026-11-04T00:00:00Z")).toEqual({ outcome: "apply" });
+        const old = new Date("2026-01-01T00:00:00Z");
+        expect(
+            evalWrite(request({ causeObservedAt: old, touchedAt: now }), context(), since),
+        ).toEqual({ outcome: "apply" });
     });
 
     it("applies everything when the file states no since", () => {

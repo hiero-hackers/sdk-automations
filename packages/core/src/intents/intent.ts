@@ -47,6 +47,8 @@ export interface Intent<K extends IntentOperation = IntentOperation> {
     readonly desired: IntentCatalogue[K];
     readonly cause: DatedCause;
     readonly evaluatedAt?: Date;
+    /** When its author last touched the item; the file's `since` reads it, the key does not (D255). */
+    readonly touchedAt?: Date;
     readonly explanation: StructuredExplanation;
     readonly idempotencyKey: string;
     /** The grace terms, for a clock-triggered destructive operation and no other. */
