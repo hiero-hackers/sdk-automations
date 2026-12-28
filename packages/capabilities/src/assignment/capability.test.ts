@@ -175,20 +175,16 @@ describe("claims, refusals and releases", () => {
                 operation: "assign",
                 desired: {
                     login: "alice",
-                    notice: {
-                        topic: "alice",
-                        body: expect.any(String) as string,
-                        commandHint: {
-                            command: "unassign",
-                            prefix: " If you need to step away, comment ",
-                        },
-                    },
+                    notice: { topic: "alice", body: expect.any(String) as string },
                 },
             },
         ]);
         expect(noticeOf(intents).body).toContain("@alice — you are assigned to this issue");
-        // The platform resolves the configured command spelling.
-        expect(noticeOf(intents).body).not.toContain("this repository's unassign command");
+        // The release is offered in words, never in this repository's spelling.
+        // The release is offered by NAME; the platform spells it, so no spelling is here to print.
+        expect(noticeOf(intents).body).toContain(
+            "If you need to step away, comment <command:unassign>.",
+        );
         expect(noticeOf(intents).body).not.toContain("/unassign");
         expect(queries()).toEqual(["isAutomationActor", "assigneesOf", "openAssignments"]);
     });
@@ -213,27 +209,7 @@ describe("claims, refusals and releases", () => {
         const accepted = await run(comment("assign", "alice", { meaning: "ready" }), {}, view);
         expectClaim(accepted.intents);
     });
-    it("keeps custom unassign command spelling outside the capability", async () => {
-        const view = viewWith(
-            {},
-            { enabled: true },
-            {
-                ...MAPPINGS,
-                commands: {
-                    ...MAPPINGS.commands,
-                    unassign: "/release",
-                },
-            },
-        );
 
-        const { intents } = await run(comment("assign", "alice", { meaning: "ready" }), {}, view);
-
-        const body = noticeOf(intents).body;
-
-        expect(body).toContain("@alice — you are assigned to this issue");
-        expect(body).not.toContain("/release");
-        expect(body).not.toContain("/unassign");
-    });
     it("`claimableOnlyWhen` is any-of: one listed meaning is enough", async () => {
         const view = viewWith({ claimableOnlyWhen: ["ready", "inProgress"] });
 
@@ -409,7 +385,7 @@ describe("claims, refusals and releases", () => {
         const holder = await run(comment("unassign", "alice"), { holders: ["alice"] });
         expectRelease(holder.intents);
         expect(noticeOf(holder.intents).body).toContain(
-            "@alice claimed this issue and has since been unassigned at their request. You can request this issue again with the repository's assign command when it is open for claims.",
+            "@alice claimed this issue and has since been unassigned at their request. You can request this issue again with <command:assign> when it is open for claims.",
         );
     });
 
@@ -687,21 +663,15 @@ describe("the switches, the guard and the lists", () => {
         const quiet = viewWith({ maxOpen: 1 }, { enabled: false });
         const claimedQuietly = await run(comment("assign"), {}, quiet);
         expect(noticeOf(claimedQuietly.intents).body).not.toContain("unassign");
-        expect(noticeOf(claimedQuietly.intents)).not.toHaveProperty("commandHint");
         const cappedQuietly = await run(comment("assign"), { open: open(1) }, quiet);
         expect(noticeOf(cappedQuietly.intents).body).not.toContain("unassign");
 
         const offering = viewWith({ maxOpen: 1 });
         const claimed = await run(comment("assign"), {}, offering);
-        expect(noticeOf(claimed.intents)).toMatchObject({
-            commandHint: {
-                command: "unassign",
-                prefix: " If you need to step away, comment ",
-            },
-        });
+        expect(noticeOf(claimed.intents).body).toContain("comment <command:unassign>.");
         const capped = await run(comment("assign"), { open: open(1) }, offering);
         expect(noticeOf(capped.intents).body).toContain(
-            "You can release an assignment with this repository's unassign command.",
+            "You can release an assignment with <command:unassign>.",
         );
     });
 

@@ -71,6 +71,7 @@ export type { ConfigError, ConfigResult } from "../config/results.js";
 export { MIN_GRACE_HOURS, MIN_REAP_HOURS } from "../safety/destructive.js";
 export type { ClaimedFacts } from "../safety/world.js";
 export type { DestructiveGrace } from "../intents/intent.js";
+export { commandWord } from "../intents/managed.js";
 export {
     UNREAD,
     type AssigneeClock,

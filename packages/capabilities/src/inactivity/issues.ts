@@ -91,7 +91,7 @@ const staleness = ({ assignee, clock }: StaleAssignee): string =>
  * intent, so one name per warning.
  */
 function release(
-    { platform, observedAt }: LadderContext,
+    { platform, observedAt, offersWorking }: LadderContext,
     assignee: AssigneeClock,
     clock: Clock,
     ladder: Reaping,
@@ -113,7 +113,7 @@ function release(
             hours: graceHoursOf(ladder),
             // Two stale assignees are two warnings on one issue (D145).
             topic: assignee.login,
-            warning: { body: issueReminder([assignee.login], ladder, observedAt) },
+            warning: { body: issueReminder([assignee.login], ladder, observedAt, offersWorking) },
             notice: { body: issueReleaseNotice(ladder.reapAfter) },
             cancelledBy: CANCELLED_BY,
             reversesWith: REVERSES_WITH,
@@ -128,7 +128,7 @@ function release(
  * takes the identity the platform's own warning would have taken.
  */
 function remind(
-    { platform, observedAt }: LadderContext,
+    { platform, observedAt, offersWorking }: LadderContext,
     assignee: AssigneeClock,
     clock: Clock,
     ladder: Ladder,
@@ -138,7 +138,7 @@ function remind(
         desired: {
             kind: "warning",
             topic: assignee.login,
-            body: issueReminder([assignee.login], ladder, observedAt),
+            body: issueReminder([assignee.login], ladder, observedAt, offersWorking),
         },
         cause: "assignmentWentStale",
         occasion: clock.idleSince,

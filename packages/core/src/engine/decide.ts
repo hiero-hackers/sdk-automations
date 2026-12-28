@@ -17,6 +17,7 @@ import {
 import {
     addressManagedComment,
     managedCommentOf,
+    spellCommands,
     type AnyIntent,
     type DestructiveGrace,
     type Intent,
@@ -154,39 +155,33 @@ async function orderingFor(
 }
 
 /**
- * Resolve configured command spellings and principal handles before
- * downstream consumers read the intent.
+ * The intent as the platform will act on it: every body's command names spelt, and a
+ * comment's principal name resolved. Here, so everything downstream reads the same bytes.
  */
 function addressed(intent: AnyIntent, config: RepositoryConfig): AnyIntent {
-    if (intent.operation === "assign") {
-        const notice = intent.desired.notice;
-        if (notice === undefined || notice.commandHint === undefined) return intent;
-
-        const { command, prefix } = notice.commandHint;
-        const spelling = config.mappings.commands[command];
-
-        if (spelling === undefined) return intent;
-
-        const body = `${notice.body}${prefix}\`${spelling}\`.`;
-
-        return {
-            ...intent,
-            desired: {
-                ...intent.desired,
-                notice: { topic: notice.topic, body },
-            },
-        };
+    const spelt = (body: string): string => spellCommands(body, config.mappings.commands);
+    const grace =
+        intent.grace === null
+            ? null
+            : {
+                  ...intent.grace,
+                  warning: { body: spelt(intent.grace.warning.body) },
+                  notice: { body: spelt(intent.grace.notice.body) },
+              };
+    if (intent.operation === "postManagedComment") {
+        const { body, mention } = intent.desired;
+        const addressedBody = addressManagedComment(spelt(body), mention, config.principals);
+        return { ...intent, grace, desired: { ...intent.desired, body: addressedBody } };
     }
-
-    if (intent.operation !== "postManagedComment") return intent;
-    const body = addressManagedComment(
-        intent.desired.body,
-        intent.desired.mention,
-        config.principals,
-    );
-    return body === intent.desired.body
-        ? intent
-        : { ...intent, desired: { ...intent.desired, body } };
+    if (
+        (intent.operation === "assign" || intent.operation === "unassign") &&
+        intent.desired.notice !== undefined
+    ) {
+        const { topic, body } = intent.desired.notice;
+        const notice = { topic, body: spelt(body) };
+        return { ...intent, grace, desired: { ...intent.desired, notice } };
+    }
+    return { ...intent, grace };
 }
 
 /** The act a warning authorises, as its marker carries it: the applier's snapshot, minus the instants. */

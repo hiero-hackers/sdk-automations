@@ -131,6 +131,10 @@ The platform supplies normalized facts, the capability's own settings as its spe
 Octokit client, HTTP, raw webhook body, repository label string, command word, team string behind a
 principal, mode, enabled flag, installation grant, or sibling capability.
 
+A capability may still NAME a command in the words it posts. `commandWord("unassign")` places the
+name in a sentence, and the platform spells it as the repository maps it before anything is posted
+(D254). The capability never reads the spelling back.
+
 `toEngine()` performs the one internal type erasure needed to run unlike declarations through one engine
 loop. It does not expand what a capability can see.
 

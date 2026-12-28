@@ -6,6 +6,7 @@
 
 import { createHash } from "node:crypto";
 import { MANAGED_COMMENT_KINDS, type ItemRef, type ManagedCommentKind } from "../catalogue.js";
+import { COMMANDS, type Command } from "../config/schema.js";
 
 // ─── Shape and bounds ────────────────────────────────────────────────
 
@@ -312,4 +313,30 @@ export function addressManagedComment(
     if (mention === undefined) return body;
     const handle = principals[mention];
     return handle === undefined ? `\`${mention}\` — ${body}` : `@${handle} — ${body}`;
+}
+
+// ─── Naming a command ────────────────────────────────────────────────
+
+/** A command's place in a sentence, by NAME. `inert()` escapes `<`, so quoted text cannot forge one. */
+export const commandWord = (command: Command): string => `<command:${command}>`;
+
+const COMMAND_WORD = new RegExp(`<command:(${COMMANDS.join("|")})>`, "g");
+
+/** A spelling a code span holds whole: one typeable word, no backtick. */
+const SPELLABLE = /^\/[^\s`]+$/u;
+
+/**
+ * The one place a command NAME becomes the word a contributor types. A command
+ * the file does not map, or maps to no typeable word, is named in words instead.
+ */
+export function spellCommands(
+    body: string,
+    commands: Partial<Readonly<Record<Command, string>>>,
+): string {
+    return body.replace(COMMAND_WORD, (_placed, command: Command) => {
+        const spelling = commands[command]?.trim();
+        return spelling !== undefined && SPELLABLE.test(spelling)
+            ? `\`${spelling}\``
+            : `this repository's ${command} command`;
+    });
 }

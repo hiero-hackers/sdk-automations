@@ -78,7 +78,7 @@ const viewWith = (settings: Readonly<Record<string, unknown>>) =>
             ["inactivity"],
             [inactivity.declaration],
             { inactivity: settings },
-            { labels: LABELS },
+            { labels: LABELS, commands: { working: "/working" } },
         ),
     );
 
@@ -189,7 +189,7 @@ const CONFIG = configEnabling(
     ["inactivity"],
     [inactivity.declaration],
     { inactivity: DESIGN_SETTINGS },
-    { labels: LABELS },
+    { labels: LABELS, commands: { working: "/working" } },
 );
 
 /** The two facts the engine rows dial; everything else is the quiet default. */
@@ -279,7 +279,7 @@ describe("the pull-request ladder judges the contributor's wait", () => {
                 operation: "closePullRequest",
                 grace: {
                     warning: {
-                        body: "Hi @alice, this pull request has had **changes requested** without development activity for 14 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-10-25**.",
+                        body: "Hi @alice, this pull request has had **changes requested** without development activity for 14 days. Push a commit or comment <command:working> to let us know you are working on it, otherwise the pull request will be closed on **2026-10-25**.",
                     },
                 },
             },
@@ -482,7 +482,7 @@ describe("the pull-request ladder judges the contributor's wait", () => {
                     hours: 3 * 24,
                     topic: "needsRevision",
                     warning: {
-                        body: "Hi @alice, this pull request has been marked for revision without development activity for 2 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-09-12**.",
+                        body: "Hi @alice, this pull request has been marked for revision without development activity for 2 days. Push a commit or comment <command:working> to let us know you are working on it, otherwise the pull request will be closed on **2026-09-12**.",
                     },
                     notice: {
                         body: "We closed this pull request because it has been marked for revision without development activity for 5 days. Want to keep going? Push your changes and ask a maintainer to reopen it.",
@@ -542,7 +542,7 @@ describe("the pull-request ladder judges the contributor's wait", () => {
                 claims: { pullRequestMode: "draft" },
                 grace: {
                     warning: {
-                        body: "This pull request has been in **draft** without development activity for 14 days. Push a commit or comment `/working` to let us know you are working on it, otherwise the pull request will be closed on **2026-10-25**.",
+                        body: "This pull request has been in **draft** without development activity for 14 days. Push a commit or comment <command:working> to let us know you are working on it, otherwise the pull request will be closed on **2026-10-25**.",
                     },
                 },
             },
@@ -603,7 +603,7 @@ describe("the issue ladder judges each assignment on its own clock", () => {
                     hours: 7 * 24,
                     topic: "alice",
                     warning: {
-                        body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment `/working` to let us know development is active, otherwise this assignment will be released on **2026-09-16**.",
+                        body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment <command:working> to let us know development is active, otherwise this assignment will be released on **2026-09-16**.",
                     },
                     notice: {
                         body: "This assignment was released after 21 days of inactivity. The sweep found no linked open pull request. To resume work, ask a maintainer about reassignment.",
@@ -662,7 +662,7 @@ describe("the issue ladder judges each assignment on its own clock", () => {
                 },
                 grace: expect.objectContaining({
                     warning: {
-                        body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment `/working` to let us know development is active, otherwise this assignment will be released on **2026-09-16**.",
+                        body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment <command:working> to let us know development is active, otherwise this assignment will be released on **2026-09-16**.",
                     },
                 }),
             }),
@@ -703,7 +703,7 @@ describe("a ladder with no reap block reminds and never releases", () => {
                 desired: {
                     kind: "warning",
                     topic: "alice",
-                    body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment `/working` to let us know development is active.",
+                    body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment <command:working> to let us know development is active.",
                 },
                 claims: { meaningsPresent: [], meaningsAbsent: [], closed: false },
                 cause: { cause: "assignmentWentStale", observedAt: ago(40) },
@@ -735,7 +735,7 @@ describe("a ladder with no reap block reminds and never releases", () => {
                 desired: {
                     kind: "warning",
                     topic: "needsRevision",
-                    body: "Hi @alice, this pull request has been marked for revision without development activity for 2 days. Push a commit or comment `/working` to let us know you are working on it.",
+                    body: "Hi @alice, this pull request has been marked for revision without development activity for 2 days. Push a commit or comment <command:working> to let us know you are working on it.",
                 },
                 claims: { meaningsPresent: ["needsRevision"], meaningsAbsent: [], closed: false },
                 cause: { cause: "pullRequestWentStale", observedAt: ago(70) },
@@ -1101,7 +1101,12 @@ describe("the platform warns, waits, then acts", () => {
         ).toEqual([
             {
                 operation: "postManagedComment",
-                desired: { kind: "warning", topic: "alice", body: act.grace?.warning.body },
+                // The platform spells the command the warning names, as this config maps it.
+                desired: {
+                    kind: "warning",
+                    topic: "alice",
+                    body: act.grace?.warning.body.replace("<command:working>", "`/working`"),
+                },
                 kind: "warning",
                 // A second assignee earns a second comment (D145).
                 topic: "alice",
@@ -1173,5 +1178,36 @@ describe("the platform warns, waits, then acts", () => {
 
         expect(decision.approved).toEqual([]);
         expect(decision.report.findings.map((finding) => finding.code)).toEqual(["killSwitch"]);
+    });
+});
+
+/** A reminder offers only a fix that works here: an unmapped `working` command resets no clock. */
+describe("a repository that maps no `working` command", () => {
+    const unmapped = projectCapabilityView(
+        inactivity.declaration,
+        configEnabling(
+            ["inactivity"],
+            [inactivity.declaration],
+            { inactivity: DESIGN_SETTINGS },
+            { labels: LABELS },
+        ),
+    );
+
+    const warningOf = async (facts: InactivityFacts): Promise<string> =>
+        (await decide(facts, unmapped))[0]?.grace?.warning.body ?? "";
+
+    it("points an issue's assignee at a linked pull request instead", async () => {
+        const body = await warningOf(issueRecord({ assignees: [assignee("alice", 15)] }));
+
+        expect(body).toContain("Still working on it? Link an open pull request to let us know");
+        expect(body).not.toContain("working command");
+        expect(body).not.toContain("<command:");
+    });
+
+    it("points a pull request's author at a commit alone", async () => {
+        const body = await warningOf(pullRecord({}, { draft: false, changesRequestedAt: ago(70) }));
+
+        expect(body).toContain("Push a commit to let us know you are working on it");
+        expect(body).not.toContain("<command:");
     });
 });

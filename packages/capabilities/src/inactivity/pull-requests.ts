@@ -130,7 +130,7 @@ async function onPullRequestLadder(
 
 /** The close alone, carrying the reminder's words as grace. */
 function close(
-    { platform, observedAt }: LadderContext,
+    { platform, observedAt, offersWorking }: LadderContext,
     facts: PullLadderFacts,
     logins: readonly string[],
     clock: Clock,
@@ -154,7 +154,15 @@ function close(
             hours: graceHoursOf(reapable),
             // The reason is what the warning is about, so it is the topic (D145).
             topic: reapable.reason,
-            warning: { body: pullRequestReminder(logins, reapable.reason, reapable, observedAt) },
+            warning: {
+                body: pullRequestReminder(
+                    logins,
+                    reapable.reason,
+                    reapable,
+                    observedAt,
+                    offersWorking,
+                ),
+            },
             notice: { body: closeNotice(reapable.reason, reapable.reapAfter) },
             cancelledBy: CANCELLED_BY,
             reversesWith: REVERSES_WITH,
@@ -172,7 +180,7 @@ function close(
  * takes the identity the platform's own warning would have taken.
  */
 function remind(
-    { platform, observedAt }: LadderContext,
+    { platform, observedAt, offersWorking }: LadderContext,
     logins: readonly string[],
     clock: Clock,
     reapable: Reapable,
@@ -182,7 +190,7 @@ function remind(
         desired: {
             kind: "warning",
             topic: reapable.reason,
-            body: pullRequestReminder(logins, reapable.reason, reapable, observedAt),
+            body: pullRequestReminder(logins, reapable.reason, reapable, observedAt, offersWorking),
         },
         cause: "pullRequestWentStale",
         occasion: clock.idleSince,

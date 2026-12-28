@@ -11,15 +11,7 @@ import {
     type IntentFor,
     type PlatformHandle,
 } from "@hiero-hackers/automation-core/author";
-import {
-    alreadyClaimed,
-    atCap,
-    claimed,
-    deniedBy,
-    notYetClaimable,
-    released,
-    releaseHint,
-} from "./messages.js";
+import { alreadyClaimed, atCap, claimed, deniedBy, notYetClaimable, released } from "./messages.js";
 import { ASSIGNMENT_SETTINGS } from "./settings.js";
 
 /** No `requiredMappings`: a command word has no default spelling, so the guard below says it instead. */
@@ -144,14 +136,7 @@ async function onAssign(facts: Facts, view: View, platform: Platform, login: str
     return [
         platform.intent({
             operation: "assign",
-            desired: {
-                login,
-                notice: {
-                    topic: login,
-                    body: claimed(login),
-                    ...(canRelease ? { commandHint: releaseHint } : {}),
-                },
-            },
+            desired: { login, notice: { topic: login, body: claimed(login, canRelease) } },
             cause: CLAIM,
             claims: { meaningsAbsent: autoAssign.notClaimableWhen },
             explain: "Assigned the commenter, who claimed the issue, and confirmed it to them.",

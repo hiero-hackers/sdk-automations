@@ -6,6 +6,17 @@ Not built: phase 4.
 
 One reminder, one action; each names the reason, the fix, and the date.
 
+A reminder names the `working` command with `commandWord()`, and the platform spells it as the
+repository maps it (D254). The examples show `/working`, the spelling the config below maps.
+
+Where the repository maps no `working` command, a reminder does not offer one:
+
+> Hi @alice, we found no open pull request linked to your issue after 30 days. Still
+> working on it? Link an open pull request to let us know development is active.
+
+> Hi @alice, this pull request has had **changes requested** without development activity for
+> 30 days. Push a commit to let us know you are working on it.
+
 Issue reminder:
 
 > Hi @alice, we found no open pull request linked to your issue after 30 days. Still

@@ -14,6 +14,7 @@ import {
     declareCapability,
     spec,
     deriveManagedMarker,
+    commandWord,
     intentFactory,
     deriveIdempotencyKey,
     MANAGED_MARKER_PREFIX,
@@ -1497,89 +1498,78 @@ describe("describeChange — safety.md's exact item and value, pinned", () => {
         ).toBe("unlock issue: the thread has cooled");
     });
 });
-describe("assignment notice command rendering", () => {
-    const assigner = declareCapability({
+
+/**
+ * A capability names a command and the platform spells it, in every body it posts. The subject is
+ * the boundary: the spelling is the repository's, and no capability ever holds it.
+ */
+describe("a command named in a body is spelt as the repository maps it", () => {
+    const speaker = declareCapability({
         ...declaration,
-        intents: ["assign"],
+        intents: ["assign", "unassign", "postManagedComment"],
     });
 
-    const assigning = (withHint: boolean): EngineCapability => ({
-        declaration: assigner as never,
+    const NOTICE = {
+        topic: "alice",
+        body: `Comment ${commandWord("unassign")} to step away, or ${commandWord("assign")} to return.`,
+    };
 
+    const SAID = { cause: "claimRequested", explain: { summary: "Told the commenter." } } as const;
+    const desired = { login: "alice", notice: NOTICE };
+
+    type Make = ReturnType<typeof intentFactory>;
+    const REQUESTS = {
+        assign: (make: Make) => make({ operation: "assign", desired, ...SAID }),
+        unassign: (make: Make) => make({ operation: "unassign", desired, ...SAID }),
+        postManagedComment: (make: Make) =>
+            make({
+                operation: "postManagedComment",
+                desired: { kind: "notice", ...NOTICE },
+                ...SAID,
+            }),
+    };
+
+    const saying = (operation: keyof typeof REQUESTS): EngineCapability => ({
+        declaration: speaker as never,
         async evaluate(facts: never): Promise<readonly AnyIntent[]> {
-            const o = facts as IssueFacts;
-
-            return [
-                intentFactory("triage", {
-                    repository: o.repository,
-                    item: o.item,
-                    observedAt: o.observedAt,
-                })({
-                    operation: "assign",
-                    desired: {
-                        login: "alice",
-                        notice: {
-                            topic: "alice",
-                            body: "You are assigned.",
-                            ...(withHint
-                                ? {
-                                      commandHint: {
-                                          command: "unassign" as const,
-                                          prefix: " To step away, comment ",
-                                      },
-                                  }
-                                : {}),
-                        },
-                    },
-                    cause: "claimRequested",
-                    explain: { summary: "Assigned the commenter." },
-                }),
-            ];
+            const { repository, item, observedAt } = facts as IssueFacts;
+            return [REQUESTS[operation](intentFactory("triage", { repository, item, observedAt }))];
         },
     });
 
-    async function noticeFor(spelling: string, withHint = true) {
+    async function bodyOf(
+        operation: keyof typeof REQUESTS,
+        commands: RepositoryConfig["mappings"]["commands"],
+    ): Promise<string> {
         const config = configIn("active");
-
         const decision = await decide(
             { kind: "facts", facts: webhookIssue() },
-            {
-                ...config,
-                mappings: {
-                    ...config.mappings,
-                    commands: {
-                        ...config.mappings.commands,
-                        unassign: spelling,
-                    },
-                },
-            },
-            [assigning(withHint)],
+            { ...config, mappings: { ...config.mappings, commands } },
+            [saying(operation)],
             externals,
         );
-
         expect(decision.approved).toHaveLength(1);
-
-        return decision.approved[0]!.intent.desired;
+        const desired = decision.approved[0]!.intent.desired as {
+            body?: string;
+            notice?: { body: string };
+        };
+        return desired.notice?.body ?? desired.body ?? "";
     }
 
-    it.each(["/unassign", "/release"])(
-        "renders the configured unassign command %s",
-        async (spelling) => {
-            expect(await noticeFor(spelling)).toMatchObject({
-                notice: {
-                    topic: "alice",
-                    body: `You are assigned. To step away, comment \`${spelling}\`.`,
-                },
-            });
+    it.each(["assign", "unassign", "postManagedComment"] as const)(
+        "in the body %s carries",
+        async (operation) => {
+            const commands = { assign: "/claim", unassign: "/release" };
+
+            expect(await bodyOf(operation, commands)).toBe(
+                "Comment `/release` to step away, or `/claim` to return.",
+            );
         },
     );
 
-    it("leaves the notice unchanged without a command hint", async () => {
-        expect(await noticeFor("/release", false)).toMatchObject({
-            notice: {
-                topic: "alice",
-                body: "You are assigned.",
-            },
-        });
+    it("names an unmapped command in words, so no placeholder is ever posted", async () => {
+        expect(await bodyOf("assign", { assign: "/assign" })).toBe(
+            "Comment this repository's unassign command to step away, or `/assign` to return.",
+        );
     });
 });

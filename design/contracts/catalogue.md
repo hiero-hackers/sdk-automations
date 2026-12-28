@@ -152,6 +152,11 @@ and refusing at the send — an implemented handler that answers `unsupported`, 
 after the act and only once the read-back shows the act landed, so a claim GitHub silently declined
 is never announced (6.16).
 
+Every body the platform posts — a managed comment's, an `ActNotice`'s, a grace warning's and
+notice's — may name a command with `commandWord()`. The platform spells it from
+`mappings.commands` in one place, `spellCommands`. A command with no typeable mapping is named in
+words, so a placeholder is never posted (D254).
+
 `postManagedComment` is non-idempotent because experiment 6.5 observed a blind retry duplicating a
 created comment; its recovery must go through the marker read-back path. `applyMappedLabel` is the
 only operation that MOVES an item, which is why its cause comes from the closed entity-scoped list in
