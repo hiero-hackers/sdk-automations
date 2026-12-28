@@ -17,7 +17,7 @@ import {
 import { Store } from "../../../store/index.js";
 import { createApplier, recordedWarningsIn } from "../../apply/apply.js";
 import { createItemDecider, type DecideItem } from "../../decide/item.js";
-import { declareSweep, sweepScheduleId } from "../../decide/schedule.js";
+import { declareSweep, hearsPullRequests, sweepScheduleId } from "../../decide/schedule.js";
 import { hydrateWarnings } from "../../decide/warnings.js";
 import type { EffectOutcome } from "../../effects.js";
 import { createDeliveries } from "../../inbound/deliveries.js";
@@ -44,6 +44,8 @@ export interface RunOutcome {
     readonly modeLowered: boolean;
     /** No `sdk-automations.yml` at the default branch: the run decided with nothing enabled. */
     readonly configAbsent: boolean;
+    /** GitHub refuses this workflow's pull-request runs, or may: only the sweep reaches them (D256). */
+    readonly pullRequestEvents: "refused" | "unconfirmed" | null;
     readonly exitCode: 0 | 1;
 }
 
@@ -190,6 +192,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
             effects,
             modeLowered,
             configAbsent,
+            pullRequestEvents: null,
             exitCode: finished ? 0 : 1,
         };
     }
@@ -207,6 +210,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
             effects,
             modeLowered,
             configAbsent,
+            pullRequestEvents: null,
             exitCode: unreadable ? 1 : 0,
         };
     }
@@ -234,6 +238,11 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
     await sweep.runDue();
     const fired = events.some((event) => event.event === "sweepClaimed");
     const failed = events.some((event) => event.event === "sweepFailed");
+    // Asked after the sweep, so the items are read first from the one allowance.
+    const runs =
+        fired && hearsPullRequests(config, capabilities)
+            ? await live.pullRequestRuns(run.repository, run.workflow)
+            : "starting";
     return {
         kind: fired ? "sweep" : "idle",
         events,
@@ -241,6 +250,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         effects,
         modeLowered,
         configAbsent,
+        pullRequestEvents: runs === "refused" || runs === "unconfirmed" ? runs : null,
         exitCode: failed ? 1 : 0,
     };
 }

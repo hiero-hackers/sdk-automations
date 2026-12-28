@@ -41,6 +41,8 @@ export interface ActionRun {
     /** One GUID per run attempt, so a re-run is a new delivery and a redelivery is not. */
     readonly deliveryId: DeliveryGuid;
     readonly runUrl: string | null;
+    /** The running workflow's file name, read off `GITHUB_WORKFLOW_REF`; `null` where it names none. */
+    readonly workflow: string | null;
     /** The file the workflow's cache carries the sweep's cursor in; `null` starts every sweep over (D248). */
     readonly sweepCursor: string | null;
 }
@@ -64,6 +66,11 @@ function webhookEventOf(runnerEvent: string): string {
 function repositoryOf(spelled: string | undefined): RepositoryRef | null {
     const halves = /^([^/\s]+)\/([^/\s]+)$/.exec(spelled ?? "");
     return halves === null ? null : { owner: halves[1] as string, repo: halves[2] as string };
+}
+
+/** `owner/repo/.github/workflows/file.yml@ref` names `file.yml`. */
+function workflowFileOf(ref: string | undefined): string | null {
+    return /\/\.github\/workflows\/([^/@]+)@/.exec(ref ?? "")?.[1] ?? null;
 }
 
 /** The grants the documented workflow gives; a narrower one surfaces as a refused write. */
@@ -140,6 +147,7 @@ export function parseActionEnvironment(env: Environment): ParsedRun {
                 server === undefined
                     ? null
                     : `${server}/${repository.owner}/${repository.repo}/actions/runs/${runId}`,
+            workflow: workflowFileOf(env["GITHUB_WORKFLOW_REF"]),
             sweepCursor: sweepCursor === "" ? null : sweepCursor,
         },
     };

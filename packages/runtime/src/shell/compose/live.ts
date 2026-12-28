@@ -26,12 +26,14 @@ import {
     installationGrants,
     liveExternalsForDelivery,
     orderingEvidenceSource,
+    pullRequestRunsOf,
     staticTokenSource,
     wait,
     type Allowance as ClientAllowance,
     type AppIdentity,
     type FactsReader,
     type OrderingEvidenceOptions,
+    type PullRequestRuns,
     type TokenSource,
 } from "../../adapter/index.js";
 import type { Log } from "../log.js";
@@ -53,6 +55,8 @@ export interface LiveGitHub {
     readonly sweepAllowance: Allowance;
     /** The webhook lane's, holding the share the sweep does not (D192). */
     readonly deliveryAllowance: Allowance;
+    /** Whether a workflow's pull-request runs start, charged to the sweep; the Action asks (D256). */
+    pullRequestRuns(repository: RepositoryRef, workflow: string | null): Promise<PullRequestRuns>;
 }
 
 /** An App's credentials, or a token minted elsewhere with the identity it acts as. */
@@ -243,6 +247,14 @@ export function liveGitHub({
     return {
         sweepAllowance,
         deliveryAllowance,
+        pullRequestRuns: (repository, workflow) =>
+            pullRequestRunsOf({
+                client: http,
+                repository,
+                workflow,
+                now: clock(),
+                allowance: sweepAllowance,
+            }),
         // Held seams are the webhook lane's, and spend its allowance; the sweep passes its own.
 
         seamsFor: (repository, allowance) => {

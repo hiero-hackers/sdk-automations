@@ -17,6 +17,14 @@ below. For `capabilityExempted`, check the last table to see which rule applied.
 If a run fails, the summary names the event that failed. GitHub can delay or skip a
 scheduled run, so a reminder or release may arrive late.
 
+## A pull-request run never started
+
+A run of the workflow on a pull request that ends as **Startup failure**, with no job, was refused
+by GitHub before the Action ran: on a public repository `pull_request_target` needs an Actions
+policy, and the run's own page says so. The pull request is still handled, by the next sweep. To
+stop the failed runs, remove the trigger or allow the event, as
+[Installing](installing.md#pull-requests) describes.
+
 ## It did nothing on purpose
 
 Nothing to fix — this is your configuration, or our caution, behaving as specified.

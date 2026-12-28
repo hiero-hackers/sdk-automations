@@ -1,7 +1,5 @@
 # The workflow a repository adds to run sdk-automations. The Action reads the
-# repository's config through the API, so there is NO checkout step here, ever:
-# a pull_request_target job that checks out the head would run a fork's code
-# with this repository's token.
+# repository's config through the API, so there is NO checkout step here, ever.
 name: sdk-automations
 
 on:
@@ -10,19 +8,8 @@ on:
   # zizmor: ignore[dangerous-triggers] nothing here checks out or runs the commenter's code
   issue_comment:
     types: [created]
-  # zizmor: ignore[dangerous-triggers] no checkout: the Action reads the configuration through the API
-  pull_request_target:
-    types:
-      [
-        opened,
-        synchronize,
-        reopened,
-        ready_for_review,
-        converted_to_draft,
-        closed,
-        labeled,
-        unlabeled,
-      ]
+  # No pull-request trigger: the sweep handles pull requests. GitHub refuses pull_request_target
+  # on a public repository unless an Actions policy allows it; installing.md has the trigger.
   # pull_request_review returns when a capability reads reviews; today it would run for nothing.
   schedule:
     - cron: "17 * * * *"

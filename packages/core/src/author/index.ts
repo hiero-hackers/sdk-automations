@@ -31,6 +31,7 @@ export {
     isOpen,
     isPaused,
     lasting,
+    lastTouched,
     latestOf,
     meaningsOf,
     mentions,

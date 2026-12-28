@@ -1,4 +1,4 @@
-/** The workflow a repository copies stays safe by construction: no checkout, one fixed lookup script, a read-mostly ceiling, writes unarmed. */
+/** The workflow a repository copies stays safe by construction: no checkout, one fixed lookup script, a read-mostly ceiling, writes unarmed, no refused trigger. */
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -83,6 +83,10 @@ const usesNoCache = (workflow: Workflow): boolean =>
 const runsHourly = (workflow: Workflow): boolean =>
     workflow.on !== undefined && "schedule" in workflow.on;
 
+/** GitHub refuses the event on a public repository by default, so the copy must work without it (D256). */
+const needsNoPolicy = (workflow: Workflow): boolean =>
+    workflow.on !== undefined && !("pull_request_target" in workflow.on);
+
 const example = load(readFileSync(join(repoRoot, PATH), "utf8"));
 const bad = (yaml: string): Workflow => load(yaml);
 
@@ -115,6 +119,10 @@ describe("the example workflow stays safe to copy", () => {
 
     it("runs on the hourly schedule", () => {
         expect(runsHourly(example)).toBe(true);
+    });
+
+    it("wakes on no event GitHub refuses a public repository by default", () => {
+        expect(needsNoPolicy(example)).toBe(true);
     });
 
     it("proves each rule can fail", () => {
@@ -160,5 +168,9 @@ describe("the example workflow stays safe to copy", () => {
             startsUnarmed(job("      - uses: x@v1\n        with:\n          arm-writes: true")),
         ).toBe(false);
         expect(runsHourly(bad("on:\n  issues:\n    types: [opened]\n"))).toBe(false);
+        expect(needsNoPolicy(bad("on:\n  pull_request_target:\n    types: [opened]\n"))).toBe(
+            false,
+        );
+        expect(needsNoPolicy(bad("name: x\n"))).toBe(false);
     });
 });

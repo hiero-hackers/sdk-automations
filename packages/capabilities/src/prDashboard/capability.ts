@@ -5,7 +5,7 @@
  */
 
 import {
-    latestOf,
+    lastTouched,
     moveTo,
     type Capability,
     type IntentFor,
@@ -38,11 +38,7 @@ const isVerdictPosition = (name: string): name is VerdictPosition =>
  */
 function touchOf(facts: Facts, commits: Commits, platform: Platform): Date {
     const { openedAt } = facts.readiness;
-    if (commits.ok) {
-        return (
-            latestOf([openedAt, ...commits.value.map((commit) => commit.committedAt)]) ?? openedAt
-        );
-    }
+    if (commits.ok) return lastTouched(openedAt, commits.value);
     platform.explain({
         capability: prDashboardDeclaration.name,
         summary: "Dated the pull request from its opening: its commits could not be read.",

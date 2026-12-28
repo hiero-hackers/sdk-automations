@@ -138,7 +138,7 @@ question is a maintainer asking for a merge-blocking status.
 
 ```mermaid
 flowchart LR
-    O["pull_request event"] --> CL{"platform: open item?"}
+    O["pull_request event, or the sweep"] --> CL{"platform: open item?"}
     CL -->|no| N0["nothing"]
     CL -->|yes| R["ask: configAtHead"]
     R --> A{"platform: could it answer?"}
@@ -147,6 +147,12 @@ flowchart LR
     T -->|no| N1["nothing"]
     T -->|yes| C["postManagedComment — update in place"]
 ```
+
+**The sweep wakes it too (D256).** GitHub refuses `pull_request_target` on a public repository
+unless a policy allows it, so the event may never arrive; the hourly sweep asks the same question
+of every open pull request, for one file-list read each. The comment is dated by the pull request's
+opening or its newest commit, so a file's `since` leaves an older one alone on a sweep exactly as
+it does for `prDashboard` (D255).
 
 Both guards above the "touched" question are the platform's. A closed or merged pull request never
 reaches this capability, and an unanswerable resolver ends the evaluation with an explanation the
@@ -182,12 +188,12 @@ carrying a newline. The tree is a nested list, which is a tree that escaping wor
 
 | Declaration | Value |
 |---|---|
-| `triggers` | `pull_request` — the question is about one pull request's proposed file |
-| `facts` / `needs` | implied by the trigger: one `pullRequest` record, needing no group. The report is rendered from the resolver's answer alone; a group declared but unread would only make this capability skip deliveries it can answer |
-| `resolvers` | `configAtHead` — it answers both halves at once, whether the pull request touched the file and what the touched file parses to, so it is asked above the "touched" guard |
+| `triggers` | `pull_request`, and the schedule: the sweep reaches a pull request whose event GitHub refused (D256) |
+| `facts` / `needs` | one `pullRequest` record with `readiness`, for the day it was opened |
+| `resolvers` | `configAtHead` answers both halves at once, whether the pull request touched the file and what the touched file parses to, so it is asked above the "touched" guard; `commitAttestations` dates the newest commit, and is asked only once the file is touched |
 | `intents` | `postManagedComment` (`summary`) — one comment per pull request, updated in place |
 | `requiredMappings` | none. The comment renders the document's own `mappings:` section back; it demands nothing of it |
-| Permissions | repository: `pull_requests:read` and `contents:read` (the file list, the head sha, the file), `issues:write` (the comment) · organization: none |
+| Permissions | repository: `pull_requests:read` and `contents:read` (the file list, the head sha, the commits, the file), `issues:write` (the comment) · organization: none |
 
 ## Verified by
 
@@ -196,6 +202,10 @@ carrying a newline. The tree is a nested list, which is a tree that escaping wor
 | A pull request that leaves `sdk-automations.yml` alone | nothing is said, and no comment is asked for |
 | The resolver could not answer | the platform ends the evaluation and explains it under this capability's name, never a pass (D51) |
 | A merged pull request | the platform says nothing, the capability is never woken, and the resolver is never asked (D59) |
+| A swept pull request | the same comment a delivered one gets |
+| A newest commit, and one older than the opening | the comment is dated at the later of the two, and keyed by neither |
+| Commits that cannot be read | the comment is dated from the opening, and an explanation says so |
+| A file whose `since` is after the last touch | recorded as `beforeSince`, nothing approved; a `since` on that day approves it |
 | A clean file | mode, every capability with its resolved settings, and the file's mappings |
 | A file that states `since` | the date on its own line under the mode; a file that states none gets no such line |
 | A rejected file | every error as `line N — path: message`, in document order |
