@@ -158,7 +158,7 @@ const pullRecord = (
             assignees: [assignee("alice", 40)],
             ...over,
             review: { ...REVIEW, ...rest },
-            readiness: { draft },
+            readiness: { draft, openedAt: new Date("2026-07-01T00:00:00.000Z") },
         }),
     ) as PullLadderFacts;
 };
@@ -682,6 +682,51 @@ describe("the issue ladder judges each assignment on its own clock", () => {
  * A ladder that reminds and never acts: with no act to hang the words on, the
  * reminder is the intent.
  */
+describe("the file's since starts every older clock, and exempts none", () => {
+    const since = (daysAgo: number) => ({ ...view, since: ago(daysAgo) });
+
+    /** D255: nothing fires at adoption, and nothing is exempt for good. */
+    it("Issue assigned before `since`", async () => {
+        const record = issueRecord({ assignees: [assignee("alice", 40)] });
+
+        expect(await decide(record, since(13))).toEqual([]);
+        const intents = await decide(record, since(14));
+        expect(intents).toMatchObject([
+            { operation: "releaseAssignment", cause: { observedAt: ago(14) } },
+        ]);
+        expect(intents[0]?.explanation.detail).toContain("idle 14 days");
+    });
+
+    it("Pull request stale since before `since`", async () => {
+        expect(await decide(pullRecord(), since(13))).toEqual([]);
+        expect(await decide(pullRecord(), since(14))).toMatchObject([
+            { operation: "closePullRequest", cause: { observedAt: ago(14) } },
+        ]);
+    });
+
+    it("`/working` after `since`", async () => {
+        const record = issueRecord({ assignees: [assignee("alice", 40, ago(20))] });
+
+        expect(await decide(record, since(30))).toMatchObject([
+            { operation: "releaseAssignment", cause: { observedAt: ago(20) } },
+        ]);
+    });
+
+    it("is warned by the platform, never recorded as before `since`", async () => {
+        const decision = await engineDecide(
+            { kind: "facts", facts: issueRecord() },
+            { ...CONFIG, since: ago(14).toISOString().slice(0, 10) },
+            ENGINE,
+            externals({}),
+        );
+
+        expect(decision.approved).toMatchObject([
+            { intent: { operation: "postManagedComment", desired: { kind: "warning" } } },
+        ]);
+        expect(decision.report.findings.map(({ code }) => code)).not.toContain("beforeSince");
+    });
+});
+
 describe("a ladder with no reap block reminds and never releases", () => {
     const remindOnly = viewWith({
         remindAfter: "14d",

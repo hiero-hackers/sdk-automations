@@ -35,7 +35,7 @@ import {
 import { decodeContents } from "./config.js";
 import type { RepositoryReads } from "./facts.js";
 import { httpFailure, unavailable, type ResolverFailure } from "./failures.js";
-import { MAX_COMMITS } from "./items.js";
+import { instant, MAX_COMMITS } from "./items.js";
 import { readLinkedIssues } from "./links.js";
 import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.js";
 
@@ -126,8 +126,9 @@ function attestationOf(entry: unknown): CommitAttestation | null {
     const commit = field(entry, "commit");
     const message = field(commit, "message");
     const parents = field(entry, "parents");
+    const committedAt = instant(field(field(commit, "committer"), "date"));
     if (typeof sha !== "string" || sha.length === 0 || typeof message !== "string") return null;
-    if (!Array.isArray(parents)) return null;
+    if (!Array.isArray(parents) || committedAt === null) return null;
     return {
         sha,
         // The subject line alone; no check reads the body.
@@ -135,6 +136,7 @@ function attestationOf(entry: unknown): CommitAttestation | null {
         summary: message.split("\n")[0] ?? "",
         signedOff: hasSignoff(message),
         verified: field(field(commit, "verification"), "verified") === true,
+        committedAt,
         merge: parents.length > 1,
     };
 }

@@ -136,8 +136,8 @@ outright (D198).
 | Declaration | Value |
 |---|---|
 | `triggers` | `pull_request` (opened, edited, synchronize, reopened, ready_for_review) · `schedule` — the hourly sweep re-evaluates every open pull request; the sweep's own reads are shared, and each pull request costs the resolvers it asks (commits, mergeability, links, one read per linked issue), bounded by the sweep's allowance |
-| `facts` / `needs` | a `pullRequest` record with the `readiness` group (draft or ready), which the `pull_request` producer reads |
-| `resolvers` | `isAutomationActor` (the author; no request) · `linkedIssues` · `commitAttestations` (read once for both commit checks) · `mergeability` · `assigneesOf` (one read per linked issue; an ISSUE number) — every read a confirmed matrix row (protocol 6.9) |
+| `facts` / `needs` | a `pullRequest` record with the `readiness` group (draft or ready, and when it was opened), which the `pull_request` producer reads |
+| `resolvers` | `isAutomationActor` (the author; no request) · `linkedIssues` · `commitAttestations` (read once, for both commit checks and the touch `since` judges) · `mergeability` · `assigneesOf` (one read per linked issue; an ISSUE number) — every read a confirmed matrix row (protocol 6.9) |
 | `intents` | `postManagedComment` (`summary`) · `applyMappedLabel` (`needsReview`/`needsRevision`) |
 | `requiredMappings` | none — `applyLabels` demands the mapping of each position it lists |
 | Permissions | repository: `pull_requests:read`, `issues:read`, `issues:write` · organization: none |
@@ -158,6 +158,10 @@ outright (D198).
 | `mergeable` never resolves | undetermined shown, no all-clear, no label |
 | >250 commits (REST cap) | both commit checks undetermined, not pass |
 | Two commit checks enabled | the commits are read once |
+| Opened and last pushed to before the file's `since` | both intents recorded `beforeSince`; no dashboard, no label (D255) |
+| A push after `since` | the pull request is covered from then on, by delivery and by sweep |
+| Commits unreadable | dated from its opening alone, which can only hold back more; the operator is told |
+| A dashboard posted before `since` was set | not refreshed until the next push |
 | Merge commit without a sign-off | exempt from DCO, judged for a signature |
 | No enabled check could run | nothing posted; the operator sees each reason and the skip |
 | Assignment with nothing linked | fails, saying to link the issue first; asks no assignee read |

@@ -1,7 +1,13 @@
 /** How the platform CALLS a capability — `design/contracts/contract.md` §2 as types. */
 
 import type { TypedDeclaration } from "./declaration.js";
-import type { Command, MappableMeaning, RepositoryConfig, Skill } from "../config/index.js";
+import {
+    sinceStart,
+    type Command,
+    type MappableMeaning,
+    type RepositoryConfig,
+    type Skill,
+} from "../config/index.js";
 import type {
     Facts,
     ResolverAnswer,
@@ -42,6 +48,8 @@ export interface CapabilityView<D extends TypedDeclaration> {
         readonly alerts: readonly string[];
     };
     readonly principals: readonly string[];
+    /** The start of the file's `since` day, or `null` where it states none (D255). */
+    readonly since: Date | null;
 }
 
 /** A spec resolved against a file that named no block: its own defaults, or nothing. */
@@ -73,7 +81,8 @@ export function projectCapabilityView<const D extends TypedDeclaration>(
         principals: Object.keys(config.principals),
     };
     const resolved = block?.settings ?? defaultsOf(declaration, view);
-    return { settings: resolved as CapabilityView<D>["settings"], ...view };
+    const since = config.since === undefined ? null : sinceStart(config.since);
+    return { settings: resolved as CapabilityView<D>["settings"], ...view, since };
 }
 
 // ─── The handle and the capability ───────────────────────────────────

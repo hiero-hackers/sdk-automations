@@ -60,7 +60,11 @@ describe("a kept value read back", () => {
         ["pullRequest", "review", REVIEW],
         ["pullRequest", "review", { ...REVIEW, lastCommitAt: null }],
         ["pullRequest", "review", { ...REVIEW, changesRequestedAt: null }],
-        ["pullRequest", "readiness", { draft: false }],
+        [
+            "pullRequest",
+            "readiness",
+            { draft: false, openedAt: new Date("2026-07-01T00:00:00.000Z") },
+        ],
     ] as const)("returns the %s's %s as written", (kind, group, value) => {
         expect(decodeKept(kind, group, stored(value))).toEqual(value);
     });
@@ -146,7 +150,13 @@ describe("a kept value no read wrote", () => {
         ],
         ["a readiness that is not a record", "readiness", 5],
         ["a readiness that is null", "readiness", null],
-        ["a readiness that is not a flag", "readiness", { draft: "no" }],
+        [
+            "a readiness that is not a flag",
+            "readiness",
+            { draft: "no", openedAt: "2026-07-01T00:00:00.000Z" },
+        ],
+        ["a readiness with no opening", "readiness", { draft: false }],
+        ["a readiness whose opening is not an instant", "readiness", { draft: false, openedAt: 5 }],
     ] as const)("answers nothing for %s", (_shape, group, value) => {
         expect(decodeKept("pullRequest", group, value)).toBeNull();
     });

@@ -666,6 +666,20 @@ describe("the review group — the three reads protocol 6.9 confirmed", () => {
         });
     });
 
+    it("reads readiness with the opening, and leaves it unread when the opening is undated", async () => {
+        const routes = { ...wholeRepository(), ...REVIEW_ROUTES };
+        const { reader } = readerOver(routes);
+        const items = await listed(reader);
+        expect((await pullFacts(reader, items[1]!, [items[0]!])).readiness).toEqual({
+            draft: true,
+            openedAt: new Date("2026-08-01T00:00:00Z"),
+        });
+
+        const undated = readerOver({ ...routes, "/pulls/34": json({ draft: true }) });
+        const record = await pullFacts(undated.reader, items[1]!, [items[0]!]);
+        expect(record.readiness).toBe(UNREAD);
+    });
+
     it("reads all three facts when asked directly", async () => {
         await expect(readReview(context(), 34)).resolves.toEqual({
             ok: true,
@@ -1012,7 +1026,7 @@ describe("what one cold item sends", () => {
             assignees: clocks,
             links: { issues: [] },
             review: UNREAD,
-            readiness: { draft: true },
+            readiness: { draft: true, openedAt: new Date("2026-07-01T00:00:00.000Z") },
         });
 
         expect(walked(urls, listCalls)).toEqual([]);

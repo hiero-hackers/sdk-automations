@@ -126,8 +126,8 @@ export interface PullRequestFacts {
               readonly lastCommitAt: Date | null;
           }
         | Unread;
-    /** Whether the author has offered the pull request for review yet. */
-    readonly readiness: { readonly draft: boolean } | Unread;
+    /** Whether the author has offered the pull request for review yet, and when they opened it. */
+    readonly readiness: { readonly draft: boolean; readonly openedAt: Date } | Unread;
 }
 
 /** One record, one item — whatever woke the platform. */
@@ -178,6 +178,8 @@ export interface CommitAttestation {
     readonly summary: string;
     readonly signedOff: boolean;
     readonly verified: boolean;
+    /** The committer's date, which its author can set (D241). */
+    readonly committedAt: Date;
     /** More than one parent — GitHub's own merge commit, exempt from DCO. */
     readonly merge: boolean;
 }

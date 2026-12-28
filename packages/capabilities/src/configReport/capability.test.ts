@@ -481,6 +481,28 @@ mappings:
         expect(body).not.toMatch(/@[a-z]/);
     });
 
+    /** A reviewer of the file sees which older items the change leaves alone (D255). */
+    it("names the file's since under the mode, and says nothing when the file states none", async () => {
+        const stated = await bodyFor(`mode: active
+since: 2026-11-04
+
+capabilities:
+  configReport:
+    enabled: true
+`);
+
+        expect(stated).toContain(
+            [
+                "**Mode** — active, the most any capability may do",
+                "",
+                "**Since** — 2026-11-04 (UTC); idle clocks start that day, and a pull request untouched since before it is left alone",
+                "",
+                "**Capabilities**",
+            ].join("\n"),
+        );
+        expect(await bodyFor(CLEAN)).not.toContain("**Since**");
+    });
+
     it("renders a deleted file as the parser's own no-file result", async () => {
         const empty = parseConfigDocument("", {
             revision: "sha256:absent",

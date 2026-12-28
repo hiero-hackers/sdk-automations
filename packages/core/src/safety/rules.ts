@@ -3,7 +3,12 @@
  * `design/contracts/safety.md`'s mechanically checkable subset only.
  */
 
-import { effectiveMode, type EffectiveMode, type RepositoryConfig } from "../config/index.js";
+import {
+    effectiveMode,
+    sinceStart,
+    type EffectiveMode,
+    type RepositoryConfig,
+} from "../config/index.js";
 import { missingPermissions } from "../github/index.js";
 import { isBlocked } from "../workflow/index.js";
 import type {
@@ -43,6 +48,8 @@ interface StandingFacts {
     readonly config: RepositoryConfig;
     /** The requesting capability's mode, never the file's alone (config-schema.md §4). */
     readonly mode: EffectiveMode;
+    /** The start of the UTC day the file's `since` names, or `null` when it states none. */
+    readonly since: Date | null;
     readonly actionClass: StandingRequest["actionClass"];
     readonly capabilityEnabled: boolean;
     readonly missing: readonly string[];
@@ -131,6 +138,7 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
         !Number.isFinite(f.request.causeObservedAt.getTime()) ||
         (f.request.evaluatedAt !== undefined &&
             !Number.isFinite(f.request.evaluatedAt.getTime())) ||
+        (f.request.touchedAt !== undefined && !Number.isFinite(f.request.touchedAt.getTime())) ||
         (f.context.latestHumanChangeAt !== null &&
             f.context.latestHumanChangeAt !== "unknown" &&
             !Number.isFinite(f.context.latestHumanChangeAt.getTime()))
@@ -157,6 +165,16 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
             ? refuse("modeDisabled", "the repository mode is disabled")
             : null,
     ),
+    // The touch or the occasion, never `updated_at`, which every label, comment and bot write moves.
+    itemState("beforeSince", (f) =>
+        f.since !== null &&
+        (f.request.touchedAt ?? f.request.causeObservedAt).getTime() < f.since.getTime()
+            ? record(
+                  "beforeSince",
+                  `the item's last touch or occasion predates the file's since (${f.config.since}); the effect is recorded, not applied`,
+              )
+            : null,
+    ),
     standing("modeRecordsOnly", (f) =>
         f.mode.mode === "observe" || f.mode.mode === "dry-run"
             ? record(
@@ -175,6 +193,7 @@ function standingFacts(
     return {
         config,
         mode: effectiveMode(config, request.capability),
+        since: config.since === undefined ? null : sinceStart(config.since),
         actionClass: request.actionClass,
         // Derived, never supplied: the reviewed file is the only source (D73).
         capabilityEnabled: config.capabilities[request.capability]?.enabled === true,

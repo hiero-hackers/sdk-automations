@@ -58,6 +58,11 @@ because a block added to such a file writes as soon as it merges:
 
 > Inheriting active, so writing once this merges: triageQueue, configReport.
 
+**`since` is shown when the file states one**, on its own line under the mode, so a reviewer sees
+which older items the change leaves alone (D255):
+
+> **Since** — 2026-11-04 (UTC); idle clocks start that day, and a pull request untouched since before it is left alone
+
 **One line where two enabled blocks disagree.** A file that enables `triageQueue` and
 `assignment.autoAssign` without holding claims on `awaitingTriage` (in `notClaimableWhen`, or left
 out of a non-empty `claimableOnlyWhen`) gets a `Worth checking` line naming the key, because Analytics
@@ -192,6 +197,7 @@ carrying a newline. The tree is a nested list, which is a tree that escaping wor
 | The resolver could not answer | the platform ends the evaluation and explains it under this capability's name, never a pass (D51) |
 | A merged pull request | the platform says nothing, the capability is never woken, and the resolver is never asked (D59) |
 | A clean file | mode, every capability with its resolved settings, and the file's mappings |
+| A file that states `since` | the date on its own line under the mode; a file that states none gets no such line |
 | A rejected file | every error as `line N — path: message`, in document order |
 | Five errors from one bad capability-wide value | the cascade collapses to the enclosing error plus "and N places that inherit it" |
 | A key named `@everyone`, and one holding `*` | every file-derived string renders inert |

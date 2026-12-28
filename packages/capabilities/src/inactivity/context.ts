@@ -16,6 +16,8 @@ export interface LadderContext {
     readonly settings: InactivitySettings;
     /** When the record was read. Not always the occasion an intent is dated at. */
     readonly observedAt: Date;
+    /** The file's `since`: no idle clock starts before it (D255). */
+    readonly since: Date | null;
     /** Whether this repository maps the `working` command, so a reminder may offer it. */
     readonly offersWorking: boolean;
     readonly platform: PlatformHandle<InactivityDeclaration>;
@@ -29,6 +31,7 @@ export function ladderContext(
     return {
         settings: view.settings,
         observedAt: facts.observedAt,
+        since: view.since,
         offersWorking: view.mapped.commands.includes("working"),
         platform,
     };

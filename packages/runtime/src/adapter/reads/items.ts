@@ -136,7 +136,7 @@ async function readRecord(
 }
 
 /** A field GitHub states as an ISO instant, or `null` when it does not. */
-function instant(value: unknown): Date | null {
+export function instant(value: unknown): Date | null {
     if (typeof value !== "string") return null;
     const at = new Date(value);
     return Number.isFinite(at.getTime()) ? at : null;
@@ -384,6 +384,20 @@ export async function readDraft(
         : unreadable(`#${String(number)} pull request: draft was not a boolean`);
 }
 
+/** When the pull request was opened, off the same read as `draft`. */
+export async function readOpenedAt(
+    context: ReadContext,
+    number: number,
+    walk: ItemWalk = everyTime(context),
+): Promise<Read<Date>> {
+    const read = await walk.pullFor(number);
+    if (!read.ok) return read;
+    const openedAt = instant(read.value["created_at"]);
+    return openedAt === null
+        ? unreadable(`#${String(number)} pull request: created_at was unreadable`)
+        : { ok: true, value: openedAt };
+}
+
 /** Review states that decide the fold below; anything else is a comment on the way past. */
 const DECIDING_REVIEW_STATES: ReadonlySet<string> = new Set([
     "APPROVED",
@@ -453,12 +467,9 @@ export async function readReapableSince(
     number: number,
     walk: ItemWalk = everyTime(context),
 ): Promise<Read<Exclude<PullRequestFacts["review"], Unread>["reapableSince"]>> {
-    const opened = await walk.pullFor(number);
+    const opened = await readOpenedAt(context, number, walk);
     if (!opened.ok) return opened;
-    const createdAt = instant(opened.value["created_at"]);
-    if (createdAt === null) {
-        return unreadable(`#${String(number)} pull request: created_at was unreadable`);
-    }
+    const createdAt = opened.value;
     const read = await walk.timelineFor(number);
     if (!read.ok) return read;
 

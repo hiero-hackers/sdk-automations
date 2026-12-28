@@ -71,7 +71,9 @@ const externals: Externals = {
     installationGrants: ["issues:write"],
     latestHumanChangeAt: () => null,
     resolve: async (query) => {
-        if (query === "linkedIssues") return { ok: true, value: [] } as never;
+        if (query === "linkedIssues" || query === "commitAttestations") {
+            return { ok: true, value: [] } as never;
+        }
         if (query === "configAtHead") return { ok: true, value: { touched: false } } as never;
         return { ok: true, value: false } as never;
     },
@@ -589,7 +591,7 @@ describe("two capabilities on one item", () => {
     const contested = (): Facts =>
         sweptPullRequest({
             assignees: CONTRIBUTOR,
-            readiness: { draft: false },
+            readiness: { draft: false, openedAt: new Date("2026-07-01T00:00:00.000Z") },
             review: {
                 changesRequestedAt: new Date("2026-07-01T00:00:00.000Z"),
                 reapableSince: {

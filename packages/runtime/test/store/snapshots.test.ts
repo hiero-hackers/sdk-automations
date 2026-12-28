@@ -41,7 +41,7 @@ const PULL_REQUEST: SnapshotFacts = {
         },
         lastCommitAt: new Date("2026-08-07T00:00:00.000Z"),
     },
-    readiness: { draft: false },
+    readiness: { draft: false, openedAt: new Date("2026-08-03T00:00:00.000Z") },
     closes: [ISSUE],
 };
 

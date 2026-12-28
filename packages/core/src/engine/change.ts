@@ -30,6 +30,7 @@ export function writeRequestFor(intent: AnyIntent): WriteRequest {
         cause: intent.cause.cause,
         causeObservedAt: intent.cause.observedAt,
         ...(intent.evaluatedAt === undefined ? {} : { evaluatedAt: intent.evaluatedAt }),
+        ...(intent.touchedAt === undefined ? {} : { touchedAt: intent.touchedAt }),
         target: {
             item: `${intent.repository.owner}/${intent.repository.repo}#${String(intent.item.number)}`,
             change: describeChange(intent),

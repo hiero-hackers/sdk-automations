@@ -96,6 +96,7 @@ const ROUTES: Record<string, unknown> = {
             parents: [],
             commit: {
                 message: "Change\n\nSigned-off-by: ada",
+                committer: { date: UPDATED },
                 verification: { verified: true },
             },
         },

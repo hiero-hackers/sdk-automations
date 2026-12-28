@@ -23,6 +23,8 @@ export interface StandingRequest {
 export interface WriteRequest extends StandingRequest {
     readonly causeObservedAt: Date;
     readonly evaluatedAt?: Date;
+    /** What `beforeSince` judges in place of the cause, when the capability dated one. */
+    readonly touchedAt?: Date;
     readonly cause: string;
     readonly target: { readonly item: string; readonly change: string };
 }
@@ -71,7 +73,7 @@ export type SafetyRefusalCode =
     | "activityCancelled";
 
 /** Why a write was recorded rather than performed. Not a refusal. */
-export type RecordOnlyCode = "observation" | "modeRecordsOnly";
+export type RecordOnlyCode = "observation" | "beforeSince" | "modeRecordsOnly";
 
 /** The answer both gates return: applied, recorded, or refused with a code. */
 export type SafetyVerdict =

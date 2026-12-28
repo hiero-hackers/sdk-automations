@@ -150,6 +150,38 @@ describe("Analytics' history, replayed", () => {
         expect(await sweep("2026-11-05T22:22:06Z")).toEqual([]);
     }, 120_000);
 
+    /**
+     * The same first sweep under `since: 2026-11-05`. #640 was opened that day, so it is covered.
+     * #391, #543 and #549 were opened and last pushed to before it. An idle clock older than it
+     * starts at it, so the issue ladder's thirty days run from that day (D255).
+     */
+    it("leaves alone what nobody touched since the file's since, and starts the idle clocks there", async () => {
+        const recorded = history("analytics-2026-11-05T2120Z");
+        const { sweep } = replay({
+            ...recorded,
+            config: `since: 2026-11-05\n${recorded.config}`,
+        });
+
+        expect(await sweep("2026-11-05T21:21:37Z")).toEqual([
+            "#640 +status: needs revision",
+            "#640 comment prDashboard",
+        ]);
+        expect(await sweep("2026-11-05T22:22:06Z")).toEqual([]);
+        expect(await sweep("2026-12-04T23:21:37Z")).toEqual([]);
+        // Nothing in this world moves after the recording, so every clock older than `since` comes
+        // due in the one hour.
+        expect(await sweep("2026-12-05T00:21:37Z")).toEqual([
+            "#310 comment inactivity",
+            "#360 comment inactivity",
+            "#363 comment inactivity",
+            "#391 comment inactivity",
+            "#549 comment inactivity",
+            "#550 comment inactivity",
+            "#568 comment inactivity",
+            "#588 comment inactivity",
+        ]);
+    }, 120_000);
+
     it("writes what the 2026-11-12 06:31 sweep wrote (run 43168752008), then nothing", async () => {
         const { sweep } = replay(history("analytics-2026-11-12T0630Z"));
 

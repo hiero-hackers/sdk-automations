@@ -219,6 +219,7 @@ function view(
             alerts: of.alerts ?? [],
         },
         principals: of.principals ?? [],
+        since: null,
     };
 }
 

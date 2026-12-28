@@ -210,6 +210,15 @@ function principals(config: RepositoryConfig): readonly string[] {
     ];
 }
 
+/** The file's `since`, when it states one, so a reviewer sees what it holds back (D255). */
+function since(config: RepositoryConfig): readonly string[] {
+    if (config.since === undefined) return [];
+    return [
+        `**Since** — ${config.since} (UTC); idle clocks start that day, and a pull request untouched since before it is left alone`,
+        "",
+    ];
+}
+
 /** What the App would read from this file, if it merged. */
 export function renderConfiguration(revision: string, config: RepositoryConfig): string {
     return fitComment(
@@ -220,6 +229,7 @@ export function renderConfiguration(revision: string, config: RepositoryConfig):
             "",
             `**Mode** — ${config.mode}, the most any capability may do`,
             "",
+            ...since(config),
             ...capabilities(config),
             ...worthChecking(config),
             "",

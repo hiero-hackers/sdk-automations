@@ -425,6 +425,7 @@ describe("evaluateWrite (contracts/safety.md)", () => {
             request({ evaluatedAt: new Date("invalid") }),
             context(),
         ],
+        ["an invalid touch timestamp", request({ touchedAt: new Date("invalid") }), context()],
     ] as const)("fails closed on %s", (_name, badRequest, badContext) => {
         const verdict = evalWrite(badRequest, badContext);
         expect(verdict).toMatchObject({

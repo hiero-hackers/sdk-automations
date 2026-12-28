@@ -31,7 +31,7 @@ opening or added-label transition.
 `assignees` is each assignee with the clock that assignment started; `links` is an issue's open
 linked pull requests, and on a pull request each linked issue with its own assignees' clocks;
 `review` is the changes-requested decision, `reapableSince` and the last commit; `readiness` is the
-draft flag, its own group because it is the one readiness fact a webhook can read. `review` and
+draft flag and the opening date, its own group because a webhook payload carries both. `review` and
 `readiness` are the pull request's alone. There is no group for the App's own standing warning: the
 platform holds that record itself (`design/guides/grace.md` §4).
 

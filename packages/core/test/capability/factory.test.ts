@@ -92,6 +92,20 @@ describe("what the factory stamps", () => {
         });
         expect(a.idempotencyKey).toBe(b.idempotencyKey);
     });
+
+    it("carries the touch beside the key, never inside it", () => {
+        const spec = {
+            operation: "postManagedComment" as const,
+            desired: { kind: "summary" as const, body: "b" },
+            cause: "pullRequestChecked",
+            explain: { summary: "s" },
+        };
+        const touchedAt = new Date("2026-08-01T00:00:00Z");
+        const dated = make({ ...spec, touchedAt });
+        expect(dated.touchedAt).toEqual(touchedAt);
+        expect(dated.idempotencyKey).toBe(make(spec).idempotencyKey);
+        expect("touchedAt" in make(spec)).toBe(false);
+    });
 });
 
 describe("what the factory defaults", () => {

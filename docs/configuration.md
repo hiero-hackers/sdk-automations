@@ -15,12 +15,13 @@ New here? Start with the [Quickstart](quickstart.md). Want a file to copy?
 
 ## The file at a glance
 
-5 top-level keys and two shared wrapper levels. The tree below is the entire shared shape; what a
+6 top-level keys and two shared wrapper levels. The tree below is the entire shared shape; what a
 capability writes inside its own block is deliberately capability-owned and may be deeper:
 
 ```yaml
 schemaVersion: 2              # ── top level. Optional; omit it, the only value is 2
 mode: dry-run                 # ── top level. Optional, default: observe
+since: 2026-11-04             # ── top level. Optional, default: no bound. A UTC date, inherited by every block
 
 capabilities:                 # ── top level. Optional, default: nothing enabled
   triageQueue:                     #    └─ one block per capability, keyed by its name
@@ -104,6 +105,31 @@ effect an earlier rule refused is never rehearsed, and nothing is prepared: no c
 minted for a write that will not happen.
 
 `mode:` with no value after it is an error, not a default — the App will not pick a mode for you.
+
+### `since`
+
+| | |
+|---|---|
+| Type | string, a calendar date written `YYYY-MM-DD` (UTC) |
+| Required | no |
+| Default | none — the automations act on everything |
+
+The day the automations start caring about. Nothing is done about time that passed before it, and
+it is never judged by an item's `updated_at`, which moves for every label, comment and bot write.
+Every block inherits it.
+
+| Capability | What `since` does |
+|---|---|
+| `inactivity` | an idle clock that started earlier starts on that day, so an old assignment is reminded a full `remindAfter` later and released a full `reap.after` later; none is exempt |
+| `prDashboard` | a pull request neither opened nor pushed to since that day gets no dashboard and no label, until its next push |
+| `triageQueue`, `assignment`, `configReport` | nothing: they act on events, so only a `since` still in the future holds them back |
+
+A pull request `prDashboard` leaves alone is recorded as `beforeSince`, and the job summary counts
+those per capability ("14 older items left alone") instead of listing them. A label or an edit does
+not bring one in; a push does. A dashboard posted before you set `since` stops being refreshed on a
+pull request nobody has pushed to since that day, until the next push. Every idle clock older than
+`since` comes due at the same hour, so expect those reminders together.
+A date that does not exist (`2026-02-30`) or carries a time of day is `sinceInvalid`.
 
 ### `capabilities`
 
@@ -387,6 +413,7 @@ The exact codes the App reports, and what to fix.
 | `notAMapping` | Something is a list or a bare value where `key: value` pairs belong |
 | `unknownKey` | A key the schema does not have — usually a typo. Includes a setting name the capability never declared |
 | `schemaVersionUnsupported` | A stated `schemaVersion` is not the unquoted number `2` — omit the key |
+| `sinceInvalid` | `since` is not a real calendar date written `YYYY-MM-DD` (a day that does not exist, a time of day, a bare year, or a number) |
 | `modeInvalid` | `mode` is not one of the four modes, or a block's `mode` is not `observe`, `dry-run` or `active` (check case and quoting; switch a capability off with `enabled: false`) |
 | `capabilityNameInvalid` | Capability names are camelCase, like `prDashboard` |
 | `capabilityEnabledNotBoolean` | `enabled` must be literally `true` or `false` — not `"true"`, not `1` |

@@ -32,6 +32,7 @@ export interface IntentSpec<K extends IntentOperation> {
     readonly explain: { readonly summary: string; readonly detail?: readonly string[] };
     /** Stated by a clock-triggered destructive act and by nothing else (grace.md §1). */
     readonly grace?: DestructiveGrace;
+    readonly touchedAt?: Date;
 }
 
 /** A label's transition cause may be left to the map (`moveTo`); everything else is as declared. */
@@ -51,6 +52,8 @@ export interface IntentRequest<K extends IntentOperation> {
     readonly claims?: Partial<ClaimedFacts>;
     readonly explain: string | { readonly summary: string; readonly detail?: readonly string[] };
     readonly grace?: DestructiveGrace;
+    /** When the item's author last touched it, where that is not the occasion; never part of the effect id. */
+    readonly touchedAt?: Date;
 }
 
 /** A spec-to-intent function with one occasion already bound. */
@@ -89,6 +92,7 @@ export function intentFactory(capability: string, occasion: IntentOccasion): Int
         };
         return {
             ...base,
+            ...(spec.touchedAt === undefined ? {} : { touchedAt: spec.touchedAt }),
             idempotencyKey: deriveIdempotencyKey(base),
         };
     };
@@ -152,5 +156,6 @@ export function buildIntent<K extends IntentOperation>(
         claims: { ...derived, ...request.claims },
         explain,
         ...(request.grace === undefined ? {} : { grace: request.grace }),
+        ...(request.touchedAt === undefined ? {} : { touchedAt: request.touchedAt }),
     });
 }

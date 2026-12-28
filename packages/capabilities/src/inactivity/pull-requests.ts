@@ -82,7 +82,7 @@ export async function onPullRequest(
     const reapable = reapableFor(facts, pullRequests);
     if (reapable === null) return [];
 
-    const clock = pullRequestClock(facts, reapable.reason, context.observedAt);
+    const clock = pullRequestClock(facts, reapable.reason, context.observedAt, context.since);
     if (clock.idleHours < reapable.remindAfter) return [];
     return await onPullRequestLadder(facts, reapable, clock, context);
 }

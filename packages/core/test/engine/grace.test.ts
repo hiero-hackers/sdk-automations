@@ -260,6 +260,16 @@ describe("with no warning recorded", () => {
         });
     });
 
+    it("dates the warning by the act's own touch, so `since` judges the two alike", async () => {
+        const touchedAt = new Date(IDLE_SINCE.getTime() + HOUR_MS);
+        const touched = { ...act(), touchedAt } as AnyIntent;
+        const decision = await decided(touched);
+
+        expect(decision.approved[0]?.intent.touchedAt).toEqual(touchedAt);
+        expect(writeRequestFor(touched).touchedAt).toEqual(touchedAt);
+        expect("touchedAt" in writeRequestFor(act())).toBe(false);
+    });
+
     it("names the WARNING in a dry-run rehearsal, not the act it is holding", async () => {
         const decision = await decided(act(), undefined, "dry-run");
 

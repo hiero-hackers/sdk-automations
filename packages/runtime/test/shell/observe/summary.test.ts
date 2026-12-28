@@ -55,8 +55,13 @@ function runOf(overrides: Partial<ActionRun> = {}): ActionRun {
 async function decided(
     run: ActionRun,
     mode: string,
+    since?: string,
 ): Promise<{ store: ReturnType<typeof runStore>; outcome: RunOutcome }> {
-    scriptedGitHub({ now: () => START, config: () => configFor("triageQueue", mode) });
+    const config = configFor("triageQueue", mode);
+    scriptedGitHub({
+        now: () => START,
+        config: () => (since === undefined ? config : `since: ${since}\n${config}`),
+    });
     const store = runStore();
     const outcome = await runAction(run, {
         payload: capture("issues.opened.json").bytes(),
@@ -80,6 +85,71 @@ describe("the job summary", () => {
         expect(text).not.toContain("dry-run because");
         expect(text).not.toContain("Items decided with no rows");
         expect(annotations(outcome)).toEqual([]);
+        store.close();
+    });
+
+    it("counts the items since left alone, per capability, and says nothing without since", async () => {
+        const run = runOf();
+        const held = await decided(run, "dry-run", "2099-01-01");
+        const text = renderSummary(held.store, run, held.outcome);
+        expect(text).toMatch(/- `triageQueue`: 1 older item left alone/);
+        expect(text).not.toContain("beforeSince");
+        expect(text).not.toContain("issue#37");
+        expect(text).not.toContain("Items decided with no rows");
+        expect(rowLines(held.store, run.repository, held.outcome).join("\n")).toContain(
+            '"code":"beforeSince"',
+        );
+        held.store.close();
+
+        const open = await decided(run, "dry-run");
+        expect(renderSummary(open.store, run, open.outcome)).not.toContain("left alone");
+        open.store.close();
+    });
+
+    it("lists an item since held back only in part, and counts the rest by capability", () => {
+        const run = runOf();
+        const store = runStore();
+        const decide = (number: number, capability: string, verdict: string, code: string) =>
+            store.ledger.decide({
+                passId: "pass-1",
+                source: "sweep",
+                sourceId: "sweep-1",
+                at: START.toISOString(),
+                repository: run.repository,
+                item: { kind: "pullRequest", number },
+                capability,
+                verdict,
+                code,
+                detail: null,
+                effectId: null,
+            });
+        for (const number of [1, 2]) {
+            decide(number, "prDashboard", "info", "capabilityExplained");
+            decide(number, "prDashboard", "notice", "beforeSince");
+        }
+        decide(2, "inactivity", "notice", "beforeSince");
+        decide(3, "inactivity", "notice", "beforeSince");
+        decide(3, "inactivity", "refused", "itemBlocked");
+        const outcome: RunOutcome = {
+            kind: "sweep",
+            events: [],
+            items: [1, 2, 3, 4].map((number) => ({ kind: "pullRequest", number })),
+            effects: [],
+            modeLowered: false,
+            configAbsent: false,
+            exitCode: 0,
+        };
+        const text = renderSummary(store, run, outcome);
+        expect(text).toContain(
+            [
+                "- `inactivity`: 1 older item left alone (before `since`)",
+                "- `prDashboard`: 2 older items left alone (before `since`)",
+            ].join("\n"),
+        );
+        expect(text).not.toMatch(/### pullRequest#[12]/);
+        expect(text).toContain("### pullRequest#3");
+        expect(text.match(/beforeSince/g)).toHaveLength(1);
+        expect(text).toContain("Items decided with no rows: 1.");
         store.close();
     });
 

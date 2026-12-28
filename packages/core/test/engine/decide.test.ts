@@ -253,6 +253,21 @@ describe("dry-run rehearses, observe records", () => {
         ]);
     });
 
+    it("rehearses nothing the file's since holds back: active would not write it either", async () => {
+        const decision = await decide(
+            { kind: "facts", facts },
+            { ...configIn("dry-run"), since: "2026-08-08" },
+            [noisy],
+            externals,
+        );
+        expect(decision.report.findings.map((f) => f.code)).toEqual([
+            "capabilityExplained",
+            "beforeSince",
+            "capabilityExplained",
+            "beforeSince",
+        ]);
+    });
+
     /**
      * The rehearsal is what the mode rule reached, never what an earlier rule
      * turned away. A refused intent that reported one would tell an operator

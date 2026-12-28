@@ -1,20 +1,26 @@
-/** Whether the author has offered the pull request for review: the one fact a webhook reads whole. */
+/** Whether the author has offered the pull request for review, and when they opened it: what a webhook reads whole. */
 
-import { recordOf } from "./decode.js";
-import type { GroupModule } from "./module.js";
+import { instantOf, recordOf } from "./decode.js";
+import type { GroupModule, GroupValue } from "./module.js";
+
+/** The group off a pull request as GitHub or the store spells it, or `null` for another shape. */
+function readinessOf(
+    draft: unknown,
+    opened: unknown,
+): GroupValue<"pullRequest", "readiness"> | null {
+    const openedAt = instantOf(opened);
+    return typeof draft !== "boolean" || openedAt === null ? null : { draft, openedAt };
+}
 
 export const readiness = {
     readBy: { pullRequest: ["pull_request", "sweep"] },
     kept: {
         pullRequest: (value) => {
             const read = recordOf(value);
-            return read === null || typeof read["draft"] !== "boolean"
-                ? null
-                : { draft: read["draft"] };
+            return read === null ? null : readinessOf(read["draft"], read["openedAt"]);
         },
     },
-    fromDelivery: ({ item }) =>
-        typeof item["draft"] === "boolean" ? { draft: item["draft"] } : null,
-    missing: { code: "draftMissing", detail: "draft missing" },
-    fixture: { pullRequest: { draft: true } },
+    fromDelivery: ({ item }) => readinessOf(item["draft"], item["created_at"]),
+    missing: { code: "draftMissing", detail: "draft or created_at missing" },
+    fixture: { pullRequest: { draft: true, openedAt: new Date("2026-07-01T00:00:00.000Z") } },
 } satisfies GroupModule<"readiness">;
