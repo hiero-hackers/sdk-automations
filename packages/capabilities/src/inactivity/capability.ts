@@ -32,7 +32,7 @@ export const inactivity: Capability<InactivityDeclaration> = {
         const demanded = unmappedDemand(view.settings, view);
         if (demanded !== null) return platform.skip(`Skipped: settings unusable — ${demanded}`);
 
-        const context = ladderContext(view.settings, facts, platform);
+        const context = ladderContext(view, facts, platform);
         return facts.kind === "issue"
             ? await onIssue(facts, context)
             : await onPullRequest(facts, context);

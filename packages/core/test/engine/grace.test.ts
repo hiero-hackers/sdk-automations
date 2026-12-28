@@ -18,6 +18,7 @@ import {
     decide,
     declareCapability,
     spec,
+    commandWord,
     intentFactory,
     writeRequestFor,
     UNREAD,
@@ -190,6 +191,28 @@ describe("with no warning recorded", () => {
             "capabilityExplained",
             "applied",
         ]);
+    });
+
+    it("spells a command the warning names, as the repository maps it", async () => {
+        const body = `Comment ${commandWord("working")} to keep this assignment.`;
+        const intent = act({ ...GRACE, warning: { body } });
+        const mapped = configWith({
+            mode: "active",
+            capabilities: ["reaper"],
+            labels: {},
+            commands: { working: "/still-here" },
+        });
+
+        const decision = await decide(
+            { kind: "facts", facts },
+            mapped,
+            [capabilityAsking(intent)],
+            externals(),
+        );
+
+        expect(decision.approved[0]?.intent.desired).toMatchObject({
+            body: "Comment `/still-here` to keep this assignment.",
+        });
     });
 
     /** The marker carries the act's authority, so a run with no store reads it back (grace.md §3). */

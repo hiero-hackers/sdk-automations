@@ -181,7 +181,10 @@ describe("claims, refusals and releases", () => {
         ]);
         expect(noticeOf(intents).body).toContain("@alice — you are assigned to this issue");
         // The release is offered in words, never in this repository's spelling.
-        expect(noticeOf(intents).body).toContain("this repository's unassign command");
+        // The release is offered by NAME; the platform spells it, so no spelling is here to print.
+        expect(noticeOf(intents).body).toContain(
+            "If you need to step away, comment <command:unassign>.",
+        );
         expect(noticeOf(intents).body).not.toContain("/unassign");
         expect(queries()).toEqual(["isAutomationActor", "assigneesOf", "openAssignments"]);
     });
@@ -382,7 +385,7 @@ describe("claims, refusals and releases", () => {
         const holder = await run(comment("unassign", "alice"), { holders: ["alice"] });
         expectRelease(holder.intents);
         expect(noticeOf(holder.intents).body).toContain(
-            "@alice claimed this issue and has since been unassigned at their request. You can request this issue again with the repository's assign command when it is open for claims.",
+            "@alice claimed this issue and has since been unassigned at their request. You can request this issue again with <command:assign> when it is open for claims.",
         );
     });
 
@@ -665,10 +668,10 @@ describe("the switches, the guard and the lists", () => {
 
         const offering = viewWith({ maxOpen: 1 });
         const claimed = await run(comment("assign"), {}, offering);
-        expect(noticeOf(claimed.intents).body).toContain("this repository's unassign command");
+        expect(noticeOf(claimed.intents).body).toContain("comment <command:unassign>.");
         const capped = await run(comment("assign"), { open: open(1) }, offering);
         expect(noticeOf(capped.intents).body).toContain(
-            "You can release an assignment with this repository's unassign command.",
+            "You can release an assignment with <command:unassign>.",
         );
     });
 

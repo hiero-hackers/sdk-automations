@@ -1,6 +1,11 @@
 /** Everything assignment says to a contributor, and the words it says it in. */
 
-import { inert, mentions, type MappableMeaning } from "@hiero-hackers/automation-core/author";
+import {
+    commandWord,
+    inert,
+    mentions,
+    type MappableMeaning,
+} from "@hiero-hackers/automation-core/author";
 
 /** Meaning names in prose, never their labels (contract.md §2): `a`, `b` or `c`. */
 function listed(meanings: readonly MappableMeaning[], conjunction: "and" | "or"): string {
@@ -10,9 +15,9 @@ function listed(meanings: readonly MappableMeaning[], conjunction: "and" | "or")
     return rest.length === 0 ? last : `${rest.join(", ")} ${conjunction} ${last}`;
 }
 
-/** Only a repository that releases on request is told how to. */
+/** Only a repository that releases on request is told how to; the platform spells the command. */
 const stepAway = (canRelease: boolean): string =>
-    canRelease ? " If you need to step away, comment this repository's unassign command." : "";
+    canRelease ? ` If you need to step away, comment ${commandWord("unassign")}.` : "";
 
 /** The claim, confirmed to the commenter it was made for. */
 export function claimed(login: string, canRelease: boolean): string {
@@ -49,7 +54,7 @@ export function notYetClaimable(
 export function atCap(login: string, held: number, limit: number, canRelease: boolean): string {
     const assignments = held === 1 ? "1 open assignment" : `${String(held)} open assignments`;
     const release = canRelease
-        ? " You can release an assignment with this repository's unassign command."
+        ? ` You can release an assignment with ${commandWord("unassign")}.`
         : "";
     return `Hi ${mentions([login])}, you already have ${assignments}, and this repository's limit is ${String(limit)}. Try again when you are below the limit.${release}`;
 }
@@ -58,7 +63,7 @@ export function atCap(login: string, held: number, limit: number, canRelease: bo
 export function released(login: string, othersRemain: boolean, canClaim: boolean): string {
     const next =
         !othersRemain && canClaim
-            ? " You can request this issue again with the repository's assign command when it is open for claims."
+            ? ` You can request this issue again with ${commandWord("assign")} when it is open for claims.`
             : "";
     return `${mentions([login])} claimed this issue and has since been unassigned at their request.${next}`;
 }

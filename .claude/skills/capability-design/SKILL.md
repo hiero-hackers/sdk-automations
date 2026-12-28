@@ -20,7 +20,8 @@ banners. Then exactly four sections, in this order.
    The only place in the page rendered examples appear. Fail and unknown states included.
    **Every value a rendered comment interpolates must be traceable to a field on `CapabilityView`
    or on the facts.** The view carries mapped NAMES and no spellings (contract.md §2), so a comment
-   may say "this repository's `working` command" and may not print `/working`; a mention the
+   names a command with `commandWord("working")` and the platform spells it (D254); an example
+   shows the spelling its own config maps, and no sentence hard-codes `/working`; a mention the
    platform prepends cannot be placed mid-sentence; repository text arrives through `inert()`, so a
    configured address prints as text rather than as a link. Voice: greet by name, name the reason,
    the fix and the date; never scold. No markdown links with placeholder targets — write "the

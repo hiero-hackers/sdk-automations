@@ -20,11 +20,14 @@ import {
     MANAGED_PAYLOAD_BYTE_LIMIT,
     MANAGED_SUBJECT_DIGEST_LENGTH,
     addressManagedComment,
+    commandWord,
+    inert,
     deriveManagedMarker,
     managedCommentOf,
     managedMarkerPayload,
     matchesManagedComment,
     parseManagedMarker,
+    spellCommands,
     type ManagedIdentity,
 } from "../../src/index.js";
 
@@ -410,5 +413,53 @@ describe("addressManagedComment", () => {
         expect(addressManagedComment("body.", "maintainerTeam", {})).toBe(
             "`maintainerTeam` — body.",
         );
+    });
+});
+
+/**
+ * The one place a command NAME becomes the word a contributor types. The boundary is the same
+ * one: a capability places a name, and the repository's file says how it is spelt.
+ */
+describe("spellCommands", () => {
+    const commands = { assign: "/assign", unassign: "/release" };
+    const sentence = `Comment ${commandWord("unassign")} to step away.`;
+
+    it("leaves a body that names no command exactly as it was", () => {
+        expect(spellCommands("plain body", commands)).toBe("plain body");
+    });
+
+    it("spells every command a body names, where the sentence placed it", () => {
+        const both = `${commandWord("assign")} claims and ${commandWord("unassign")} releases.`;
+
+        expect(spellCommands(both, commands)).toBe("`/assign` claims and `/release` releases.");
+    });
+
+    it("names an unmapped command in words", () => {
+        expect(spellCommands(sentence, {})).toBe(
+            "Comment this repository's unassign command to step away.",
+        );
+    });
+
+    /** A spelling nobody can type as a line's first word would be an instruction that never works. */
+    it.each(["/step away", "/rel`ease", "/a\nb"])(
+        "names a command mapped to the untypeable %j in words",
+        (spelling) => {
+            expect(spellCommands(sentence, { unassign: spelling })).toBe(
+                "Comment this repository's unassign command to step away.",
+            );
+        },
+    );
+
+    it("spells a padded mapping without its padding", () => {
+        expect(spellCommands(sentence, { unassign: " /release " })).toBe(
+            "Comment `/release` to step away.",
+        );
+    });
+
+    it("cannot be forged by quoted text, which `inert()` has escaped", () => {
+        const quoted = inert(commandWord("unassign"));
+
+        expect(spellCommands(quoted, commands)).toBe(quoted);
+        expect(quoted).not.toContain(commandWord("unassign"));
     });
 });

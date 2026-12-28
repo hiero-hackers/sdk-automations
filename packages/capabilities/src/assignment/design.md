@@ -10,7 +10,7 @@ and tells the contributor what they can do next (D253). The notice topic is the 
 Claim accepted, with the `unassign` block on:
 
 > ✅ Hi @alice — you are assigned to this issue. Thank you for picking it up! If you need to step
-> away, comment this repository's unassign command.
+> away, comment `/unassign`.
 
 Claim accepted, with the `unassign` block off:
 
@@ -42,7 +42,7 @@ Refused — the issue carries none of the `claimableOnlyWhen` meanings (two or m
 Refused — at the cap, with the `unassign` block on:
 
 > Hi @alice, you already have 2 open assignments, and this repository's limit is 2. Try again
-> when you are below the limit. You can release an assignment with this repository's unassign command.
+> when you are below the limit. You can release an assignment with `/unassign`.
 
 Refused — at the cap, with the `unassign` block off:
 
@@ -52,14 +52,15 @@ Refused — at the cap, with the `unassign` block off:
 Released, nobody else assigned, with the `autoAssign` block on:
 
 > @alice claimed this issue and has since been unassigned at their request. You can request
-> this issue again with the repository's assign command when it is open for claims.
+> this issue again with `/assign` when it is open for claims.
 
 Released, someone else still assigned or `autoAssign` off:
 
 > @alice claimed this issue and has since been unassigned at their request.
 
-No sentence prints a command's spelling: the view carries mapped names only (contract.md §2), so a
-comment says "this repository's unassign command". A meaning is named, never its label.
+A sentence names a command with `commandWord()` and the platform spells it as this repository
+maps it (D254): mapped to `/release`, the first example reads "comment `/release`". The view still
+carries mapped names only (contract.md §2). A meaning is named, never its label.
 
 ## What the config looks like
 
