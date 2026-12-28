@@ -76,7 +76,7 @@ describe("every diagram in the tree parses", () => {
 
     it("proves the check can fail on the semicolon that hid for weeks", async () => {
         const fixture = "sequenceDiagram\n    R->>S: bytes + delivery, event; signature headers";
-        expect(await parseFailure(fixture)).toMatch(/^Parse error on line 2/);
+        expect(await parseFailure(fixture)).toMatch(/^Error at line 2/);
     });
 
     it("takes the fence's line and the body between the fences", () => {
