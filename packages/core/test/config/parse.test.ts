@@ -1,6 +1,6 @@
 import { DEFAULT_LABEL_MAPPINGS } from "../../src/config/label-defaults.js";
 import { describe, it, expect } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { duration, flag, section, spec, writeDuration } from "../../src/capability/index.js";
 import {
     describeSpec,
