@@ -29,7 +29,7 @@ export function danglingLinks(doc: string, text: string): string[] {
     for (const match of text.matchAll(LINK)) {
         const target = match[1]!.split("#")[0]!;
         if (target === "" || !isLocal(target)) continue;
-        // A root-relative target ("/docs/quickstart.md") resolves from the root;
+        // A root-relative target ("/docs/installing.md") resolves from the root;
         // everything else resolves from the document's own directory.
         const resolved = target.startsWith("/")
             ? join(repoRoot, target.slice(1))

@@ -1,7 +1,7 @@
 /**
  * Every write operation there is, and the six generic walks over them.
  * Journal-row compatibility is absolute: a handler may ADD a verb, never rename one,
- * reorder a field, or change what `parse` refuses (write-operations.md §5).
+ * reorder a field, or change what `parse` refuses (write-operations.md §3).
  */
 
 import type {

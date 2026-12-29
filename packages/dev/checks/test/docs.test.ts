@@ -36,7 +36,6 @@ import {
 } from "./generated.js";
 import {
     docsDir,
-    exampleFiles,
     normalizeNewlines,
     repoRoot,
     repositoryFiles,
@@ -106,74 +105,8 @@ describe("documentation parsing", () => {
     });
 });
 
-describe("docs/quickstart.md", () => {
-    /**
-     * The wording is deliberately unpinned: what is locked is that both entry
-     * pages HAVE a banner and that the two agree, so a rewrite lands in both.
-     */
-    it("carries a banner identical to the index's", () => {
-        const banner = (name: string) =>
-            page(name)
-                .split("\n")
-                .filter((l) => l.startsWith(">"))
-                .join("\n");
-        expect(banner("quickstart.md")).not.toBe("");
-        expect(banner("quickstart.md")).toEqual(banner("README.md"));
-    });
-
-    it("the index links to every other page", () => {
-        const index = page("README.md");
-        for (const target of [
-            "quickstart.md",
-            "capabilities.md",
-            "configuration.md",
-            "troubleshooting.md",
-        ]) {
-            expect(index).toContain(`(${target})`);
-        }
-    });
-
-    /**
-     * Both directions: a tested example nobody is pointed at is dead weight,
-     * and a link to a renamed file is a 404 in the most-read page.
-     */
-    it("offers every tested example, and links no phantom ones", () => {
-        const quickstart = page("quickstart.md");
-        const shipped = exampleFiles();
-        const linked = [...quickstart.matchAll(/\]\(examples\/([a-z-]+\.yml)\)/g)]
-            .map((m) => m[1]!)
-            .sort();
-        expect(linked).toEqual(shipped);
-    });
-
-    it("its mode table is the mode union, in ladder order", () => {
-        expect(tableCodes(page("quickstart.md"), "Choosing a mode")).toEqual([...REPOSITORY_MODES]);
-    });
-});
-
 describe("docs/configuration.md", () => {
     const doc = page("configuration.md");
-
-    /** Both pages state the exact scope of their locks and disclaim prose coverage. */
-    it("states the scope and limit of its drift checks, as does troubleshooting", () => {
-        const promises = {
-            "configuration.md":
-                "The test suite locks this page's closed vocabularies—top-level keys, modes, meanings, and rejection\ncodes—against the code on every commit. Explanatory behavior still requires review.",
-            "troubleshooting.md":
-                "The test suite locks the code membership and severity grouping on this page against the implementation\non every commit. The plain-language explanations still require review.",
-            "capabilities.md":
-                "The test suite regenerates the table and the settings blocks on this page from the shipped\ncapabilities' own declarations on every commit (`pnpm contracts`). The explanations around them\nstill require review.",
-        } as const;
-        const unscoped = /every table.{0,80}(code-derived|locked|against the code)/is;
-
-        for (const [name, promise] of Object.entries(promises)) {
-            expect(page(name), name).toContain(promise);
-            expect(page(name), name).not.toMatch(unscoped);
-        }
-        expect(unscoped.test("Every table is code-derived and locked against the code.")).toBe(
-            true,
-        );
-    });
 
     /**
      * The tree claims to be "the entire shape" and is the first thing on the
@@ -405,8 +338,8 @@ describe("docs/automations.schema.json", () => {
      * editor fetches the URL rather than resolving a path — so a link check
      * cannot see it and the two spellings are held to one constant instead.
      */
-    it("the quickstart points an editor at the URL the schema answers to", () => {
-        expect(page("quickstart.md")).toContain(`# yaml-language-server: $schema=${SCHEMA_URL}`);
+    it("the installing page points an editor at the URL the schema answers to", () => {
+        expect(page("installing.md")).toContain(`# yaml-language-server: $schema=${SCHEMA_URL}`);
         expect(JSON.parse(text)).toMatchObject({ $id: SCHEMA_URL });
         expect(SCHEMA_URL).toMatch(/^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\//);
     });

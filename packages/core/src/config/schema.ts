@@ -1,4 +1,4 @@
-/** The reviewed repository configuration's vocabulary and shape (config-schema.md §2–§4). */
+/** The reviewed repository configuration's vocabulary and shape (`docs/configuration.md`). */
 
 import type { Spec } from "./spec.js";
 

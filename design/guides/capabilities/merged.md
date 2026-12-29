@@ -131,7 +131,8 @@ flowchart LR
 The `pull_request` producer reads `readiness` alone on a pull-request record, so `links` on that
 trigger is a boot error naming `sweep` as the only producer that reads it. The payload carries no
 linked issues — they are a separate read — so "add the row" is not the fix: the design owes a
-choice between the schedule as its trigger and the fact-shape change `design/trace.md` §6 prices.
+choice between the schedule as its trigger and the fact-shape change
+`design/guides/first-capability.md` prices.
 
 ## Verified by
 

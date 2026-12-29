@@ -38,17 +38,11 @@ export function isPlainObject(v: unknown): v is Record<string, unknown> {
 
 const KNOWN_TOP_LEVEL = new Set<string>(TOP_LEVEL_KEYS);
 
-/** config-schema.md §3 — unknown top-level keys are rejected, never ignored. */
+/** Unknown top-level keys are rejected, never ignored. */
 export function checkTopLevelKeys(raw: Record<string, unknown>): readonly ConfigError[] {
     return Object.keys(raw)
         .filter((key) => !KNOWN_TOP_LEVEL.has(key))
-        .map((key) =>
-            err(
-                "unknownKey",
-                `unknown key "${key}" (unknown keys are rejected, config-schema.md §3)`,
-                key,
-            ),
-        );
+        .map((key) => err("unknownKey", `unknown key "${key}" (unknown keys are rejected)`, key));
 }
 
 /** An absent `schemaVersion` is the current format. A stated one must be the number 2. */
@@ -399,7 +393,7 @@ export function readMeaningFamily<M extends string>(
                     spec.notInjective,
                     `${spec.path}: ${spec.noun} ${JSON.stringify(spelling)} is mapped to both "${held.meaning}" and "${meaning}"` +
                         (held.spelling === spelling ? "" : spec.collisionNote(held.spelling)) +
-                        ` — ${spec.noun} mappings must be injective (config-schema.md §3)`,
+                        ` — ${spec.noun} mappings must be injective`,
                     `${spec.path}.${meaning}`,
                 ),
             );
@@ -516,7 +510,7 @@ function checkAgainstEarlier(
             err(
                 spec.notInjective,
                 `${spec.path}.${name}: label ${JSON.stringify(spelling)} is already mapped to ${held}` +
-                    ` — one label cannot carry two meanings (config-schema.md §3)`,
+                    ` — one label cannot carry two meanings`,
                 `${spec.path}.${name}`,
             ),
         );

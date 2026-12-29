@@ -1,33 +1,24 @@
 # Troubleshooting
 
-> The Action is pre-1.0 and running in a pilot. A repository adopts it with two files; these pages describe what it does today.
-
-Every decision the App makes carries a code, and so does every write that did not land; every code
-is in the first four tables below. The most common question — "why didn't it act here?" — is almost
-always answered by the first table: the App prefers doing nothing over doing something you didn't
-ask for. The last table is for the records it writes when it never got as far as a decision.
-
-*The test suite locks the code membership and severity grouping on this page against the implementation
-on every commit. The plain-language explanations still require review.*
+Every decision carries a code, and so does every write that did not land.
 
 ## Reading a run
 
-An Action run writes a job summary that lists each item's decisions and effects with the codes
-below. For `capabilityExempted`, check the last table to see which rule applied.
-If a run fails, the summary names the event that failed. GitHub can delay or skip a
-scheduled run, so a reminder or release may arrive late.
+A run's job summary lists each item's decisions and effects by code. For `capabilityExempted`, its
+**Left alone by an exemption** table names the rule that applied. A failed run names the event that
+failed. GitHub can delay or skip a scheduled run, and emails a scheduled run's failure to whoever
+last edited the workflow file.
 
 ## A pull-request run never started
 
-A run of the workflow on a pull request that ends as **Startup failure**, with no job, was refused
-by GitHub before the Action ran: on a public repository `pull_request_target` needs an Actions
-policy, and the run's own page says so. The pull request is still handled, by the next sweep. To
-stop the failed runs, remove the trigger or allow the event, as
-[Installing](installing.md#pull-requests) describes.
+A pull-request run that ends as **Startup failure**, with no job, was refused by GitHub: on a
+public repository `pull_request_target` needs an Actions policy. The next sweep still handles the
+pull request. To stop the failed runs, remove the trigger or allow the event
+([Installing](installing.md#pull-requests)).
 
 ## It did nothing on purpose
 
-Nothing to fix — this is your configuration, or our caution, behaving as specified.
+Nothing to fix.
 
 | Code | In plain terms |
 |---|---|
@@ -53,9 +44,8 @@ Nothing to fix — this is your configuration, or our caution, behaving as speci
 
 ## It decided, and the write did not land
 
-These are the applier's own codes, below any verdict: the act was approved and the call did not
-land. Nothing is lost — the sweep meets the effect again — except where the row says a person or
-your file has to move.
+The act was approved and the call did not land. The sweep meets the effect again, except where the
+row says a person or your file has to move.
 
 | Code | In plain terms |
 |---|---|
@@ -78,17 +68,16 @@ your file has to move.
 
 ## It should never happen
 
-These indicate a defect in a capability or the platform — never in your configuration. If you see
-one, please open an issue with the code.
+A defect in a capability or the platform, never in your configuration. Please open an issue with
+the code.
 
 `wrongEntryPoint` · `preventiveGateUnavailable` · `invalidTimestamp` · `wrongActionClass` ·
 `noWarning` · `warningRequestMismatch` · `invalidDestructivePlan` · `graceBelowFloor`
 
 ## It never got as far as deciding
 
-These are not decision codes. They are the kinds of record the App stores when it finishes a delivery
-without deciding anything, so no capability, item or intent is named in them — the cause is the file
-or the delivery, not the work.
+Records of a run that finished without deciding anything. The cause is the file or the event, not
+the work.
 
 | Kind | In plain terms |
 |---|---|

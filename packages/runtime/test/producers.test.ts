@@ -21,7 +21,7 @@
  * promised it and answered `UNREAD`, because three of its reads were absent
  * from the endpoint-permission matrix — and protocol 6.9 cited all three, so
  * every row below is met by the record itself. The gap that made the exception
- * possible is still real (`design/guides/sweep.md` §4), which is why `decide()`
+ * possible is still real, which is why `decide()`
  * keeps its `factsUnread` skip and why the first case below asserts the gap is
  * empty rather than assuming it cannot open again.
  */

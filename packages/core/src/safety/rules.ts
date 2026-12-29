@@ -46,7 +46,7 @@ export function evaluatePreflight(context: WriteContext): SafetyVerdict | null {
 /** What a rule may look at when it knows nothing about the item. */
 interface StandingFacts {
     readonly config: RepositoryConfig;
-    /** The requesting capability's mode, never the file's alone (config-schema.md §4). */
+    /** The requesting capability's mode, never the file's alone. */
     readonly mode: EffectiveMode;
     /** The start of the UTC day the file's `since` names, or `null` when it states none. */
     readonly since: Date | null;

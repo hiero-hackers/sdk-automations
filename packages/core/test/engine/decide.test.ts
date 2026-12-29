@@ -1407,7 +1407,7 @@ describe("a comment addressed to a principal is resolved by the platform", () =>
     });
 });
 
-describe("describeChange — safety.md's exact item and value, pinned", () => {
+describe("describeChange — the exact item and value, pinned (write-operations.md §7)", () => {
     it("names each operation's change precisely", () => {
         const base = intentFactory("triage", {
             repository: { owner: "o", repo: "r" },

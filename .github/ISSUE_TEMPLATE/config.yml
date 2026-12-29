@@ -5,7 +5,7 @@ contact_links:
     url: https://github.com/hiero-hackers/sdk-automations/security/advisories/new
     about: Privately, through GitHub's vulnerability reporting. Never in a public issue.
   - name: Documentation
-    url: https://github.com/hiero-hackers/sdk-automations/blob/main/docs/README.md
+    url: https://github.com/hiero-hackers/sdk-automations/tree/main/docs
     about: Installing, configuration, and every refusal code a run can report.
   - name: Contributor guide
     url: https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md

@@ -1,11 +1,10 @@
 # Endpoint and permission matrix
 
-**Answer (Q16): the confirmed rows below are the adapter's operation list; the failure catalogue is
-its error type.** A row without a citation is a guess and does not close the gate.
+The confirmed rows are the adapter's operation list, and the failure catalogue is its error type
+(Q16). A row without a citation is a guess.
 
 Status: `confirmed` observed in a run · `blocked` observed to fail, failure cited · `untested` ·
-`probed, NOT adopted` measured in a run and deliberately not chosen. The last is evidence and not a
-decision: it is NOT part of Q16's operation list, and nothing may be built on it until a decision
+`probed, NOT adopted` measured in a run and not chosen: nothing may be built on it until a decision
 row chooses it.
 
 ## Operations
@@ -46,9 +45,8 @@ compares it monthly (D158).
 
 ## Provenance of the client's constants
 
-What the adapter's client hard-codes about GitHub, and how each fact goes stale. The reads above are
-re-probed monthly; nothing below is, so D40 makes re-probing these standing rather than occasional. A
-row with no date holds documented knowledge — something GitHub publishes and would announce changing.
+What the adapter's client hard-codes about GitHub. None of it is re-probed monthly (D40). A row
+with no date holds documented knowledge.
 
 | Fact | Where it lives | Probed by | Date | Goes stale when | First symptom |
 |---|---|---|---|---|---|
@@ -57,47 +55,31 @@ row with no date holds documented knowledge — something GitHub publishes and w
 | Timeline entries name `event`, a typed `actor`, second-precision `created_at`; pages ascend | the six-kind filter in `externals.ts` | GitHub's timeline docs, the timeline row above | documented + 2026-07-23 | the shape or the kinds change | a missing actor or date is unknown; **quiet**: new kinds stay uncounted |
 | Installation identities are App bot logins such as `name[bot]` | the automation actor in `resolvers.ts` | [GitHub's App identity guide](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps) | documented | the login convention changes | App actors are mistaken for people, or people for App actors |
 
-**The quiet rows are the ones that matter.** A wrong JWT bound fails loudly within minutes; a TTL
-that shrank, a grant level silently dropped, or a timeline shape that drifted keeps every test green
-while the running system misbehaves — and the timeline row is the worst of the three, because its
-failure direction is writing over human edits. `MINT_FLOOR_SECONDS` is *derived* from the TTL row:
-its safety argument is "an hour is far longer than a minute", and it stops being sound the day that
-stops being true.
-
-**Cadence:** quarterly for the dated rows, plus ad-hoc whenever a first-symptom column shows up in
-operator reports. **Owner:** unassigned.
+`MINT_FLOOR_SECONDS` is derived from the TTL row. **Cadence:** quarterly for the dated rows, and
+whenever a first symptom shows up in operator reports. **Owner:** unassigned.
 
 ## The ceiling
 
-**The proposed baseline** (from the stage-four packet, retired 2026-08-17; ratification still
-pending): installation permissions `issues: write`, `pull_requests: write`, `contents: read`, plus
-App-level webhook access. Event subscriptions `issues`, `issue_comment`, `pull_request`, `push` —
-extended with `pull_request_review` only if a ratified capability needs to observe reviews, a gap
-protocol 6.6 found in the current subscription list. Deliberately withheld: `checks` (probed; the
-403 is harmless) and any `contents: write`.
+Installation permissions `issues: write`, `pull_requests: write`, `contents: read`, plus App-level
+webhook access. Event subscriptions `issues`, `issue_comment`, `pull_request`, `push`, extended with
+`pull_request_review` only if a capability needs to observe reviews (6.6). Withheld: `checks` and
+any `contents: write`.
 
-Protocol 6.3 surfaced an incidental safety property worth keeping deliberately rather than by
-accident: **`contents: read` means the platform cannot modify its own configuration.**
-
-The App registration fixes the maximum permissions any installation can grant, and repository
-configuration cannot reduce what maintainers see at install time. A capability runs only when its
-required permissions are present; one introducing an organization-level or new write permission needs
-separate justification and maintainer review. **The App must never need permission to change
-repository code.** Team membership, organization Projects, Checks, and off-GitHub notifications stay
-optional precisely because each adds permissions or an external system.
+- **`contents: read` means the platform cannot modify its own configuration** (6.3).
+- **The App must never need permission to change repository code.**
+- A capability runs only when its required permissions are present; one introducing an
+  organization-level or new write permission needs separate justification and maintainer review.
 
 ## Result vocabulary
 
 Every write operation states its required permission, expected current state, desired postcondition,
-idempotency key, retry rule, unclear-result behaviour, and recovery rule. The adapter returns an
-explicit result, at minimum distinguishing `applied`, `already`, `conflict`, `forbidden`,
-`retryLater`, and `unknown`. **A capability never retries an `unknown` result by itself** — an
-unclear outcome is recorded and reconciled, never blindly repeated.
+idempotency key, retry rule, unclear-result behaviour and recovery rule. The adapter's result
+distinguishes at least `applied`, `already`, `conflict`, `forbidden`, `retryLater` and `unknown`.
+**A capability never retries an `unknown` result by itself.**
 
 ## Failure catalogue
 
-The distinct failure shapes a diagnostics layer must tell apart. Probe-backed rows carry dated
-evidence; documented-only rows are marked explicitly and remain re-probe obligations:
+Documented-only rows are marked and remain re-probe obligations.
 
 | Failure | Status / body marker | Distinguishable from | Citation |
 |---|---|---|---|

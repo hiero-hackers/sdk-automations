@@ -1,6 +1,6 @@
 /**
  * What mode each capability runs in: its block's stated mode, or the file's, which bounds it
- * (config-schema.md §4). Pure reads of a parsed configuration; the parser enforces the bound.
+ * (`docs/configuration.md`). Pure reads of a parsed configuration; the parser enforces the bound.
  */
 
 import {

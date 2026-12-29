@@ -24,7 +24,6 @@ is expected, not an error; the protocols carry no secrets, credentials, tunnel U
 | Protocol | What it measures |
 |---|---|
 | [6.1](protocols/6.1-installation-auth.md) | installation and authentication |
-| [6.2](protocols/6.2-webhook-delivery.md) | webhook delivery, and the loss window an ack-first receiver opens |
 | [6.3](protocols/6.3-configuration.md) | reading the configuration file |
 | [6.4](protocols/6.4-adapter.md) | the adapter's reads, quotas and conditional requests |
 | [6.5](protocols/6.5-recovery-storage.md) | recovery and storage — the protocol that produced a decision |
@@ -41,7 +40,6 @@ is expected, not an error; the protocols carry no secrets, credentials, tunnel U
 | [6.16](protocols/6.16-assign-issue.md) | assigning one login, and what GitHub answers for a login it cannot assign |
 | [7.1](protocols/7.1-capture.md) | capturing webhook payloads as normalizer fixtures |
 | [7.2](protocols/7.2-webhook-conformance.md) | re-provoking every captured webhook and holding its delivery to the normalizer's reads |
-| [8.1](protocols/8.1-shell-soak.md) | the shell soak |
 | [8.2](protocols/8.2-first-effects.md) | the first effects sent for real |
 | [8.3](protocols/8.3-close-on-a-mode-claim.md) | closing a pull request on a mode claim |
 | [8.4](protocols/8.4-read-side-pilot.md) | the read-side pilot: what a cold and a warm firing charge |

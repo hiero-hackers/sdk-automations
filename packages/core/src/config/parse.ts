@@ -33,7 +33,7 @@ export function cleanRecord<V>(
 
 /**
  * What a repository with no configuration file gets: no workflow-changing
- * writes (config-schema.md §1, §4). FINDING(config-no-config-mode) is undecided.
+ * writes (`docs/configuration.md`). FINDING(config-no-config-mode) is undecided.
  */
 export const NO_CONFIG: RepositoryConfig = {
     revision: "",

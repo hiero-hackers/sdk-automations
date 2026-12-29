@@ -190,28 +190,23 @@ describe("the shipped examples", () => {
     });
 
     /**
-     * The quickstart's own blocks are complete documents a reader is told to
-     * copy, so they are held to the parser the same way the files are — a
-     * setup that stopped parsing would surface only as a maintainer's
-     * `configRejected` record.
+     * The installing page's configuration is a complete document a reader is
+     * told to copy, so it is held to the parser the same way the files are. A
+     * block that starts indented is a fragment of the workflow file, not one.
      */
-    it("every configuration block in the quickstart parses", () => {
-        const quickstart = normalizeNewlines(readFileSync(join(docsDir, "quickstart.md"), "utf8"));
-        const blocks = [...quickstart.matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1]!);
-        expect(blocks.length).toBeGreaterThan(1);
+    it("every configuration block in the installing page parses", () => {
+        const installing = normalizeNewlines(readFileSync(join(docsDir, "installing.md"), "utf8"));
+        const blocks = [...installing.matchAll(/```yaml\n([\s\S]*?)```/g)]
+            .map((m) => m[1]!)
+            .filter((block) => !/^\s/.test(block));
+        expect(blocks.length).toBeGreaterThan(0);
         for (const [i, block] of blocks.entries()) {
-            const result = parseText(block, `quickstart block ${String(i + 1)}`);
+            const result = parseText(block, `installing block ${String(i + 1)}`);
             expect(
                 result.ok ? [] : result.errors.map((e) => `${e.code} @ ${e.path}`),
-                `quickstart block ${String(i + 1)}`,
+                `installing block ${String(i + 1)}`,
             ).toEqual([]);
         }
-    });
-
-    /** A file with no README row is one nobody will read; a row with no file is a promise. */
-    it("every example is described in the README", () => {
-        const readme = readFileSync(join(examplesDir, "README.md"), "utf8");
-        for (const file of files) expect(readme).toContain(`\`${file}\``);
     });
 });
 

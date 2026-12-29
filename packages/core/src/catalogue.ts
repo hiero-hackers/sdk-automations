@@ -24,7 +24,7 @@ export interface ItemRef {
     readonly number: number;
 }
 
-/** contracts/safety.md's explanation requirement as structure rather than prose. */
+/** The explanation contract.md §3 requires of every intent, as structure rather than prose. */
 export interface StructuredExplanation {
     readonly capability: string;
     readonly summary: string;
@@ -40,7 +40,7 @@ export interface DatedCause {
 
 // ─── The facts a capability reads ────────────────────────────────────
 
-/** What woke the platform. Metadata a capability may log, never branch on (facts.md §6). */
+/** What woke the platform. Metadata a capability may log, never branch on (facts.md §5). */
 export type Trigger =
     | { readonly kind: "event"; readonly event: string; readonly deliveryId?: string }
     | { readonly kind: "sweep" };

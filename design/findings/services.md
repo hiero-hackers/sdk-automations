@@ -1,34 +1,13 @@
 # Cross-SDK Service and Label Architecture
 
-> **The one surviving map from the old bots to the capabilities**, and the page the Python migration
-> reads. The twelve per-repository fieldwork audits it was synthesized from — labels, services,
-> coupling and testing for C++, JavaScript and Python, frozen 2026-07-17 — are in git history, and a
-> correction to any of them is a new decision row rather than an edit to evidence.
->
-> **Phase 2 synthesis:** a cross-SDK view of the maintainer automation. It covers what each SDK offers,
-> how the services group together, how an issue or PR moves through them, and a normalized view of the
-> labels that already exist across the SDKs. It lines up with `design/goals.md` (decoupled by function,
-> config-driven, opt-in).
->
-> **Third codebase added.** The JavaScript SDK (`hiero-ledger/hiero-sdk-js`), the most used Hiero SDK, was
-> audited as a third data point. Its result is mostly absence: it runs no maintainer issue or PR
-> lifecycle automation, so it appears in the comparison below as a near-empty column. That absence is
-> itself the finding, and it is summarized at the end of section 2.
->
-> **This is descriptive, not prescriptive.** It records what the two existing systems do today. What the
-> shared app should build, and what labels should mean, are goals questions decided separately (see the
-> open questions at the end of section 4), not proposals made here.
->
-> **Scope:** maintainer automation only. CI, build, release, and security are a project non-goal, so they
-> appear only in Appendix Z.
+Maintainer automation across the C++, Python and JavaScript SDKs as it runs today, and the page the
+Python migration reads. Synthesized from twelve per-repository audits frozen 2026-07-17, in git
+history; a correction is a new decision row, not an edit.
 
 ## 1. The service groups, from the top down
 
-The C++ and Python SDKs solve the same broad set of problems in very different ways. C++ is a hub and spoke
-off one config file; Python is roughly 40 small, focused workflows. The JavaScript SDK solves almost none
-of them: it has no lifecycle automation, only Slack notifications, a PR formatting gate, and CI. Grouped by
-what each service does rather than how it is built, the whole surface falls into seven groups (the
-JavaScript SDK touches only group 6, and only with generic event notifications).
+C++ is a hub and spoke off one config file; Python is roughly 40 small workflows; JavaScript has
+no lifecycle automation, only Slack notifications, a PR formatting gate and CI (group 6 only).
 
 ```mermaid
 flowchart TB
@@ -75,15 +54,11 @@ flowchart TB
     end
 ```
 
-The repo-hygiene checks (broken links, test-file naming) sit close to CI and are deprioritized per the
-maintainer's steer.
+The repo-hygiene checks (broken links, test-file naming) sit close to CI and are deprioritized.
 
 ## 2. The same capabilities, compared across the SDKs
 
-Each row is one capability. The C++ and Python columns show which of the two implements it, and the Status
-column summarizes that pair: 🟢 both · 🔵 C++ only · 🟣 Python only · ⚪ retired. The JS column is shown
-separately because the JavaScript SDK is the third data point and implements almost none of these rows; a
-blank JS cell means absent.
+Status: 🟢 both · 🔵 C++ only · 🟣 Python only · ⚪ retired. A blank JS cell means absent.
 
 | Group | Capability | C++ | Python | JS | Status (C++ vs Python) | Notes |
 |---|---|:--:|:--:|:--:|:--:|---|
@@ -121,22 +96,12 @@ blank JS cell means absent.
 | 7. Admin | Repo-hygiene checks (broken links, test naming) | | ✅ | ✅ | 🟣 | Python: per-PR and monthly link plus test-naming; JS: a scheduled link check only (`broken-links.yaml`), no tracking issue |
 | Retired | Merge-conflict bot, auto-draft, draft explainer and reminder, missing or unassigned linked issue, verified commits, conventional title, standalone GFI-notify and mentor | | archived | | ⚪ | the 10 files in Python's `workflows/archive/` |
 
-How to read the table. The 🟢 rows (assignment, `/unassign`, skill gating, limit enforcement, inactivity
-reaping, recommendation) are the common core of the two SDKs that have automation: both C++ and Python
-implement them and differ only in policy and shape. The 🔵 and 🟣 rows exist in just one of those two. The
-⚪ rows are retired in Python.
-
-**Where the JavaScript SDK lands.** It implements only three rows, all outside the lifecycle core: a PR
-formatting gate (title plus assignee), generic event-to-Slack notifications, and a scheduled link check.
-Every group 1 to 5 capability is absent. The contributor never meets a bot on an issue or PR in the
-JavaScript SDK: no moderation, no `/assign`, no skill ladder, no status labels, no inactivity sweep, no
-recommendation. So across the three SDKs, the lifecycle automation surface is a C++ and Python concern; the
-most used SDK carries none of it.
+The JavaScript SDK implements three rows, all outside the lifecycle core: a PR formatting gate
+(title plus assignee), generic event-to-Slack notifications, and a scheduled link check.
 
 ## 3. The end-to-end maintainer-automation flow
 
-This is how a contribution moves through the services from start to finish. The journey is shared, but each
-SDK fills in different stops along the way. C++ is `▣`, Python is `◆`, and both is `●`.
+C++ is `▣`, Python is `◆`, and both is `●`.
 
 ```mermaid
 flowchart TD
@@ -160,17 +125,12 @@ flowchart TD
     RECO --> POOL
 ```
 
-The label-level state machines behind these stops — the C++ issue and PR `status:` machines, and Python's
-moderation and review-queue machines — are in the frozen per-repository audits, as is the map of how these
-services depend on each other through shared state (labels, comments, assignees, config, cross-entity
-links, and shared workflow files).
+The label-level state machines behind these stops, and the map of how the services depend on each
+other through shared state, are in the per-repository audits.
 
 ## 4. A normalized view of the labels that exist today
 
-This lines up the label strings that already exist across the two SDKs so the same idea sits in one row.
-It is a summary and a check-in, **not a proposal**: it shows where the two agree and where they diverge
-(including the four Python drift sets, listed below). What each namespace should ultimately
-do is an open question, listed below.
+The label strings that exist across the two SDKs, the same idea in one row.
 
 | Namespace | Values across both SDKs | Where the two SDKs differ |
 |---|---|---|
@@ -191,34 +151,15 @@ The four drift sets, and where the two spellings diverge:
 | C | `skill: beginner` and bare `beginner` | namespaced vs bare, in one triage branch |
 | D | shared `GOOD_FIRST_ISSUE_LABEL` and a hand-typed copy | defined once vs duplicated inline |
 
-The contrast worth noting: C++ has one config file and never types a label by hand, so it has zero drift;
-Python's drift comes from the same idea being written in scattered places. That difference is the finding.
+C++ has one config file and never types a label by hand, so it has zero drift; Python's drift comes
+from the same idea being written in scattered places.
 
-**Open questions for a labels goals.md** (for maintainers to decide, not answered here): which
-classifications should be GitHub native tags or fields rather than labels (`priority` already is one,
-`effort` may follow); whether `status:` and the `lifecycle:` intake gate should be one namespace; whether
-`notes:` and `meta:` should be one; and what each label should do for maintainers (drive automation,
-signal to humans, or both).
-
-## 5. Capabilities common across both SDKs (a summary)
-
-Reading section 2 by what the two SDKs already share, the recurring capabilities are:
-
-- **Assignment and the skill ladder** (🟢): `/assign`, `/unassign`, prerequisite gates, limit enforcement.
-- **Inactivity reaping** (🟢): C++ warns then acts; Python acts at 21 days.
-- **Post-merge recommendation and level-up** (🟢).
-- **PR quality checks and review-to-status labeling** (🟢, 🔵): DCO, GPG, conflict, issue-link.
-- **Intake and triage** (🔵, 🟣): `/finalize`, moderation and lock, triage review request.
-- **Review-queue routing** (🟣): the `queue:*` state machine.
-- **Linked-issue sync and enforcement** (🟣).
-- **Notifications** (🟣): P0 alert, reminders, workflow-failure feedback, CodeRabbit AI hooks.
-- **Admin** (🟣): spam-list maintenance, mentor rotation.
-
-The repo-hygiene and CI-adjacent checks and the 10 retired Python workflows are noted only for
-completeness; they sit outside the maintainer-automation surface.
+**Open questions** for maintainers: which classifications should be GitHub native tags or fields
+rather than labels (`priority` already is one, `effort` may follow); whether `status:` and the
+`lifecycle:` intake gate should be one namespace; whether `notes:` and `meta:` should be one; and
+what each label should do (drive automation, signal to humans, or both).
 
 ## Appendix Z: out of scope (a non-goal)
 
-CI, build, release, and security stay as native Actions per repo and are a project non-goal
-(`goals.md`, Non-goals). In both SDKs these workflows were verified to touch no labels, appendix by appendix,
-in the frozen per-repository audits. They are left out of the classification and flow work here.
+CI, build, release and security stay as native Actions per repo (`goals.md`, Non-goals). In both
+SDKs these workflows touch no labels.

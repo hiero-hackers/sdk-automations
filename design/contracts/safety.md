@@ -1,18 +1,6 @@
 # Safety Engine Contract
 
-> **Built as policy logic** — `packages/core/src/safety/`, with both verdict vocabularies locked by
-> `packages/dev/checks/test/safety-drift.test.ts`. Repository effect application and postcondition
-> verification are the write operation's own contract ([`../guides/write-operations.md`](../guides/write-operations.md));
-> the warning-and-grace path a destructive act reaches a repository through is
-> [`../guides/grace.md`](../guides/grace.md). Recovery and rollback are unbuilt.
-
-What the engine enforces today: two entry points, one shared rule list, and a closed vocabulary of
-verdict codes. A capability never decides whether its own write may happen.
-
 ## 1. Action classes
-
-The engine derives a request's class from the operation facts in `INTENT_OPERATIONS`; a capability cannot
-declare or elevate it. That platform-owned class chooses the gate.
 
 | Class | Gate | Today's treatment |
 |---|---|---|
@@ -22,10 +10,14 @@ declare or elevate it. That platform-owned class chooses the gate.
 | `clockTriggeredDestructive` | `evaluateDestructive` | Refused at the general gate — the warning and grace gates cannot be decided from one request (D52). |
 | `immediatePreventive` | none | Refused everywhere until a request proves an immediate explanation and a simple maintainer reversal (D54). |
 
+The engine derives a request's class from `INTENT_OPERATIONS`; a capability cannot declare or
+elevate it. The warning-and-grace path a destructive act takes is
+[`../guides/grace.md`](../guides/grace.md).
+
 ## 2. Precedence
 
-Order is contract, not style. Only the kill switch changes an OUTCOME; the rest decide which code is
-reported, and the tests freeze the sequence (D39, D52).
+Order is contract (D39, D52). Only the kill switch changes an outcome; the rest decide which code
+is reported.
 
 1. **Preflight**, before either gate: kill switch, then the authoritative precondition.
 2. **Gate policy**: `evaluateWrite` refuses the two classes it does not own; `evaluateDestructive`
@@ -35,14 +27,10 @@ reported, and the tests freeze the sequence (D39, D52).
 3. **General rules**, shared by both gates, in the order `GENERAL_RULES` lists them: observation,
    capability enabled, permissions, item open, item paused, human ordering known, timestamps valid,
    no newer human change, mode not disabled, mode not record-only. Both mode rules judge the
-   requesting capability's effective mode, never the file's alone (config-schema.md §4).
+   requesting capability's effective mode, never the file's alone (`docs/configuration.md`).
 4. Nothing objected — `apply`.
 
 ## 3. Refusal codes
-
-The closed vocabulary of `SafetyRefusalCode`, generated — `pnpm contracts` rewrites the block and
-the drift test fails on anything else. Severity is `packages/core/src/report/convert.ts`'s table,
-not this document's.
 
 <!-- generated: refusal-codes -->
 | Code | Raised by | Meaning |
@@ -68,22 +56,22 @@ not this document's.
 | `activityCancelled` | `destructive.ts` | The affected person provided qualifying activity during the grace period. |
 <!-- /generated -->
 
-Three of those rows are one rule wearing three names, and it is the rule the App exists to keep:
-**a person with repository permission may put an item wherever they like, and automation yields to
-them.** `newerHumanChange` is the rule itself — a human change at or after the intent's cause wins,
-and a tie goes to the human, because the alternative is a stale scheduled evaluation quietly undoing
-a maintainer's deliberate move. Ties are judged in whole seconds, the granularity GitHub dates a human
-change to (D221). `humanOrderingUnknown` is the same rule where the evidence ran out:
-unavailable ordering is a CONFLICT and never an absence, which is why the value is three-valued and
-why a webhook's delivery time is not evidence — deliveries are delayed and reordered (D51).
-`invalidTimestamp` is the third: a cause the platform cannot date cannot be compared with a human's.
-The App also owns only the exact values its mappings name, never every value under a prefix such as
-`status:`, so an unrelated or unknown label is left alone rather than repaired, and a position no
+*Severity: `packages/core/src/report/convert.ts`.*
+
+**A person with repository permission may put an item wherever they like, and automation yields to
+them.** Three rows are that one rule:
+
+- `newerHumanChange`: a human change at or after the intent's cause wins, and a tie goes to the
+  human. Ties are judged in whole seconds, the granularity GitHub dates a human change to (D221).
+- `humanOrderingUnknown`: unavailable ordering is a conflict and never an absence. A webhook's
+  delivery time is not evidence, because deliveries are delayed and reordered (D51).
+- `invalidTimestamp`: a cause the platform cannot date cannot be compared with a human's.
+
+The App owns only the exact values its mappings name, never every value under a prefix such as
+`status:`. An unrelated or unknown label is left alone rather than repaired, and a position no
 capability can prove is safe to change is a conflict that changes nothing.
 
 ## 4. Record-only codes
-
-Not refusals. The decision was reached and the effect was written down instead of performed.
 
 <!-- generated: record-only-codes -->
 | Code | Raised when |
@@ -95,7 +83,7 @@ Not refusals. The decision was reached and the effect was written down instead o
 
 ## 5. Which document rule maps to which code
 
-The write rules the engine can decide from a single request. Rules 6–10 cannot be, and belong to
+Rules 6–10 cannot be decided from a single request and belong to
 [`../guides/write-operations.md`](../guides/write-operations.md) §7.
 
 | Rule | Code when it objects |

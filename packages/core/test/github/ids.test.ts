@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { asDeliveryGuid } from "../../src/github/ids.js";
 
-describe("the delivery GUID (experiment 6.2)", () => {
+describe("the delivery GUID", () => {
     it("accepts the X-GitHub-Delivery GUID used to deduplicate webhook deliveries", () => {
         const guid = "0b989ba4-242f-11e5-81e1-c7b6966d2516";
         expect(asDeliveryGuid(guid)).toBe(guid);
