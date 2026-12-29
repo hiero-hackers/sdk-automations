@@ -93,7 +93,8 @@ fixture text.*
 Everything narrows to this. A producer builds one fact record about ONE item; `decide()` calls each
 enabled capability once per record; a capability returns intents about that item and nothing else.
 No cross-item read, no durable capability state, no subject that is not an item — a capability
-needing one has found a platform gap to write down, never a workaround ([`trace.md`](trace.md)).
+needing one has found a platform gap to write down, never a workaround
+([`guides/first-capability.md`](guides/first-capability.md)).
 
 Three values cross into a capability and no more: the facts (positions and meanings, never label
 strings), a view of its own settings plus the mapped names, and a handle offering only the resolvers

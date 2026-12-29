@@ -145,8 +145,8 @@ repositories that want evidence to age out.
 
 No producer row answers this table, and that is the finding: `sweep` makes `issue` and
 `pullRequest` records only, and `contributor` is not a `FactKind`, so the declaration cannot be
-checked against a producer, let alone boot. A new fact kind is the last row of `design/trace.md`
-§6 — not coverable, because the platform's unit of decision is one item. The design owes the
+checked against a producer, let alone boot. A new fact kind is the last row of the cost table in
+`design/guides/first-capability.md` — not coverable, because the platform's unit of decision is one item. The design owes the
 smallest honest version: the counts as a group on the records that exist.
 
 Efficiency shapes the sweep: every contributor's activity may count, so counting is organised by
