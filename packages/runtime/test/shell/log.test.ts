@@ -44,8 +44,8 @@ describe("one line per event", () => {
     it("ends every line, and starts no second one", () => {
         const { out, err, log } = collecting();
 
-        log({ event: "shutdown", signal: "SIGTERM" });
-        log({ event: "deliveryDuplicate", deliveryId: "guid-1", eventName: "issues" });
+        log({ event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" });
+        log({ event: "deliveryClaimed", deliveryId: "guid-1", eventName: "issues", attempts: 0 });
         log({ event: "sweepFailed", detail: "Error: nope\n    at somewhere" });
 
         expect(out).toHaveLength(2);
@@ -60,17 +60,17 @@ describe("one line per event", () => {
         const { out, err, log } = collecting();
 
         log({ event: "sweepFailed", detail: "the store is closed" });
-        log({ event: "sweepRequeued", requeued: 1, deliveryIds: ["guid-1"] });
-        log({ event: "deliveryConflict", deliveryId: "guid-1", eventName: "issues" });
-        log({ event: "deliveryDuplicate", deliveryId: "guid-1", eventName: "issues" });
+        log({ event: "deliveryDeadLettered", deliveryId: "guid-1", attempts: 5 });
+        log({ event: "configurationUnavailable", reason: "unreadable", detail: "a failed read" });
+        log({ event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" });
 
         expect(err.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual([
             "sweepFailed",
-            "sweepRequeued",
-            "deliveryConflict",
+            "deliveryDeadLettered",
+            "configurationUnavailable",
         ]);
         expect(out.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual([
-            "deliveryDuplicate",
+            "deliveryAccepted",
         ]);
     });
 });
@@ -83,43 +83,15 @@ describe("one line per event", () => {
  * name the events they happen to use.
  *
  * `ROUTING` is exhaustive by construction: `ShellEvent["event"]` keys it, so
- * a twenty-fifth event fails to compile here until this table admits it.
+ * a new event fails to compile here until this table admits it.
  */
 const ROUTING: Record<
     ShellEvent["event"],
     { readonly event: ShellEvent; readonly problem: boolean }
 > = {
-    startup: {
-        event: {
-            event: "startup",
-            port: 8790,
-            host: null,
-            repository: "owner/repo",
-            configSource: "local",
-            configPath: "sdk-automations.yml",
-            storePath: "shell.sqlite",
-            writes: "absent",
-            sweep: "absent",
-            suspended: false,
-        },
-        problem: false,
-    },
-    shutdown: { event: { event: "shutdown", signal: "SIGTERM" }, problem: false },
     deliveryAccepted: {
         event: { event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" },
         problem: false,
-    },
-    deliveryDuplicate: {
-        event: { event: "deliveryDuplicate", deliveryId: "guid-1", eventName: "issues" },
-        problem: false,
-    },
-    deliveryConflict: {
-        event: { event: "deliveryConflict", deliveryId: "guid-1", eventName: "issues" },
-        problem: true,
-    },
-    acceptFailed: {
-        event: { event: "acceptFailed", deliveryId: "guid-1", detail: "store unavailable" },
-        problem: true,
     },
     deliveryClaimed: {
         event: {
@@ -158,40 +130,9 @@ const ROUTING: Record<
         },
         problem: true,
     },
-    effectApplied: {
-        event: { event: "effectApplied", effectId: "effect-1", seq: 1 },
-        problem: false,
-    },
-    effectRefused: {
-        event: {
-            event: "effectRefused",
-            effectId: "effect-1",
-            seq: 1,
-            code: "killSwitch",
-            detail: "a kill switch is active",
-        },
-        problem: true,
-    },
-    effectAbandoned: {
-        event: { event: "effectAbandoned", effectId: "effect-1", seq: 2, attempts: 5 },
-        problem: true,
-    },
-    sweepRequeued: {
-        event: { event: "sweepRequeued", requeued: 1, deliveryIds: ["guid-1"] },
-        problem: true,
-    },
     sweepFailed: { event: { event: "sweepFailed", detail: "the store is closed" }, problem: true },
     configurationUnavailable: {
         event: { event: "configurationUnavailable", reason: "rejected", detail: "unknownKey: x" },
-        problem: true,
-    },
-    scheduledCapabilityIdle: {
-        event: {
-            event: "scheduledCapabilityIdle",
-            repository: "owner/repo",
-            capability: "inactivity",
-            detail: "inactivity runs only on the sweep, and SWEEP_CADENCE_HOURS is unset",
-        },
         problem: true,
     },
     sweepClaimed: {
@@ -200,10 +141,6 @@ const ROUTING: Record<
             scheduleId: "sweep:owner/repo",
             dueAt: "2026-09-09T10:00:00.000Z",
         },
-        problem: false,
-    },
-    sweepSuspended: {
-        event: { event: "sweepSuspended", scheduleId: "sweep:owner/repo" },
         problem: false,
     },
     sweepUnreadable: {
@@ -261,14 +198,6 @@ const ROUTING: Record<
         },
         problem: false,
     },
-    drainFailed: {
-        event: { event: "drainFailed", phase: "startup", detail: "the store is closed" },
-        problem: true,
-    },
-    storeCloseFailed: {
-        event: { event: "storeCloseFailed", detail: "the store is closed" },
-        problem: true,
-    },
 };
 
 describe("every event in the vocabulary leaves by the stream it was assigned", () => {
@@ -305,14 +234,16 @@ describe("with no sinks injected", () => {
             });
         try {
             const log = createLogger();
-            log({ event: "shutdown", signal: "SIGTERM" });
+            log({ event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" });
             log({ event: "sweepFailed", detail: "the store is closed" });
         } finally {
             stdout.mockRestore();
             stderr.mockRestore();
         }
 
-        expect(out.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual(["shutdown"]);
+        expect(out.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual([
+            "deliveryAccepted",
+        ]);
         expect(err.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual(["sweepFailed"]);
         // The instant comes from the real clock when none was injected.
         expect(Date.parse((JSON.parse(out[0]!) as { at: string }).at)).toBeLessThanOrEqual(
@@ -376,7 +307,11 @@ describe("a diagnostic that cannot change what it observes", () => {
             throw new Error("the log itself is broken");
         });
         const working = contained((event) => seen.push(event));
-        const event: ShellEvent = { event: "shutdown", signal: "SIGINT" };
+        const event: ShellEvent = {
+            event: "deliveryAccepted",
+            deliveryId: "guid-1",
+            eventName: "issues",
+        };
 
         expect(() => broken(event)).not.toThrow();
         working(event);

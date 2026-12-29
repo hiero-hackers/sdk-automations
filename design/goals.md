@@ -12,8 +12,8 @@ meanings, configured per repository, yielding to humans. What is still only beli
 
 ## Vision
 
-Turn repeated repository contributor-facing automation into a **hosted, configuration-driven GitHub App**. A repository
-installs one App and switches on/off and configures the features it wants.
+Turn repeated repository contributor-facing automation into a **configuration-driven GitHub Action**. A repository
+adds one workflow and switches on/off and configures the features it wants. Nothing is hosted.
 
 ## Goals
 
@@ -22,12 +22,12 @@ installs one App and switches on/off and configures the features it wants.
    `sdk-automations.yml` file on its default branch, configuring labels, thresholds, and contributor rules
    within each capability it enables.
 3. **Each config combination safely defaults.** No configuration means no workflow-changing writes. Every user-facing capability defaults to off.
-4. **The project is capability neutral.** The team starts with the shared App foundation, then adds capabilities that maintainers have
+4. **The project is capability neutral.** The team starts with the shared foundation, then adds capabilities that maintainers have
    asked for. These can be removed if no longer popular.
-5. **The App uses minimal and clearly explained permissions.** Each released product slice uses the smallest
-   practical App permission set for its supported capabilities, and the App never needs permission to change
+5. **The Action uses minimal and clearly explained permissions.** The documented workflow grants the smallest
+   practical set for the supported capabilities, and the Action never needs permission to change
    repository code.
-6. **The App must be safe and trustworthy.** Destructive actions, such as automatic closure or
+6. **The Action must be safe and trustworthy.** Destructive actions, such as automatic closure or
    unassignment, require an advance warning and a grace period, and they must be reversible. It warns before
    it closes or unassigns, and explains each action in a comment.
 
@@ -45,11 +45,11 @@ Each of these licenses something already built, and none of them has evidence ye
 beliefs, written down so that a maintainer conversation can settle them rather than confirm them.
 Answers are recorded per repository, not per person: disagreement between repositories is signal.
 
-1. **Will maintainers grant a third-party hosted App write access to issues and pull requests at
-   all?** The largest untested belief in the project — everything downstream of observe mode rests
-   on it, and the permission ceiling only matters if the answer is yes.
-2. **Would they rather have the automation than be free of a hosted dependency?** If not, the
-   alternative was always a template repository of Actions they copy.
+1. **Will maintainers merge a workflow that grants a third-party Action write access to issues and
+   pull requests at all?** The largest untested belief in the project — everything downstream of
+   observe mode rests on it, and the permission ceiling only matters if the answer is yes.
+2. **Would they rather pin a shared Action than own the workflow code?** If not, the alternative
+   was always a template repository of Actions they copy.
 3. **Do they want to focus on the repository rather than on its workflow code?** A maintainer who
    enjoys owning workflow code wants a framework, not this — which is also the answer to whether
    configuration is the right surface, or extension is.
@@ -59,8 +59,8 @@ Answers are recorded per repository, not per person: disagreement between reposi
    severities and the canonical report are a large share of what is built.
 6. **Is minimal permission a requirement or a nicety?** The ceiling and the refusal of
    `contents: write` assume the former; it is the safer error either way.
-7. **Who governs the config file?** It is as powerful as branch protection, and nothing in the App
-   restrains who merges a change to it. The documentation owes a recommended CODEOWNERS entry.
+7. **Who governs the config file?** It is as powerful as branch protection, and nothing in the
+   Action restrains who merges a change to it. The documentation owes a recommended CODEOWNERS entry.
 8. **Is per-repository configuration enough?** The no-inheritance non-goal fails if repositories
    turn out to want one policy set centrally.
 9. **Will preferences change over time, up and down?** Per-capability toggles and the disposability
@@ -71,7 +71,8 @@ Answers are recorded per repository, not per person: disagreement between reposi
     managed state is the one thing the rules forbid outright, and this is the hardest belief to walk
     back if it is wrong. Wherever a bot is in play the question is literally: *would you turn yours
     off?*
-12. **Will at least one repository volunteer for a reversible pilot?** None is identified.
-13. **Who hosts, operates and funds the App, and will organization governance permit installing it
-    where it is wanted?** Nothing in this repository can substitute for an owner, and that question
-    has been open since the beginning.
+12. **Will at least one repository volunteer for a reversible pilot?** One has:
+    hiero-hackers/analytics runs it. A second is still needed.
+13. **Who maintains and releases the Action, and will organization policy permit its workflow where
+    it is wanted?** Nothing in this repository can substitute for an owner. On a public repository
+    the policy includes whether `pull_request_target` is allowed.

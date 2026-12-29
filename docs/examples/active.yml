@@ -1,6 +1,5 @@
 # An active configuration. It writes only where writes are armed: unarmed, the
-# Action decides it as `dry-run`, and the hosted shell records
-# `modeUnsupported` before deciding.
+# Action decides it as `dry-run`.
 #
 # `inactivity` shows a nested block while disabled — two ladders and a
 # per-reason clock. The shared parser confirms only that the block is a

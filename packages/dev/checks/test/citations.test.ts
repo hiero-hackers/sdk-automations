@@ -172,7 +172,7 @@ describe("documents name files that exist", () => {
 
     it("proves the check can fail", () => {
         expect(sourceNames.has("write.ts")).toBe(true);
-        expect(sourceNames.has("shell.test.ts")).toBe(true);
+        expect(sourceNames.has("sweep.test.ts")).toBe(true);
         expect(sourceNames.has("taxonomy.ts")).toBe(false);
         // The rename this branch made: the dotted name a single-dot pattern
         // could not see, so its deletion went unreported.

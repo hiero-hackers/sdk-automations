@@ -63,12 +63,6 @@ export interface OpenSend {
     readonly revision: string;
 }
 
-/** How many sends nothing has closed, and when the oldest of them was sent (D168). */
-export interface OpenSendTally {
-    readonly count: number;
-    readonly oldest: string | null;
-}
-
 /** One completed call the platform made on an item — what GitHub's actor cannot say (D159). */
 export interface LandedWrite {
     readonly verb: string | null;

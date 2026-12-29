@@ -3,8 +3,7 @@
 One job: **facts about GitHub's behaviour that only contact with GitHub can verify.** Tests verify
 our code; the lab verifies our beliefs about someone else's system. Conclusions never live here —
 they migrate to `design/` as register rows (D32) — and the protocols stay with the instrument that
-executes them: `src/scrub.ts` is the capture rules, `src/capture.ts` the receiver,
-[`src/rehearsal/`](src/rehearsal/README.md) protocol 8.6 as one command, `src/action/` 9.1 to 9.10
+executes them: `src/scrub.ts` is the capture rules, `src/capture.ts` the receiver, `src/action/` 9.1 to 9.10
 (`pnpm lab:action --only 9.1,9.2 [--arm] [--long] [--engine <sha>]`: writes need `--arm`, 9.3 and 9.9's
 ladders `--long`; `GITHUB_TOKEN` or the App's `APP_ID`, `INSTALLATION_ID`, `PRIVATE_KEY_PATH`), and
 `src/probes/` the conformance instrument whose stamped results
@@ -48,7 +47,6 @@ is expected, not an error; the protocols carry no secrets, credentials, tunnel U
 | [8.4](protocols/8.4-read-side-pilot.md) | the read-side pilot: what a cold and a warm firing charge |
 | [8.5](protocols/8.5-pr-dashboard-pilot.md) | the prDashboard dashboard on a real pull request |
 | [8.6](protocols/8.6-triage-queue-live.md) | the triage queue on real issues: open, lock, label, unlock, with real webhooks |
-| [8.7](protocols/8.7-backup-recovery.md) | restoring a backed-up store and resuming only the work it remembers |
 | [9.1](protocols/9.1-action-conformance.md) | each captured event, provoked for real, reaching the run the journeys table says: `pnpm lab:action --only 9.1 [--capability triageQueue]`, dry-run only |
 | [9.2](protocols/9.2-first-effects-as-an-action.md) | 8.2's writes, idempotence and kill switch from an action run |
 | [9.3](protocols/9.3-grace-across-runs.md) | a warning honoured across three runs: refused inside the grace, acted on after it, cancelled by `/working` |

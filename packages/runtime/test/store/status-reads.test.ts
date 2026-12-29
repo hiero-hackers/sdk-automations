@@ -192,7 +192,7 @@ describe("the newest delivery received", () => {
 });
 
 describe("the sends nothing has closed", () => {
-    it("counts the same sends the sweep's worklist is handed, and dates the oldest", () => {
+    it("lists them oldest first, and leaves out a send that landed", () => {
         store.ledger.record(fact({ at: "2026-09-12T13:00:00.000Z" }));
         store.ledger.record(fact({ effectId: "effect-b", at: "2026-09-12T13:30:00.000Z" }));
         store.ledger.record(fact({ effectId: "effect-c", at: "2026-09-12T13:45:00.000Z" }));
@@ -206,10 +206,6 @@ describe("the sends nothing has closed", () => {
         );
         const before = "2026-09-12T23:00:00.000Z";
 
-        expect(store.ledger.stillOpen()).toEqual({
-            count: 2,
-            oldest: "2026-09-12T13:00:00.000Z",
-        });
         expect(store.ledger.open(before).map((send) => send.effectId)).toEqual([
             "effect-a",
             "effect-b",
@@ -217,12 +213,13 @@ describe("the sends nothing has closed", () => {
     });
 
     /** A resend supersedes the send it retries, so two `sent` facts at one seq are one call. */
-    it("counts a resent call once, and nothing when no send is open", () => {
-        expect(store.ledger.stillOpen()).toEqual({ count: 0, oldest: null });
+    it("lists a resent call once, and nothing when no send is open", () => {
+        const before = "2026-09-12T23:00:00.000Z";
+        expect(store.ledger.open(before)).toEqual([]);
         store.ledger.record(fact());
         store.ledger.record(fact({ at: "2026-09-12T09:00:01.000Z" }));
 
-        expect(store.ledger.stillOpen()).toEqual({ count: 1, oldest: "2026-09-12T09:00:01.000Z" });
+        expect(store.ledger.open(before)).toMatchObject([{ at: "2026-09-12T09:00:01.000Z" }]);
     });
 });
 

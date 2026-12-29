@@ -2,8 +2,7 @@
 
 > The Action is pre-1.0 and running in a pilot. A repository adopts it with two files; these pages describe what it does today.
 
-Whether it runs as a GitHub Action in your repository or as an App an operator starts for you,
-configure it with one file and one merge.
+It runs as a GitHub Action in your repository; configure it with one file and one merge.
 
 ## Add the file
 
@@ -46,11 +45,9 @@ per delivery naming every decision and why. Anything the App would close or rele
 first, and the warning is honoured. [Capabilities](capabilities.md) says what each automation does
 and what it may write.
 
-A write needs the repository to select `active` and writes to be armed: by the workflow's
-`arm-writes: "true"` under the Action ([Installing](installing.md#arming-writes)), by the operator
-under the App, which is not hosted for general use yet. Use `observe` or `dry-run` until the writes
-have been rehearsed. Unarmed, the Action decides `active` as `dry-run`, and the App rejects it
-before any decision is made.
+A write needs the repository to select `active` and writes to be armed by the workflow's
+`arm-writes: "true"` ([Installing](installing.md#arming-writes)). Use `observe` or `dry-run` until
+the writes have been rehearsed. Unarmed, the Action decides `active` as `dry-run`.
 
 ## Choosing a mode
 

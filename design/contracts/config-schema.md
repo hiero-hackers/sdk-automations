@@ -1,7 +1,7 @@
 # Repository Configuration Contract
 
 > **Built for the current shell** — `packages/core/src/config/` parses and validates the document;
-> `packages/runtime/src/shell/decide/config.ts` fixes its repository path. The closed vocabularies below are locked by
+> `packages/core/src/config/source.ts` fixes its repository path. The closed vocabularies below are locked by
 > `packages/dev/checks/test/spec-drift.test.ts`, and every rejection shape is exercised by the in-package
 > corpus in `packages/core/test/config/documents.ts`.
 
@@ -12,8 +12,7 @@ checks, permission-readiness checks, inheritance, and schema migration are futur
 ## 1. Source and authority
 
 - The repository file is **`sdk-automations.yml` at the repository root** (D93).
-- With App credentials, the read adapter fetches it from the repository's default branch. Credential-free
-  development and CI read an operator-maintained local copy through the same `ConfigSource` seam.
+- The read adapter fetches it from the repository's default branch, through the `ConfigSource` seam.
 - An absent file and an empty file both produce the no-configuration result: `observe`, no capabilities,
   no mappings, and no principals.
 - The file at a pull request's **head sha is a report input only**: the `configAtHead` resolver
@@ -162,7 +161,7 @@ stops every capability until the block is lowered too. The rows below describe a
 | `disabled` | Core still evaluates enabled capabilities and declared resolvers, then refuses every screened intent with `modeDisabled`; it approves no effect. |
 | `observe` | Core records findings and record-only intent explanations, never an effect to apply. This is the safe default. |
 | `dry-run` | The same record-only decision path as `observe`, plus a `wouldApply` finding naming each effect that reached the mode rule. No identity is minted and nothing is prepared. |
-| `active` | A valid core mode, honoured only where writes are armed. The hosted shell started without `APP_SLUG` records `modeUnsupported` before `decide()` whenever an enabled capability's effective mode is `active`, while one started with `APP_SLUG` beside the credential triad applies effects, behind the standing gate — App-owned comment identity (D125) and the armed FX-gate protocol (`packages/dev/lab/protocols/8.2-first-effects.md`). The Action decides the file and every `active` block as `dry-run` until `arm-writes` is `"true"`, then applies (`packages/runtime/src/shell/compose/action/run.ts`). |
+| `active` | A valid core mode, honoured only where writes are armed, behind the standing gate — App-owned comment identity (D125) and the armed FX-gate protocol (`packages/dev/lab/protocols/8.2-first-effects.md`). The Action decides the file and every `active` block as `dry-run` until `arm-writes` is `"true"`, then applies (`packages/runtime/src/shell/compose/action/run.ts`). |
 
 For modes that reach `decide()`, the process kill switch is the first safety verdict for each returned
 intent. It does not prevent capability or resolver evaluation, and the shell intercepts `active` before
@@ -181,9 +180,8 @@ The following mitigations named by D38 are **not built yet**:
 - a repository-visible effective-configuration or health report;
 - permission diagnostics before capability evaluation.
 
-`active` no longer waits on them. Unarmed, the hosted shell records `modeUnsupported` before `decide()`
-and the Action decides it as `dry-run`. The hosted shell honours `active` when `APP_SLUG` arms it,
-behind the standing gate (D125, protocol 8.2), and the Action when `arm-writes` is `"true"`.
+`active` no longer waits on them. Unarmed, the Action decides it as `dry-run`; it honours `active`
+when `arm-writes` is `"true"`, behind the standing gate (D125, protocol 8.2).
 
 ## 6. Rejection codes
 

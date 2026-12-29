@@ -95,7 +95,7 @@ export interface SweepOptions {
     readonly store: Store;
     readonly capabilities: readonly EngineCapability[];
     /** One repository's processor; a due row's id names which (D169). */
-    readonly processorFor: (repository: RepositoryRef, allowance: Allowance) => SweepProcessor;
+    readonly processorFor: (repository: RepositoryRef) => SweepProcessor;
     readonly clock: () => Date;
     /** How long until the next firing. sweep.md §2 step 4; the default is hourly. */
     readonly cadenceMs: number;
@@ -105,8 +105,6 @@ export interface SweepOptions {
     readonly allowance: Allowance;
     /** How long a stored read may be decided from; the default is `SNAPSHOT_MAX_AGE_MS` (D193). */
     readonly snapshotMaxAgeMs?: number;
-    /** The installation switch (D171): a firing reads nothing, and still prunes and re-arms. */
-    readonly suspended?: boolean;
     readonly log: Log;
 }
 
@@ -239,7 +237,6 @@ export function createSweep(options: SweepOptions): Sweep {
         writeCap,
         allowance,
         snapshotMaxAgeMs = SNAPSHOT_MAX_AGE_MS,
-        suspended = false,
         log,
     } = options;
 
@@ -497,10 +494,6 @@ export function createSweep(options: SweepOptions): Sweep {
         repository: RepositoryRef,
         processor: SweepProcessor,
     ): Promise<Swept> => {
-        if (suspended) {
-            log({ event: "sweepSuspended", scheduleId: row.scheduleId });
-            return nothingRead(row);
-        }
         if (allowance.exhausted() !== null) return deferred(row);
         const before = allowance.charged();
         const spent = (): Spent => since(before, allowance.charged());
@@ -526,7 +519,7 @@ export function createSweep(options: SweepOptions): Sweep {
     const fire = async (row: ClaimedScheduleRow, repository: RepositoryRef): Promise<void> => {
         const startedAt = clock().toISOString();
         log({ event: "sweepClaimed", scheduleId: row.scheduleId, dueAt: row.dueAt });
-        const swept = await readingOf(row, repository, processorFor(repository, allowance));
+        const swept = await readingOf(row, repository, processorFor(repository));
         pruneRetained();
         const { partial, ...result } = swept;
         // One re-arm rule: a firing that did not finish its list is due at once (D192).

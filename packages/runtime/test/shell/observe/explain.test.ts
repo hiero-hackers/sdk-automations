@@ -1,14 +1,13 @@
 /**
- * What `pnpm shell:explain` prints, over a store a test wrote: one effect's facts
- * and the fold's assumption about a plan the rows do not hold, one item's effects
- * and decisions, and the two answers that end in 1 — no store, and nothing asked.
+ * What an explanation prints, over a store a test wrote: one effect's facts and the fold's
+ * assumption about a plan the rows do not hold, then one item's effects and decisions.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useTempDir } from "@hiero-hackers/automation-testkit";
 import type { ItemRef, RepositoryRef } from "@hiero-hackers/automation-core";
 import { Store, type Decision, type Fact } from "../../../src/store/index.js";
-import { explain, explainEffect, explainItem } from "../../../src/shell/observe/explain.js";
+import { explainEffect, explainItem } from "../../../src/shell/observe/explain.js";
 
 const ITEM: ItemRef = { kind: "issue", number: 40 };
 const REPOSITORY: RepositoryRef = { owner: "o", repo: "r" };
@@ -154,68 +153,5 @@ describe("one item explained", () => {
             found: false,
             lines: ["issue#40"],
         });
-    });
-});
-
-describe("the command around the two reads", () => {
-    it("reads the store the environment names", () => {
-        const asked = explain(["--item", "issue#40", "--repo", "o/r"], { STORE_PATH: path });
-
-        expect(asked.lines[0]).toBe("issue#40");
-        expect(asked.lines[1]).toContain("  o/r  ");
-        expect(explain(["effect-a"], { STORE_PATH: path }).found).toBe(true);
-    });
-
-    /** `pnpm shell:explain` reaches the script as `explain -- <question>`. */
-    it("steps over the separator pnpm forwards", () => {
-        expect(
-            explain(["--", "--item", "issue#40", "--repo", "o/r"], { STORE_PATH: path }).lines[0],
-        ).toBe("issue#40");
-        expect(explain(["--", "effect-a"], { STORE_PATH: path }).found).toBe(true);
-    });
-
-    it("answers a store that is not there without creating one", () => {
-        const missing = temp.file("absent.sqlite");
-
-        expect(explain(["effect-a"], { STORE_PATH: missing })).toEqual({
-            found: false,
-            lines: [`no store at ${missing}`],
-        });
-    });
-
-    it("prints how to ask when asked nothing, or asked for an item it cannot spell", () => {
-        const usage = expect.stringContaining("usage: pnpm shell:explain");
-
-        expect(explain([], { STORE_PATH: path })).toEqual({ found: false, lines: [usage] });
-        expect(explain(["--item", "issue-40", "--repo", "o/r"], { STORE_PATH: path })).toEqual({
-            found: false,
-            lines: [usage],
-        });
-        expect(explain(["--item"], { STORE_PATH: path })).toEqual({ found: false, lines: [usage] });
-    });
-
-    /** An item is asked for in a repository, or it is not asked for at all (D169). */
-    it("prints how to ask when the item names no repository, or one it cannot spell", () => {
-        const usage = expect.stringContaining("--repo owner/repo");
-
-        expect(explain(["--item", "issue#40"], { STORE_PATH: path })).toEqual({
-            found: false,
-            lines: [usage],
-        });
-        expect(explain(["--item", "issue#40", "--repo", "o"], { STORE_PATH: path })).toEqual({
-            found: false,
-            lines: [usage],
-        });
-        expect(explain(["--item", "issue#40", "--repo"], { STORE_PATH: path })).toEqual({
-            found: false,
-            lines: [usage],
-        });
-    });
-
-    it("opens the store main.ts would, when STORE_PATH is unset", () => {
-        const answer = explain(["effect-a"], { XDG_STATE_HOME: temp.file("state") });
-
-        expect(answer.found).toBe(false);
-        expect(answer.lines[0]).toMatch(/^no store at .*shell\.sqlite$/);
     });
 });

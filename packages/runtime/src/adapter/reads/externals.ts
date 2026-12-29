@@ -1,5 +1,5 @@
 /**
- * Live facts for core: grants from the cached mint response, and timeline ordering
+ * Live facts for core: grants from the token the run holds, and timeline ordering
  * read once per item per delivery. Ordering is a Date, confirmed absence (null), or
  * "unknown"; failed and incomplete reads are unknown (D51, D119).
  */

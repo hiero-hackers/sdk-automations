@@ -1,8 +1,8 @@
 /**
  * The one-shot composition: one GitHub Actions run decides one event or one sweep, then exits.
  * The run is the durable record, so the store lives in memory and is gone at exit, all but the
- * sweep's cursor, which the caller carries (D248); every seam is the hosted shell's, built once
- * for the one repository the runner names.
+ * sweep's cursor, which the caller carries (D248); every seam is built once for the one
+ * repository the runner names.
  */
 
 import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
@@ -29,7 +29,7 @@ import {
 } from "../../sweep/budgets.js";
 import { createSweep } from "../../sweep/sweep.js";
 import { liveGitHub } from "../live.js";
-import type { RepositorySeams, ShellOptions } from "../shell.js";
+import type { RepositorySeams } from "../seams.js";
 import { itemNamedBy, RUNNER_GRANTS, type ActionRun } from "./inputs.js";
 
 /** What one run came to, for the summary and the exit code. */
@@ -80,20 +80,15 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
     const effects: EffectOutcome[] = [];
 
     const live = liveGitHub({
-        auth: {
-            kind: "token",
-            token: {
-                value: run.token,
-                expiresAt: new Date(clock().getTime() + TOKEN_LIFETIME_MS),
-                grants: RUNNER_GRANTS,
-            },
-            identity: run.identity,
+        token: {
+            value: run.token,
+            expiresAt: new Date(clock().getTime() + TOKEN_LIFETIME_MS),
+            grants: RUNNER_GRANTS,
         },
-        writes: run.armWrites ? { appSlug: run.identity.slug } : null,
+        identity: run.identity,
+        writes: run.armWrites,
         killSwitchActive: false,
         clock,
-        share: 1,
-        lanes: "one",
         contentCreationHourly: null,
         ...(run.apiOrigin === null ? {} : { apiOrigin: run.apiOrigin }),
         knownCapabilities: capabilities.map(({ declaration }) => declaration),
@@ -106,13 +101,13 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         const applier =
             seams.writePath === null
                 ? undefined
-                : createApplier({ ledger: store.ledger, ...seams.writePath, worker, clock, log });
+                : createApplier({ ledger: store.ledger, ...seams.writePath, worker, clock });
         /** The item under decision, so the warning seam below can read its comments. */
         let deciding: { readonly item: ItemRef; readonly revision: string } | null = null;
         const recorded = recordedWarningsIn(store.ledger);
         /** Asked only for a destructive act: the comments are read once, then the store answers. */
         const warningFor = async (effectId: string): Promise<DestructiveWarning | null> => {
-            if (deciding !== null && seams.reader !== undefined) {
+            if (deciding !== null) {
                 const { item, revision } = deciding;
                 deciding = null;
                 await hydrateWarnings({
@@ -152,15 +147,13 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         };
     };
 
-    /** Typed as the shell's own seam so the sweep's allowance passes as it does there. */
-    const seamsFor: ShellOptions["seams"] = live.seamsFor;
-    const laneSeams = seamsFor(run.repository);
+    const laneSeams = live.seamsFor(run.repository);
     const deliveries = createDeliveries({
         store,
         capabilities,
         lane: () => ({ configSource: laneSeams.configSource, decideItem: deciderOver(laneSeams) }),
         repository: run.repository,
-        allowance: live.deliveryAllowance,
+        allowance: live.allowance,
         worker,
         clock,
         log,
@@ -220,8 +213,8 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
     const sweep = createSweep({
         store,
         capabilities,
-        processorFor: (repository, allowance) => {
-            const seams = seamsFor(repository, allowance);
+        processorFor: (repository) => {
+            const seams = live.seamsFor(repository);
             return {
                 decideItem: deciderOver(seams),
                 facts: seams.facts,
@@ -231,7 +224,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         clock,
         cadenceMs: DEFAULT_SWEEP_CADENCE_MS,
         writeCap: SWEEP_WRITE_CALLS,
-        allowance: live.sweepAllowance,
+        allowance: live.allowance,
         snapshotMaxAgeMs: SNAPSHOT_MAX_AGE_MS,
         log,
     });

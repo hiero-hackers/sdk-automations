@@ -1,21 +1,14 @@
 /**
- * The live fill's two allowances (D192): the sweep's share of each of GitHub's
- * pools, and the webhook lane's rest. The subject is which handle a seam set
- * spends — held seams are the lane's, and a seam set built for the sweep is the
- * sweep's — so the composition is driven through a scripted `fetch` rather than
- * asserted on. Everything else about this file is `compose/main.test.ts`.
+ * The live fill: the run's token on every request, one allowance charged for every read, and the
+ * apply-time externals. The composition is driven through a scripted `fetch`, not asserted on.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateKeyPairSync } from "node:crypto";
-import { writeFileSync } from "node:fs";
-import { useTempDir } from "@hiero-hackers/automation-testkit";
-import { liveGitHub, type LiveAuth, type LiveOptions } from "../../../src/shell/compose/live.js";
-import type { ShellOptions } from "../../../src/shell/compose/shell.js";
+import { liveGitHub } from "../../../src/shell/compose/live.js";
 
 const REPOSITORY = { owner: "hiero-hackers", repo: "sdk-automations" } as const;
 
-/** GitHub's own limit for this installation, small enough to spend in a test. */
+/** GitHub's own limit for this token, small enough to spend in a test. */
 const POOL_LIMIT = 10;
 /** The live window's end: an hour past the clock this composition runs on (D196). */
 const RESET_SECONDS = Math.floor(Date.parse("2026-09-15T11:00:00.000Z") / 1_000);
@@ -28,13 +21,11 @@ const CONFIG_FILE = JSON.stringify({
     content: Buffer.from("schemaVersion: 2\nmode: observe\n").toString("base64"),
 });
 
-const temp = useTempDir("shell-live-");
-
 afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-/** A GitHub that mints one token and answers every read, counting what reached it. */
+/** A GitHub that answers every read, counting what reached it. */
 function scriptedGitHub(): {
     readonly reads: () => number;
     readonly seen: readonly { readonly url: string; readonly authorization: string | null }[];
@@ -42,20 +33,10 @@ function scriptedGitHub(): {
     let reads = 0;
     const seen: { url: string; authorization: string | null }[] = [];
     vi.stubGlobal("fetch", (input: string | URL, init?: RequestInit) => {
-        const url = String(input);
-        seen.push({ url, authorization: new Headers(init?.headers).get("authorization") });
-        if (url.includes("/access_tokens")) {
-            return Promise.resolve(
-                new Response(
-                    JSON.stringify({
-                        token: "installation-token",
-                        expires_at: "2099-01-01T00:00:00Z",
-                        permissions: { contents: "read", issues: "write", metadata: "read" },
-                    }),
-                    { status: 201 },
-                ),
-            );
-        }
+        seen.push({
+            url: String(input),
+            authorization: new Headers(init?.headers).get("authorization"),
+        });
         reads += 1;
         return Promise.resolve(
             new Response(CONFIG_FILE, {
@@ -72,38 +53,23 @@ function scriptedGitHub(): {
     return { reads: () => reads, seen };
 }
 
-/** The live fill over a real private key, with the sweep holding `share` of each pool. */
-function live(
-    share: number,
-    writes: LiveOptions["writes"] = null,
-    given?: LiveAuth,
-    lanes?: LiveOptions["lanes"],
-) {
-    const privateKeyPath = temp.file("app.pem");
-    writeFileSync(
-        privateKeyPath,
-        generateKeyPairSync("rsa", {
-            modulusLength: 2048,
-            publicKeyEncoding: { type: "spki", format: "pem" },
-            privateKeyEncoding: { type: "pkcs8", format: "pem" },
-        }).privateKey,
-    );
-    const options: LiveOptions = {
-        auth: given ?? {
-            kind: "app",
-            credentials: { appId: "123456", installationId: "789", privateKeyPath },
+/** The live fill over the runner's token, armed to write or not. */
+function live(writes = false) {
+    return liveGitHub({
+        token: {
+            value: "runner-token",
+            grants: ["contents:read", "issues:write"],
+            expiresAt: new Date("2099-01-01T00:00:00Z"),
         },
+        identity: { appId: "15368", botLogin: "github-actions[bot]" },
         writes,
         killSwitchActive: false,
         clock: () => new Date("2026-09-15T10:00:00.000Z"),
-        share,
-        ...(lanes === undefined ? {} : { lanes }),
         contentCreationHourly: null,
         knownCapabilities: [],
         ownWrites: () => () => [],
         log: () => {},
-    };
-    return liveGitHub(options);
+    });
 }
 
 /** Read the configuration `times` over, which is one core request each. */
@@ -111,91 +77,63 @@ async function loadOver(source: { load: () => Promise<unknown> }, times: number)
     for (let read = 0; read < times; read += 1) await source.load();
 }
 
-describe("the two allowances one process holds", () => {
-    it("gives the sweep its share of each pool and the webhook lane the rest", () => {
-        const built = live(0.4);
-
-        expect(built.sweepAllowance.standing()).toMatchObject([
-            { pool: "core", allowed: 2_000 },
-            { pool: "graphql", allowed: 2_000 },
-        ]);
-        expect(built.deliveryAllowance.standing()).toMatchObject([
-            { pool: "core", allowed: 3_000 },
-            { pool: "graphql", allowed: 3_000 },
-        ]);
-    });
-
-    it("refuses the lane's reads past its share, and leaves the sweep's untouched", async () => {
+describe("the one allowance a run holds", () => {
+    it("is the whole of each pool, as GitHub's own headers size it", async () => {
         const github = scriptedGitHub();
-        const built = live(0.4);
-
-        // Six of GitHub's ten are the lane's; the seventh and eighth never leave.
-        await loadOver(built.seamsFor(REPOSITORY).configSource, 8);
-
-        expect(github.reads()).toBe(6);
-        expect(built.deliveryAllowance.spent()).toMatchObject({ core: 6 });
-        expect(built.deliveryAllowance.exhausted()).toBe("core");
-        expect(built.deliveryAllowance.lastRefusal()).toEqual({
-            lane: "core",
-            resetAt: new Date(RESET_SECONDS * 1_000).toISOString(),
-        });
-        expect(built.sweepAllowance.spent()).toMatchObject({ core: 0 });
-        expect(built.sweepAllowance.exhausted()).toBeNull();
-    });
-
-    /** The sweep's handle goes back in the way `compose/shell.ts` hands it back. */
-    it("charges a seam set built for the sweep to the sweep's own allowance", async () => {
-        const github = scriptedGitHub();
-        const built = live(0.4);
-        // Through the seam the shell fills, which is where the handle really goes back in.
-        const seams: ShellOptions["seams"] = built.seamsFor;
-        const sweeping = seams(REPOSITORY, built.sweepAllowance);
-
-        await loadOver(sweeping.configSource, 6);
-
-        // Four of GitHub's ten are the sweep's, and the lane's six are still there.
-        expect(github.reads()).toBe(4);
-        expect(built.sweepAllowance.spent()).toMatchObject({ core: 4 });
-        expect(built.deliveryAllowance.spent()).toMatchObject({ core: 0 });
-        expect(built.deliveryAllowance.exhausted()).toBeNull();
-    });
-});
-
-describe("one lane for the whole process", () => {
-    it("is one allowance, and a lane read is charged to the sweep's own", async () => {
-        const github = scriptedGitHub();
-        const built = live(0.05, null, undefined, "one");
+        const built = live();
 
         await loadOver(built.seamsFor(REPOSITORY).configSource, 3);
 
-        expect(built.deliveryAllowance).toBe(built.sweepAllowance);
         expect(github.reads()).toBe(3);
-        expect(built.sweepAllowance.spent()).toMatchObject({ core: 3 });
-        expect(built.sweepAllowance.standing()).toMatchObject([
+        expect(built.allowance.spent()).toMatchObject({ core: 3 });
+        expect(built.allowance.standing()).toMatchObject([
             { pool: "core", allowed: POOL_LIMIT },
             { pool: "graphql", allowed: 5_000 },
         ]);
     });
+
+    it("refuses the reads past GitHub's limit before they leave", async () => {
+        const github = scriptedGitHub();
+        const built = live();
+
+        // All ten of GitHub's ten are the run's; the eleventh and twelfth never leave.
+        await loadOver(built.seamsFor(REPOSITORY).configSource, 12);
+
+        expect(github.reads()).toBe(POOL_LIMIT);
+        expect(built.allowance.spent()).toMatchObject({ core: POOL_LIMIT });
+        expect(built.allowance.exhausted()).toBe("core");
+        expect(built.allowance.lastRefusal()).toEqual({
+            lane: "core",
+            resetAt: new Date(RESET_SECONDS * 1_000).toISOString(),
+        });
+    });
 });
 
-describe("a composition on a token minted elsewhere", () => {
-    it("reads with that token and never asks GitHub to mint one", async () => {
-        const github = scriptedGitHub();
-        const built = live(0.4, null, {
-            kind: "token",
-            token: {
-                value: "runner-token",
-                grants: ["contents:read"],
-                expiresAt: new Date("2099-01-01T00:00:00Z"),
-            },
-            identity: { appId: "15368", botLogin: "github-actions[bot]" },
-        });
+describe("one repository's seams", () => {
+    it("are built once and held", () => {
+        const built = live();
 
-        await built.seamsFor(REPOSITORY).configSource.load();
+        expect(built.seamsFor(REPOSITORY)).toBe(built.seamsFor(REPOSITORY));
+        expect(built.seamsFor({ owner: "hiero-hackers", repo: "other" })).not.toBe(
+            built.seamsFor(REPOSITORY),
+        );
+    });
+
+    it("carry a write path only for a run armed to write", () => {
+        expect(live().seamsFor(REPOSITORY).writePath).toBeNull();
+
+        const armed = live(true).seamsFor(REPOSITORY);
+
+        expect(armed.writePath?.reader).toBe(armed.reader);
+    });
+
+    it("read with the token the run was handed", async () => {
+        const github = scriptedGitHub();
+
+        await live().seamsFor(REPOSITORY).configSource.load();
 
         expect(github.seen).toHaveLength(1);
         expect(github.seen[0]).toMatchObject({ authorization: "Bearer runner-token" });
-        expect(github.seen.some(({ url }) => url.includes("/app/installations/"))).toBe(false);
     });
 });
 
@@ -217,29 +155,22 @@ describe("the apply-time externals", () => {
 
     /** A GitHub whose only timeline entry is the label the issue was opened with. */
     function openedWithLabel(): void {
-        vi.stubGlobal("fetch", (input: string | URL) => {
-            const url = String(input);
-            const body = url.includes("/access_tokens")
-                ? {
-                      token: "installation-token",
-                      expires_at: "2099-01-01T00:00:00Z",
-                      permissions: { issues: "write", metadata: "read" },
-                  }
-                : [
-                      {
-                          event: "labeled",
-                          actor: { login: "author", type: "User" },
-                          created_at: LABELED,
-                          label: { name: "triage" },
-                      },
-                  ];
+        vi.stubGlobal("fetch", () => {
+            const body = [
+                {
+                    event: "labeled",
+                    actor: { login: "author", type: "User" },
+                    created_at: LABELED,
+                    label: { name: "triage" },
+                },
+            ];
             return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
         });
     }
 
     it("excludes the opening's own label when given the delivery, and nothing without it", async () => {
         openedWithLabel();
-        const writePath = live(0.4, { appSlug: "lab" }).seamsFor(REPOSITORY).writePath!;
+        const writePath = live(true).seamsFor(REPOSITORY).writePath!;
         const item = { kind: "issue", number: 7 } as const;
 
         const withCause = await writePath.externals(OPENED);
@@ -251,7 +182,7 @@ describe("the apply-time externals", () => {
 
     it("excludes a label delivery's own label, so it cannot veto the release it asks for", async () => {
         openedWithLabel();
-        const writePath = live(0.4, { appSlug: "lab" }).seamsFor(REPOSITORY).writePath!;
+        const writePath = live(true).seamsFor(REPOSITORY).writePath!;
         const labeled = {
             action: "labeled",
             label: { name: "triage" },

@@ -23,6 +23,8 @@ export interface GitHubCall {
 export interface GitHubScript {
     readonly now: () => Date;
     readonly config: () => string;
+    /** GitHub's limit for each pool; absent is `POOL_LIMIT`. */
+    readonly poolLimit?: number;
     /** While true, every request is refused as GitHub refuses one past a secondary limit. */
     readonly secondaryLimited?: (route: string) => boolean;
     /** The seconds that refusal asks the caller to wait; GitHub's is a minute. */
@@ -241,20 +243,10 @@ function pageOf(
 
 export function githubScript(script: GitHubScript) {
     const calls: GitHubCall[] = [];
+    const poolLimit = script.poolLimit ?? POOL_LIMIT;
     let ids = 0;
     const answer = (request: GitHubRequest): GitHubReply => {
         const { path } = request;
-        if (path.endsWith("/access_tokens")) {
-            return {
-                status: 201,
-                headers: {},
-                body: JSON.stringify({
-                    token: "fixture-token",
-                    expires_at: "2099-01-01T00:00:00Z",
-                    permissions: { contents: "read", issues: "write", pull_requests: "read" },
-                }),
-            };
-        }
         const route = path.replace(/^\/repos\/[^/]+\/[^/]+/, "");
         const window = script.now().getTime();
         if (script.secondaryLimited?.(route) === true) {
@@ -267,9 +259,9 @@ export function githubScript(script: GitHubScript) {
         }
         const pool = route === "/graphql" ? "graphql" : "core";
         const limits = (etag?: string): Record<string, string> => ({
-            "x-ratelimit-limit": String(POOL_LIMIT),
+            "x-ratelimit-limit": String(poolLimit),
             "x-ratelimit-remaining": String(
-                POOL_LIMIT -
+                poolLimit -
                     calls.filter(
                         (call) =>
                             call.pool === pool && call.status === 200 && call.window === window,

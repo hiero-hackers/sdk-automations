@@ -12,7 +12,6 @@ import type {
     LandedWrite,
     LedgerState,
     OpenSend,
-    OpenSendTally,
     StandingWarnings,
     StoredWarning,
     VerdictTally,
@@ -240,20 +239,6 @@ export class Ledger {
             at: row.at,
             revision: row.revision,
         }));
-    }
-
-    /** How many sends nothing has closed, and when the oldest of them was sent (D168). */
-    stillOpen(): OpenSendTally {
-        const row = this.db
-            .prepare(
-                `
-                SELECT COUNT(*) AS open_sends, MIN(sent.at) AS oldest
-                FROM effect_fact sent
-                WHERE sent.kind = 'sent' AND ${STILL_OPEN} AND ${LATEST_SEND}
-            `,
-            )
-            .get() as unknown as { open_sends: number; oldest: string | null };
-        return { count: row.open_sends, oldest: row.oldest };
     }
 
     /** Every effect with a fact on one item, oldest first — where an explanation starts (D163). */

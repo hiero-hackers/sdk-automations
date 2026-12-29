@@ -2,10 +2,8 @@
 
 > The Action is pre-1.0 and running in a pilot. A repository adopts it with two files; these pages describe what it does today.
 
-The App is controlled by `sdk-automations.yml` in your repository root. With App credentials, the shell
-reads the file from the repository's default branch. Credential-free development and CI can use an
-operator-maintained local copy through `CONFIG_FILE`. This page defines every shared key the parser
-accepts today.
+The Action is controlled by `sdk-automations.yml` in your repository root, read from the
+repository's default branch. This page defines every shared key the parser accepts today.
 
 *The test suite locks this page's closed vocabularies—top-level keys, modes, meanings, and rejection
 codes—against the code on every commit. Explanatory behavior still requires review.*
@@ -84,9 +82,7 @@ otherwise, and the most any capability in the file may do. A block may state a l
 
 Core recognizes all four values. `active` writes only where writes are armed. The Action arms them
 with `arm-writes: "true"`; until then it decides the file and every `active` block as `dry-run`, and
-the job summary says so ([Installing](installing.md#arming-writes)). The hosted shell arms them with
-`APP_SLUG`; without it, it rejects `active` before a decision and records `modeUnsupported`, explained
-in [Troubleshooting](troubleshooting.md#it-never-got-as-far-as-deciding). Values are case-sensitive,
+the job summary says so ([Installing](installing.md#arming-writes)). Values are case-sensitive,
 and unquoted `no` is a YAML boolean rather than a mode — quote anything you are unsure of.
 
 | Mode | Reads | Reports | Records what it would do | Writes |
@@ -94,7 +90,7 @@ and unquoted `no` is a YAML boolean rather than a mode — quote anything you ar
 | `disabled` | yes | findings plus `modeDisabled` refusals | no | no |
 | `observe` | yes | yes | yes—record-only | no |
 | `dry-run` | yes | yes | yes—record-only, plus a `wouldApply` line naming each change | no |
-| `active` | yes | yes | no—it applies each change; unarmed, the Action runs it as `dry-run` and the hosted shell rejects it | yes, where writes are armed |
+| `active` | yes | yes | no—it applies each change; unarmed, the Action runs it as `dry-run` | yes, where writes are armed |
 
 Enabled capabilities and their declared resolvers run before the mode verdict, including in `disabled`.
 `observe` and `dry-run` refuse identically; the difference is what they say. For every effect that

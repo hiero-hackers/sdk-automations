@@ -6,8 +6,7 @@ import { describe, expect, it } from "vitest";
 import { admit } from "../../../src/adapter/client/admission.js";
 import { GITHUB_API_ORIGIN, type GitHubRequest } from "../../../src/adapter/client/contract.js";
 import { writeEndpointOf } from "../../../src/adapter/client/endpoints.js";
-import { githubMintInstallationToken } from "../../../src/adapter/client/mint.js";
-import { httpHarness, installationToken, responseScript, success } from "../harness.js";
+import { httpHarness, installationToken, success } from "../harness.js";
 
 const OTHER = "http://127.0.0.1:4010";
 const ISSUE = "/repos/o/r/issues/1";
@@ -133,21 +132,5 @@ describe("the endpoint classifier with another origin", () => {
     it("stales keys under GitHub's origin by default", () => {
         const matched = writeEndpointOf("POST", new URL(`${GITHUB_API_ORIGIN}${ISSUE}/labels`));
         expect(matched?.invalidates[0]).toBe(`${GITHUB_API_ORIGIN}${ISSUE}`);
-    });
-});
-
-describe("the mint with another origin", () => {
-    it("posts to the installation endpoint there", async () => {
-        const scripted = responseScript([
-            new Response(
-                JSON.stringify({ token: "t", expires_at: "2026-08-26T13:00:00Z", permissions: {} }),
-                { status: 201 },
-            ),
-        ]);
-        const call = githubMintInstallationToken({ fetch: scripted.fetch, apiOrigin: OTHER });
-
-        await call("assertion", { appId: "1", privateKeyPem: "unused", installationId: "789" });
-
-        expect(scripted.calls[0]!.url).toBe(`${OTHER}/app/installations/789/access_tokens`);
     });
 });

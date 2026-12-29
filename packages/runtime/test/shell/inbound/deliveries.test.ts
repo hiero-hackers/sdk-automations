@@ -25,6 +25,7 @@ import {
     asDeliveryGuid,
     toEngine,
     type Allowance,
+    type ConfigSource,
     type Effect,
     type EngineCapability,
     type RepositoryRef,
@@ -39,11 +40,8 @@ import { capture, useTempDir } from "@hiero-hackers/automation-testkit";
 import { createDeliveries } from "../../../src/shell/inbound/deliveries.js";
 import { createItemDecider } from "../../../src/shell/decide/item.js";
 import type { Applier } from "../../../src/shell/apply/apply.js";
-import {
-    stubbedExternals,
-    type ExternalsForDelivery,
-} from "../../../src/shell/decide/externals.js";
-import type { ConfigSource } from "../../../src/shell/decide/config.js";
+import type { ExternalsForDelivery } from "../../../src/shell/decide/externals.js";
+import { stubbedExternals } from "../stubbed-externals.js";
 import type { Log, ShellEvent } from "../../../src/shell/log.js";
 import { spending, type Spending } from "../spending.js";
 
@@ -112,7 +110,6 @@ interface Wiring {
     readonly externals?: ExternalsForDelivery;
     readonly applier?: Applier;
     readonly allowance?: Allowance;
-    readonly suspended?: boolean;
 }
 
 /** One lane over the REAL box, which is the only thing any case here drives. */
@@ -138,7 +135,6 @@ function laneWith(wiring: Wiring) {
         log,
         clock: wiring.clock,
         ...(wiring.allowance === undefined ? {} : { allowance: wiring.allowance }),
-        ...(wiring.suspended === undefined ? {} : { suspended: wiring.suspended }),
     });
 }
 
@@ -389,55 +385,6 @@ describe("deliveries from two repositories", () => {
         expect(store.ledger.decisionsOn(OTHER, ITEM).map((row) => row.repository)).toEqual(
             store.ledger.decisionsOn(OTHER, ITEM).map(() => OTHER),
         );
-    });
-});
-
-/**
- * The installation switch (D171). The delivery is verified, accepted and
- * FINISHED, so nothing is lost and nothing will redrive it — and the
- * configuration is never asked, which is what "reads nothing" means here.
- */
-describe("a delivery under a suspended installation", () => {
-    /** A source no suspended pass may reach: being called is the failure. */
-    const untouchable: ConfigSource = {
-        load: () => {
-            throw new Error("the configuration was consulted");
-        },
-    };
-
-    const suspendedLane = () =>
-        laneWith({
-            capabilities: [toEngine(triageQueue)],
-            configSource: untouchable,
-            clock: () => new Date(BASE.getTime() + 1000),
-            suspended: true,
-        });
-
-    it("completes as installationSuspended, having consulted no configuration", async () => {
-        expect(await suspendedLane().processOnce()).toBe(true);
-
-        expect(completions()).toEqual([
-            { deliveryId: GUID as string, kind: "installationSuspended" },
-        ]);
-    });
-
-    it("writes no decision row: nothing was decided to write one about", async () => {
-        await suspendedLane().drain();
-
-        expect(store.ledger.decisionsOn(REPOSITORY, ITEM)).toEqual([]);
-    });
-
-    it("neither retries nor dead-letters: the delivery is done, not deferred", async () => {
-        await suspendedLane().drain();
-
-        expect(store.inbox.deadLetteredDeliveries()).toEqual([]);
-        expect(
-            store.inbox.claimNextDelivery(
-                "assert",
-                "2026-08-07T23:00:00.000Z",
-                "2026-08-07T22:00:00.000Z",
-            ),
-        ).toBeUndefined();
     });
 });
 
@@ -813,7 +760,6 @@ describe("the two answers the box gives this lane", () => {
                     detail: null,
                 })),
             ),
-        recover: () => Promise.resolve(),
     };
 
     function withConfig(text: string, applier?: Applier) {

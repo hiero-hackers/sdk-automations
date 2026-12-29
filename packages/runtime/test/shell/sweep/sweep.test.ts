@@ -25,6 +25,7 @@ import {
     parseConfigDocument,
     UNREAD,
     type Allowance,
+    type ConfigSource,
     type DeliveryGuid,
     type EngineCapability,
     type IssueFacts,
@@ -41,12 +42,10 @@ import {
     createItemDecider,
     createSweep,
     serializeCall,
-    stubbedExternals,
     SWEEP_EFFECT,
     repositoryOfScheduleId,
     SWEEP_WRITE_CALLS,
     sweepScheduleId,
-    type ConfigSource,
     type Decided,
     type EffectOutcome,
     type ItemInput,
@@ -58,6 +57,7 @@ import {
     type SweptItem,
     type SweptItems,
 } from "../../../src/shell/index.js";
+import { stubbedExternals } from "../stubbed-externals.js";
 import { Store, type Fact } from "../../../src/store/index.js";
 import { spending, type Spending } from "../spending.js";
 import {
@@ -918,15 +918,13 @@ describe("the requests one firing may spend", () => {
         }
         const config = configFrom(CONFIG_TEXT, CAPABILITIES);
         const allowance = spending({ core: 10 });
-        const handles = new Set<Allowance>();
         let configured = 0;
         const sweep = createSweep({
             store,
             capabilities: CAPABILITIES,
-            processorFor: (_repository, handed) => ({
+            processorFor: () => ({
                 configuration: () => {
                     configured += 1;
-                    handles.add(handed);
                     allowance.charge("core");
                     return Promise.resolve(config);
                 },
@@ -953,7 +951,6 @@ describe("the requests one firing may spend", () => {
 
         expect(allowance.spent().core).toBe(10);
         expect(configured).toBe(5);
-        expect(handles).toEqual(new Set([allowance]));
         // Every repository the allowance did not reach is due again at once (D192).
 
         expect(store.ledger.claimDue(NOW.toISOString())).toHaveLength(95);
@@ -1463,74 +1460,6 @@ describe("what one firing prunes", () => {
         // would mean one throw took the rest of the firing with it.
         expect(events("sweepFailed")).toHaveLength(3);
         expect(events("sweepFinished")).toEqual([]);
-    });
-});
-
-// ─── The installation switch ─────────────────────────────────────────
-
-/**
- * A suspended firing (D171). It keeps its schedule and its retention, and it
- * makes no GitHub request at all — which is the difference from the kill
- * switch, and why the seams below are wired to fail if they are touched.
- */
-describe("a firing under a suspended installation", () => {
-    /** A firing may reach neither of these: a suspension reads nothing. */
-    const untouchable: Deciding = {
-        configuration: () => {
-            throw new Error("the configuration was consulted");
-        },
-        decideItem: () => {
-            throw new Error("an item was decided");
-        },
-    };
-
-    function suspendedSweep(): ReturnType<typeof createSweep> {
-        return createSweep({
-            store,
-            capabilities: CAPABILITIES,
-            processorFor: sweeping(untouchable, () => {
-                throw new Error("the repository was read");
-            }),
-            clock: () => NOW,
-            cadenceMs: DAY_MS,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            suspended: true,
-            log,
-        });
-    }
-
-    it("reads nothing, says so, and arms the next firing anyway", async () => {
-        armed();
-
-        await suspendedSweep().runDue();
-
-        expect(events("sweepSuspended")).toEqual([
-            { event: "sweepSuspended", scheduleId: SCHEDULE },
-        ]);
-        // Every seam a reading would have used throws, so silence here is proof.
-        expect(events("sweepFailed")).toEqual([]);
-        expect(events("sweepFinished")).toMatchObject([
-            { scheduleId: SCHEDULE, items: 0, decided: 0, writes: 0, heldBack: 0 },
-        ]);
-        expect(store.ledger.claimDue(NOW.toISOString())).toEqual([]);
-        expect(store.ledger.claimDue(new Date(NOW.getTime() + DAY_MS).toISOString())).toMatchObject(
-            [{ scheduleId: SCHEDULE }],
-        );
-    });
-
-    it("still prunes: a prune is not a decision", async () => {
-        armed();
-        completed(OLD_DELIVERY, "2026-07-01T00:00:00.000Z");
-        completed(NEW_DELIVERY, "2026-09-01T00:00:00.000Z");
-
-        await suspendedSweep().runDue();
-
-        expect(store.inbox.counts()).toMatchObject({
-            done: 1,
-            oldestDone: "2026-09-01T00:00:00.000Z",
-        });
-        expect(events("sweepPruned")).toMatchObject([{ deliveries: 1 }]);
     });
 });
 

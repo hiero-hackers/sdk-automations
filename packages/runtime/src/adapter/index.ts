@@ -4,8 +4,6 @@
  * See [README.md](README.md) for what it owns and the seams it fills.
  */
 
-export { signAppAssertion, type AppCredentials } from "./client/jwt.js";
-export { githubMintInstallationToken, type GitHubMintOptions } from "./client/mint.js";
 export { githubConfigSource, type GitHubConfigSourceOptions } from "./reads/config.js";
 export { createResolverSource, type ResolverSourceOptions } from "./reads/resolvers.js";
 export {
@@ -39,16 +37,12 @@ export {
     type OrderingEvidenceOptions,
 } from "./reads/externals.js";
 export {
-    createTokenSource,
-    grantsFromPermissions,
     isWellFormedTokenOutcome,
     staticTokenSource,
     type InstallationToken,
     type StaticTokenOptions,
-    type MintInstallationToken,
     type TokenOutcome,
     type TokenSource,
-    type TokenSourceOptions,
 } from "./client/token.js";
 export { createWriteVerbs, type WriteVerbsOptions } from "./writes/writes.js";
 export { createReadBack, type AppIdentity, type ReadBackOptions } from "./writes/readback.js";

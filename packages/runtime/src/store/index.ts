@@ -24,7 +24,6 @@ export type {
     LandedWrite,
     LedgerState,
     OpenSend,
-    OpenSendTally,
     StandingWarnings,
     StoredWarning,
     VerdictTally,

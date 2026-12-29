@@ -1,8 +1,7 @@
 # Security
 
 SDK Automations is a configuration-driven automation engine, pre-1.0 and in a pilot. It runs as a
-GitHub Action inside a consuming repository's own workflow, or as a hosted App shell; the pilot
-uses the Action. This document states the current posture honestly rather than aspirationally.
+GitHub Action inside a consuming repository's own workflow. This document states the current posture honestly rather than aspirationally.
 
 ## Key posture
 
@@ -17,8 +16,6 @@ uses the Action. This document states the current posture honestly rather than a
 - No production credentials live in tracked code. `packages/dev/lab/` keeps credentials and
   raw evidence in local-only, untracked paths, and `.env` is never tracked.
 - `packages/core/` is pure logic: no I/O and no clock reads; the runtime supplies observations.
-- The hosted App shell verifies webhook signatures in
-  [`packages/core/src/github/signatures.ts`](packages/core/src/github/signatures.ts).
 
 ## Supply chain
 
