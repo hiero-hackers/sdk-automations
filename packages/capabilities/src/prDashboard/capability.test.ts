@@ -269,6 +269,24 @@ describe("prDashboard", () => {
         );
     });
 
+    it("shows the merge guide only for confirmed conflicts", async () => {
+        const configured = view({
+            checks: {
+                mergeConflicts: { enabled: true, guide: "https://example.test/merge" },
+                linkedIssues: on,
+            },
+        });
+        const conflict = await evaluate(
+            configured,
+            answers({ mergeability: false, linkedIssues: [] }),
+        );
+        expect(conflict.body).toContain("base branch.\nSee the guide: https://example.test/merge");
+        for (const mergeability of [true, undefined]) {
+            const result = await evaluate(configured, answers({ mergeability, linkedIssues: [] }));
+            expect(result.body).not.toContain("https://example.test/merge");
+        }
+    });
+
     /** D51: GitHub still computing is neither a conflict nor an all-clear. */
     it("renders a merge check GitHub has not resolved as undetermined, withholding the all-clear", async () => {
         const { body, handle } = await evaluate(

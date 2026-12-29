@@ -170,6 +170,10 @@
                                                 "enabled": {
                                                     "const": true,
                                                     "description": "Run this block."
+                                                },
+                                                "guide": {
+                                                    "type": "string",
+                                                    "description": "A page explaining how to resolve merge conflicts, shown to the contributor when this check fails."
                                                 }
                                             },
                                             "required": [

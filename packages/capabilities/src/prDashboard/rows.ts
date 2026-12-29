@@ -73,7 +73,7 @@ async function mergeRows(checks: Checks, item: ItemRef, platform: Platform): Pro
     const mergeable = await platform.resolve("mergeability", { item });
     return [
         mergeable.ok
-            ? mergeConflicts(mergeable.value)
+            ? mergeConflicts(mergeable.value, checks.mergeConflicts.guide)
             : unanswered(platform, "mergeConflicts", mergeable),
     ];
 }

@@ -50,6 +50,7 @@ capabilities:
         guide: "https://github.com/<org>/<repo>/wiki/Signing-Guide"
       mergeConflicts:
         enabled: true
+        guide: "https://github.com/<org>/<repo>/wiki/Merge-Conflicts"
       linkedIssues:
         enabled: true
         guide: "https://github.com/<org>/<repo>/wiki/Linked-Issues"
