@@ -1,6 +1,6 @@
 /**
  * The general rules every write passes, and the preflight before them —
- * `design/contracts/safety.md`'s mechanically checkable subset only.
+ * `design/architecture.md` §5's mechanically checkable subset only.
  */
 
 import {
@@ -115,7 +115,7 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
         f.context.latestHumanChangeAt === "unknown"
             ? refuse(
                   "humanOrderingUnknown",
-                  "ordering evidence for the newest human change is unavailable; the safe default is a conflict (contracts/safety.md §3)",
+                  "ordering evidence for the newest human change is unavailable; the safe default is a conflict (design/architecture.md §5)",
               )
             : null,
     ),

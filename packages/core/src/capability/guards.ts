@@ -1,4 +1,4 @@
-/** The guard kit: three stops, guards in flowchart order — capability-kits.md §2, D143. */
+/** The guard kit: three stops, guards in flowchart order — authoring.md §3.3, D143. */
 
 import type { PlatformHandle } from "./boundary.js";
 import type { TypedDeclaration } from "./declaration.js";

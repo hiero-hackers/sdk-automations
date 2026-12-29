@@ -207,7 +207,7 @@ const ZERO_WIDTH_SPACE = "​";
 
 const QUOTED_LIMIT = 120;
 
-/** Untrusted text, rendered so that it says something and does nothing (catalogue.md). */
+/** Untrusted text, rendered so that it says something and does nothing. */
 export function inert(text: string): string {
     const oneLine = text.replace(/\s+/gu, " ").trim();
     const capped = oneLine.length > QUOTED_LIMIT ? `${oneLine.slice(0, QUOTED_LIMIT)}…` : oneLine;
@@ -233,6 +233,6 @@ export function lasting(hours: number): string {
     return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** The two sentences the platform keeps rather than posts (grace.md §1). */
+/** The two sentences the platform keeps rather than posts (architecture.md §5). */
 export const CANCELLED_BY = "a commit or a /working comment";
 export const REVERSES_WITH = "re-assign / reopen";

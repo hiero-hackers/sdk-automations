@@ -27,7 +27,7 @@ import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.js";
 
 // ─── The read set ────────────────────────────────────────────────────
 
-/** Every read `design/guides/sweep.md` §1 names, one name per row. */
+/** Every read the sweep makes, one name per row. */
 export const SWEEP_READS = [
     "openItems",
     "assignedAt",

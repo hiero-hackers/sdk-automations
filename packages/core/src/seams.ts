@@ -1,4 +1,4 @@
-/** What may be asked of GitHub about one item, and what GitHub answers (write-operations.md). */
+/** What may be asked of GitHub about one item, and what GitHub answers. */
 
 import type { ItemRef } from "./catalogue.js";
 import type { Allowance } from "./github/index.js";

@@ -1409,7 +1409,7 @@ describe("a second firing over an unchanged list", () => {
         await sweep.fire(FIRING);
 
         // Cold: the list, the batch for the whole list, then five reads for the pull
-        // request and two for the issue (D194, sweep.md §3).
+        // request and two for the issue (D194, architecture.md §3).
         expect(sent().slice(0, cold)).toEqual([
             `${REPO}/issues`,
             "/graphql",

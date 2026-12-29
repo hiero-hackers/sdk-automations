@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { lines, REGISTER_HISTORY, repoRoot, repositoryFiles, sourceFiles } from "./repository.js";
+import { lines, REGISTER, repoRoot, repositoryFiles, sourceFiles } from "./repository.js";
 
 const HEADER_LINES = 6;
 const DECLARATION_LINES = 3;
@@ -202,13 +202,11 @@ function registerRows(text: string): (readonly [string, number])[] {
         .map(({ line, id }) => [`D${id?.[1] ?? ""}`, words(line)] as const);
 }
 
-/** Every capability design page: the six candidates and the four beside their code. */
+/** Every capability design page: the proposals and the ones beside their code. */
 function designPages(): string[] {
     return repositoryFiles().filter(
         (path) =>
-            (path.startsWith("design/guides/capabilities/") &&
-                path.endsWith(".md") &&
-                !path.endsWith("README.md")) ||
+            (path.startsWith("packages/capabilities/proposals/") && path.endsWith(".md")) ||
             /^packages\/capabilities\/src\/[^/]+\/design\.md$/.test(path),
     );
 }
@@ -409,7 +407,7 @@ describe("no comment narrates history", () => {
 });
 
 describe("a register row is a hundred words", () => {
-    const rows = registerRows(read(REGISTER_HISTORY));
+    const rows = registerRows(read(REGISTER));
 
     it("finds the rows the rule reaches", () => {
         expect(rows.length).toBeGreaterThan(5);
@@ -483,9 +481,9 @@ describe("a README is a page", () => {
 
     it("catches a README one line over", () => {
         const page = (count: number) => `# Title\n${"a line\n".repeat(count - 1)}`;
-        expect(overlongPages([["packages/x/README.md", page(README_LINES + 1)]])).toEqual([
-            `packages/x/README.md: ${String(README_LINES + 1)}`,
+        expect(overlongPages([["packages/core/README.md", page(README_LINES + 1)]])).toEqual([
+            `packages/core/README.md: ${String(README_LINES + 1)}`,
         ]);
-        expect(overlongPages([["packages/x/README.md", page(README_LINES)]])).toEqual([]);
+        expect(overlongPages([["packages/core/README.md", page(README_LINES)]])).toEqual([]);
     });
 });

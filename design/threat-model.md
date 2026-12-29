@@ -30,7 +30,7 @@ flowchart LR
 - A run serves one repository: the one whose workflow started it. A payload naming another is
   completed without being read (`repositoryMismatch`).
 - The workflow's `permissions:` block is the ceiling: `contents: read`, `issues: write`,
-  `pull-requests: write` and `actions: read` ([Installing](../../docs/installing.md)). The Action
+  `pull-requests: write` and `actions: read` ([Installing](../docs/installing.md)). The Action
   cannot widen it.
 - Two gates stand before any write: the configuration's `mode`, and the workflow's `arm-writes`.
 - Every intent is checked against the grants its operation requires; a narrower workflow surfaces
@@ -85,7 +85,7 @@ flowchart LR
   fail closed before activation.
 - A later outbound HTTP feature needs scheme, host, redirect, DNS, and private-address controls,
   against server-side request forgery.
-- The stops are the repository's own, at five levels ([Operations](operations.md) §3).
+- The stops are the repository's own, at five levels (§7).
 
 ## 4. Permission design
 
@@ -130,6 +130,18 @@ flowchart LR
 - The run stops retrying permanent failures.
 - `arm-writes: "false"` stops writes without stopping the records.
 
+| Switch | Stops | How |
+|---|---|---|
+| Workflow | every run | disable the workflow or remove its file ([Installing](../docs/installing.md#turning-it-off)) |
+| Arming | every write | `arm-writes` absent or `"false"`: `active` is decided as `dry-run` |
+| Repository mode | one repository's approved effects | the file's `mode`, or one block's own (D236) |
+| Capability | one capability, leaving others alone | `capabilities.<name>.enabled: false` or omission |
+| Item-level pause | every capability write on an item | mapped `blocked` meaning → `itemBlocked` |
+
+- A mode or capability change takes effect at the next run that reads the file.
+- The item pause is global to all capabilities rather than profile-selective (D117).
+- The `killSwitch` refusal stays in the engine's vocabulary; nothing in the Action sets it (D257).
+
 ## 8. Verification before wider adoption
 
 - Sandbox coverage: replayed and re-run events · reordered events · same-second events.
@@ -138,24 +150,17 @@ flowchart LR
   between runs.
 - A security review must examine the documented workflow, its permissions and its triggers.
 - That review comes before the Action moves from Hiero Hackers to a main Hiero organization.
+- Old and new automation must never write the same managed state at the same time (Q7).
+- Every pilot repository needs an inventory first: old triggers · permissions · state writes ·
+  effect writes · how the old writer is disabled · how the change is rolled back.
+- A migration mapping may translate old labels or fields into internal meanings. It stays specific
+  to that repository and never becomes universal platform policy.
+- A renamed mapped label stops that capability's label work and is reported; the App does not
+  recreate the old label, guess the new name, or change existing items.
 
-## 9. Open decisions
+## 9. Out of scope
 
-- **Whether a Hiero repository runs under the shared identity or a dedicated App's token.** The
-  shared one is the default, and is what makes a forged marker possible.
-- **What a run may carry to the next, beyond the cursor, and how it is trusted.**
-- **How long run summaries, logs and the cursor artifact are kept.** They follow the repository's
-  own settings; nothing here decides it.
-- **Who may approve active or destructive modes.** Answered for ring-zero by D126. In a repository
-  it is the review of the pull request that sets `arm-writes: "true"`. Wider than that, it is
-  unanswered.
-- **Per-actor command budgets**, which must be set within the measured ceilings.
-- **Focused abuse tests for projection templates.**
-- **Whether any capability beyond configReport needs pull-request-ref reads, and how they are
-  labeled.**
-- **Whether custom callbacks are ever needed.**
-
-Not decisions: a compromised maintainer account is a risk the Action cannot remove,
-cross-repository capabilities stay out of scope until a concrete need exists, and no off-GitHub
-integration belongs in the first platform milestone. A choice above updates this page, which lists
-required properties, not evidence that the implementation has them.
+A compromised maintainer account is a risk the Action cannot remove, cross-repository capabilities
+stay out of scope until a concrete need exists, and no off-GitHub integration belongs in the first
+platform milestone. The decisions still open are in [`goals.md`](goals.md). This page lists required
+properties, not evidence that the implementation has them.

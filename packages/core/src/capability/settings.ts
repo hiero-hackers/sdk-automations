@@ -1,5 +1,5 @@
 /**
- * The settings vocabulary — `design/guides/capability-kits.md` §3: the closed
+ * The settings vocabulary — `packages/capabilities/authoring.md` §2: the closed
  * set of field constructors a capability's own `settings.ts` builds a spec
  * from. Every constructor but `spec` takes an optional `doc` for `describe()`.
  */

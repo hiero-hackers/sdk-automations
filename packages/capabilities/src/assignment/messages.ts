@@ -7,7 +7,7 @@ import {
     type MappableMeaning,
 } from "@hiero-hackers/automation-core/author";
 
-/** Meaning names in prose, never their labels (contract.md §2): `a`, `b` or `c`. */
+/** Meaning names in prose, never their labels (authoring.md §3.2): `a`, `b` or `c`. */
 function listed(meanings: readonly MappableMeaning[], conjunction: "and" | "or"): string {
     const named = meanings.map((meaning) => `\`${meaning}\``);
     const rest = named.slice(0, -1);

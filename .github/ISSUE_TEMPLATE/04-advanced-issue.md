@@ -29,14 +29,14 @@ labels: "advanced"
 
 1. **Claim it:** comment `/assign` on the issue and wait to be assigned before opening a PR.
 2. **Propose your design as a comment before building.** Cover the approach, the alternatives you rejected, and the system-wide impact. For large changes, say how you will split the work into reviewable PRs.
-3. **Re-read the architecture, contracts, guides, and decision records** in [design/](https://github.com/hiero-hackers/sdk-automations/tree/main/design) before locking a design, and the [signing requirements](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md). AI assistance is welcome within the [AI policy](https://github.com/hiero-hackers/sdk-automations/blob/main/AI_POLICY.md); purely AI generated PRs are not accepted.
+3. **Re-read the architecture, threat model, reference, and decision records** in [design/](https://github.com/hiero-hackers/sdk-automations/tree/main/design) before locking a design, and the [signing requirements](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md). AI assistance is welcome within the [AI policy](https://github.com/hiero-hackers/sdk-automations/blob/main/AI_POLICY.md); purely AI generated PRs are not accepted.
 
 **Research is most of the work at this tier.** What bites experienced contributors here is not the
 code — it is carefully considering what we have and building from it, or if needed, improving or changing it.
 
-- [architecture](https://github.com/hiero-hackers/sdk-automations/blob/main/design/architecture.md) — what exists, drawn; [contracts](https://github.com/hiero-hackers/sdk-automations/blob/main/design/contracts) — what the code must keep satisfying; [guides](https://github.com/hiero-hackers/sdk-automations/blob/main/design/guides) — what is not built yet
-- [decision register](https://github.com/hiero-hackers/sdk-automations/blob/main/design/constraints.md) — every non-obvious choice, its costs, and what would reopen it
-- [findings](https://github.com/hiero-hackers/sdk-automations/blob/main/design/findings) — what was measured against real GitHub, and therefore what you cannot assume
+- [architecture](https://github.com/hiero-hackers/sdk-automations/blob/main/design/architecture.md) — what exists, drawn; [reference](https://github.com/hiero-hackers/sdk-automations/blob/main/design/reference.md) — the closed vocabularies the code must keep satisfying; [proposals](https://github.com/hiero-hackers/sdk-automations/tree/main/packages/capabilities/proposals) — what is not built yet
+- [decision register](https://github.com/hiero-hackers/sdk-automations/blob/main/design/decisions.md) — every non-obvious choice, its costs, and what would reopen it
+- [endpoint matrix](https://github.com/hiero-hackers/sdk-automations/blob/main/packages/dev/lab/endpoint-permission-matrix.md) — what was measured against real GitHub, and therefore what you cannot assume
 
 **Before opening your PR:**
 

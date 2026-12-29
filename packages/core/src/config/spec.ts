@@ -1,5 +1,5 @@
 /**
- * What a settings spec is, and the two walks over one — capability-kits.md §3.
+ * What a settings spec is, and the two walks over one — authoring.md §2.
  * It imports nothing: naming the vocabulary would close a cycle each way.
  */
 

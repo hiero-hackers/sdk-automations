@@ -205,7 +205,7 @@ const externals = (over: Dialled): Externals => ({
     latestHumanChangeAt: () => over.latestHumanChangeAt ?? null,
     resolve: human,
     // Spread rather than set: absent IS the "nobody was warned" answer, and
-    // an explicit `undefined` is a different thing to say (grace.md §2).
+    // an explicit `undefined` is a different thing to say (architecture.md §5).
     ...(over.warningFor === undefined ? {} : { warningFor: over.warningFor }),
 });
 
@@ -759,7 +759,7 @@ describe("a ladder with no reap block reminds and never releases", () => {
                     detail: ["idle 40 days"],
                 },
                 idempotencyKey: expect.any(String),
-                // No grace: there is no act to hold (grace.md §1).
+                // No grace: there is no act to hold (architecture.md §5).
                 grace: null,
             },
         ]);
@@ -1106,7 +1106,7 @@ describe("nothing rides along with a close", () => {
 
 /**
  * `decide()` with the recorded warning stubbed, so one intent can be watched
- * through warn, wait and act (grace.md §2).
+ * through warn, wait and act (architecture.md §5).
  */
 describe("the platform warns, waits, then acts", () => {
     /** Alice, forty days idle on a 14/21 ladder: seven days of grace. */

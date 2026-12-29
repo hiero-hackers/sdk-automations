@@ -61,6 +61,5 @@ A directory documents itself in its `index.ts` header. There are no READMEs belo
   ```
 - **`.gitignore` rules move in the same breath as the directory** (D95).
 - **`pnpm -r test`** — the citation invariant fails on any document naming a file that has moved.
-- **The register is two files, both out of the citation corpus**: `design/constraints.md` for the
-  rows that still bind and `design/history/decisions.md` for every row ever written. A row keeps
-  naming the tree as it was, and no move edits one.
+- **The register, `design/decisions.md`, is out of the citation corpus.** A row keeps naming the
+  tree as it was, and no move edits one.

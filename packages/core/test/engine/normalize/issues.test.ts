@@ -59,7 +59,7 @@ describe("issues, through the real payloads", () => {
         });
         expect(o.observedAt.toISOString()).toBe("2026-10-24T10:29:25.000Z");
         /**
-         * facts.md §2 — a webhook reads the projection and marks the rest.
+         * reference.md §2 — a webhook reads the projection and marks the rest.
          * Marking rather than inventing is the load-bearing half: an empty
          * assignee list here would be a lie the safety world could not tell
          * from a fact, and `inactivity` would judge a clock from it.

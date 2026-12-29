@@ -1,6 +1,6 @@
 /**
  * The sweep's reader, against recorded GitHub responses: one fixture per read
- * sweep.md §1 names, plus the two shapes every paged read has to survive — a
+ * the sweep makes, plus the two shapes every paged read has to survive — a
  * 304 answered from the client's own cache, and a list that runs past page one.
  *
  * The invariant under test is the honesty rule, in both of its halves. A read

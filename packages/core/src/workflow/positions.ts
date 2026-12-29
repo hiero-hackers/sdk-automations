@@ -14,10 +14,10 @@ type MeaningsWithFlow<F extends EntityKind> = {
     [K in MappableMeaning]: (typeof MEANING_FACTS)[K]["flow"] extends F ? K : never;
 }[MappableMeaning];
 
-/** Issue-flow meanings — taxonomy.md §4. `blocked` excluded by construction. */
+/** Issue-flow meanings — reference.md §6. `blocked` excluded by construction. */
 export type IssueMeaning = MeaningsWithFlow<"issue">;
 
-/** Pull-request-flow meanings — taxonomy.md §5. */
+/** Pull-request-flow meanings — reference.md §6. */
 export type PrMeaning = MeaningsWithFlow<"pullRequest">;
 
 /** The one honest narrowing per flow — these replace every cast (D90). */

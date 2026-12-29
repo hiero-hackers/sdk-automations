@@ -437,7 +437,7 @@ describe("the words a warning is written in", () => {
 
     it("states what cancels a plan and what undoes one", () => {
         // Pinned because they are the platform's to keep rather than to post
-        // (grace.md §1), so nothing else renders them where a drift would show.
+        // (architecture.md §5), so nothing else renders them where a drift would show.
         expect(CANCELLED_BY).toBe("a commit or a /working comment");
         expect(REVERSES_WITH).toBe("re-assign / reopen");
     });

@@ -1,13 +1,9 @@
 /**
- * Which moves are legal: the two workflow diagrams from
- * `design/contracts/taxonomy.md` §4–§5 as edge tables. The table is the answer;
- * `canTransition*` is how you ask.
- *
- * `packages/dev/checks/test/doc-drift.test.ts` asserts these tables match the
- * diagrams edge for edge, in both directions.
+ * Which moves are legal, as edge tables. The table is the answer;
+ * `canTransition*` is how you ask. `design/reference.md` §6 is drawn from them.
  */
 
-import type { EntityKind, IssueMeaning, PrMeaning } from "./positions.js";
+import type { IssueMeaning, PrMeaning } from "./positions.js";
 import type { IssueCause, PrCause, TransitionCause } from "./causes.js";
 
 export interface Edge<M, C extends TransitionCause> {
@@ -17,8 +13,8 @@ export interface Edge<M, C extends TransitionCause> {
 }
 
 /**
- * taxonomy.md §4, verbatim as edges. No manual-entry edges: a label applied by
- * hand is observed reality to reconcile, not a transition anyone requests (D29).
+ * The issue flow. No manual-entry edges: a label applied by hand is observed
+ * reality to reconcile, not a transition anyone requests (D29).
  */
 export const ISSUE_EDGES: readonly Edge<IssueMeaning, IssueCause>[] = [
     { from: null, to: "awaitingTriage", causes: ["intakeObserved"] },
@@ -34,10 +30,7 @@ export const ISSUE_EDGES: readonly Edge<IssueMeaning, IssueCause>[] = [
     { from: "inProgress", to: null, causes: ["humanClosed", "linkedMergeClosed"] },
 ];
 
-/**
- * taxonomy.md §5, verbatim as edges. One naming rule: a cause names the
- * CONSEQUENCE, not the trigger (D48).
- */
+/** The pull-request flow. A cause names the CONSEQUENCE, not the trigger (D48). */
 export const PR_EDGES: readonly Edge<PrMeaning, PrCause>[] = [
     { from: null, to: "needsReview", causes: ["checksPassed"] },
     { from: null, to: "needsRevision", causes: ["checksFailed"] },
@@ -54,17 +47,6 @@ export const PR_EDGES: readonly Edge<PrMeaning, PrCause>[] = [
     { from: "needsRevision", to: null, causes: ["humanClosed", "merged"] },
     { from: "readyToMerge", to: null, causes: ["humanClosed", "merged"] },
 ];
-
-/** Both tables as bare from/to pairs — what the doc-drift check compares. */
-export const PROFILE_EDGES: {
-    readonly [K in EntityKind]: readonly {
-        readonly from: string | null;
-        readonly to: string | null;
-    }[];
-} = {
-    issue: ISSUE_EDGES.map((e) => ({ from: e.from, to: e.to })),
-    pullRequest: PR_EDGES.map((e) => ({ from: e.from, to: e.to })),
-};
 
 /** A move somebody wants: from where, to where, and why. */
 export interface TransitionRequest<M, C extends TransitionCause = TransitionCause> {

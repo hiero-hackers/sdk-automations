@@ -127,7 +127,7 @@ export function createSender(options: CallOptions): SendCall {
     };
 
     /**
-     * The warning this landed comment promises, written down (grace.md §3).
+     * The warning this landed comment promises, written down (architecture.md §5).
      * `warnedAt` is NOW, because the promise is made when the comment appears. Keyed by the ACT's effect id, and called only after a call is proved done.
      */
     const record = (pass: Pass, call: Call): void => {

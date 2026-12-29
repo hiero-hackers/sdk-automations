@@ -3,7 +3,7 @@
  * section as a spec: two ladders over one reminder and one reap.
  *
  * A level that acts is an enabled-block; one that only states a clock is a
- * section. Clocks inherit by name (`design/guides/capability-kits.md` §3.1).
+ * section. Clocks inherit by name (`packages/capabilities/authoring.md` §2.1).
  */
 
 import {

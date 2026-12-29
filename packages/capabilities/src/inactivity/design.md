@@ -206,7 +206,7 @@ left alone.
 | Phase | Ships | Needs first |
 |---|---|---|
 | 1 | reminders only — both ladders, comment-only | nothing: the sweep driver, the commands mapping family and the `review` group's three reads all ship. Unproven end to end — no sweep has run against a live repository |
-| 2 | issue release — unassign after grace | nothing: the release is a confirmed endpoint, a body-carrying `DELETE …/issues/{n}/assignees` under Issues W, and `design/guides/grace.md` wires the destructive gate to the sweep path |
+| 2 | issue release — unassign after grace | nothing: the release is a confirmed endpoint, a body-carrying `DELETE …/issues/{n}/assignees` under Issues W, and `design/architecture.md` §5 wires the destructive gate to the sweep path |
 | 3 | PR close after grace | nothing to build: `closePullRequest` is the catalogue's first close, destructive-gated, and `PATCH …/pulls/{n}` is a confirmed endpoint under Pull requests W. Owed rather than needed first — the armed FX-gate run (protocol 8.2), which nobody has made on this path |
 | 4 (candidate) | stale unassigned triage/ready issues — remind, optionally close | an issue-closure operation and a policy conversation; unranked |
 

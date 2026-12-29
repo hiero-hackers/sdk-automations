@@ -1,5 +1,5 @@
 /**
- * The guard kit's one helper — `design/guides/capability-kits.md` §2.
+ * The guard kit's one helper — `packages/capabilities/authoring.md` §3.3.
  *
  * Three claims, each tested as a claim rather than as a shape: a skip reaches
  * the operator surface exactly once, it goes under the capability's own name

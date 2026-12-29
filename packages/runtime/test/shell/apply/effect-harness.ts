@@ -209,7 +209,7 @@ export function commentEffect(
 
 /**
  * The grace an inactivity-shaped act carries, and the two effects `decide()`
- * makes of it (grace.md §2): the platform's warning comment, and the act it is
+ * makes of it (architecture.md §5): the platform's warning comment, and the act it is
  * holding back. Attributed to `triageQueue` like every other effect here, because
  * this harness's repository document adopts exactly one capability and the
  * applier's gates read the document, not the design the words came from.
@@ -222,7 +222,7 @@ export function commentEffect(
 const GRACE = {
     hours: 7 * 24,
     // The person whose clock this is — one release, one warning, one notice
-    // per assignee (grace.md §3, D145).
+    // per assignee (architecture.md §5, D145).
     topic: "alice",
     warning: { body: "This assignment will be released on **2026-09-09**." },
     notice: { body: "This assignment was released after 21 days of inactivity." },

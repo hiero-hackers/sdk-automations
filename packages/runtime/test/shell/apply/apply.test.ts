@@ -119,7 +119,7 @@ function landed(effectId: string, over: Partial<Fact> = {}): void {
     sent(effectId, { ...over, kind: "landed" });
 }
 
-/** The `warned` fact an act's warning comment appends when it lands (grace.md §3, D162). */
+/** The `warned` fact an act's warning comment appends when it lands (architecture.md §5, D162). */
 function warn(effectId: string, item: ItemRef, snapshot: Omit<StoredWarning, "effectId">): void {
     store.ledger.record({
         effectId,
@@ -1392,7 +1392,7 @@ describe("the mutation lane a caller hands down", () => {
 });
 
 /**
- * The moment a promise becomes a record (grace.md §3): the applier writes the
+ * The moment a promise becomes a record (architecture.md §5): the applier writes the
  * warning down only once GitHub says the comment is there, so a warning that
  * never posted authorizes nothing — because nothing recorded it.
  */
@@ -1467,7 +1467,7 @@ describe("a warning effect's comment, once it lands", () => {
 });
 
 /**
- * The apply-time re-gate takes the gate the decision took (grace.md §2), so an
+ * The apply-time re-gate takes the gate the decision took (architecture.md §5), so an
  * approval to release is permission to release NOW: the record is read again
  * here, and a grace still running refuses the act however long ago it was
  * approved.
@@ -1712,7 +1712,7 @@ describe("a graced act at the apply-time re-gate", () => {
      * The general gate would have refused this `wrongEntryPoint` — a defect
      * code — rather than letting the send answer. Past the destructive gates
      * the plan runs whole: the release, proved by the assignee read, and then
-     * the notice that says what the App did (grace.md §3).
+     * the notice that says what the App did (architecture.md §5).
      */
     it("releases the assignment once the grace has run, then posts its notice", async () => {
         recordWarning();

@@ -206,9 +206,7 @@ describe("docs/capabilities.md", () => {
 
     /**
      * The table is generated, so the lock is one sentence: the page holds
-     * what the shipped folders say, and `pnpm contracts` is the repair. The
-     * generic halves — a forged block differs, no markers reads as absent —
-     * are proven once in `catalogue-drift.test.ts`.
+     * what the shipped folders say, and `pnpm contracts` is the repair.
      */
     it("holds the capability table the shipped folders generate", () => {
         for (const { name, markdown } of renderCapabilityTable()) {
@@ -217,6 +215,16 @@ describe("docs/capabilities.md", () => {
             );
         }
         expect(renderCapabilityTable().map(({ name }) => name)).toEqual(["capabilities"]);
+    });
+
+    it("proves the block lock can fail", () => {
+        // A forged block differs, and a page with no markers reads as absent
+        // rather than as agreement.
+        const [capabilities] = renderCapabilityTable();
+        const forged = doc.replace("| `triageQueue` |", "| `invented` |");
+        expect(forged).not.toEqual(doc);
+        expect(readGeneratedBlock(forged, "capabilities")).not.toEqual(capabilities?.markdown);
+        expect(readGeneratedBlock("# no markers here", "capabilities")).toBeNull();
     });
 
     /** A capability nobody can find on the page is one nobody enables. */
@@ -425,7 +433,7 @@ describe("docs/troubleshooting.md", () => {
      * quiet severities may. `notice` is the common case (nothing happened, and
      * that was intended); `graceRunning` is `info` because something IS
      * happening — the App warned and is waiting out what it announced
-     * (grace.md §2) — and a reader still has nothing to fix.
+     * (`design/architecture.md` §5) — and a reader still has nothing to fix.
      */
     it("'on purpose' rows never ask a reader to act", () => {
         expect(onPurpose.length).toBeGreaterThan(0);
@@ -469,7 +477,7 @@ describe("docs/troubleshooting.md", () => {
  */
 describe("every documented pnpm command exists", () => {
     /** The documents that instruct a human. Not `design/` — that explains, it does not instruct. */
-    const INSTRUCTING = ["CONTRIBUTING.md", "README.md"];
+    const INSTRUCTING = ["CONTRIBUTING.md", "README.md", "packages/capabilities/authoring.md"];
 
     /**
      * One `pnpm …` invocation, to the end of its code span or line. Horizontal

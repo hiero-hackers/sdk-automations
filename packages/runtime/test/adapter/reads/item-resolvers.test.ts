@@ -7,7 +7,7 @@
  * protocol 6.9 all four are through it: `GET /repos/{o}/{r}/issues/{n}` for
  * `assigneesOf` and `GET /repos/{o}/{r}/pulls/{n}/commits` for
  * `commitAttestations` are rows in
- * `design/findings/endpoint-permission-matrix.md` now. So each reader is tested
+ * `packages/dev/lab/endpoint-permission-matrix.md` now. So each reader is tested
  * by number, and each is tested again through the dispatch, which is the only
  * place the item's KIND is judged — an `assigneesOf` about a pull request is
  * refused, because the cited row is the issue's.

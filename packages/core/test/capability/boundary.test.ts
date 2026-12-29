@@ -28,7 +28,7 @@ const declaration = declareCapability({
     intents: ["applyMappedLabel", "unassign"],
 });
 
-describe("projectCapabilityView (contract.md §2)", () => {
+describe("projectCapabilityView (authoring.md §3.2)", () => {
     const config = configWith({
         capabilities: ["fixture", "other"],
         settings: { fixture: { announce: true }, other: { secret: "theirs" } },

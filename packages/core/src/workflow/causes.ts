@@ -4,7 +4,7 @@
  * an issue is a COMPILE error rather than a runtime rejection (D50).
  */
 
-/** Issue-flow causes — taxonomy.md §4. */
+/** Issue-flow causes — reference.md §6. */
 export const ISSUE_CAUSES = [
     "intakeObserved", // [*] → awaitingTriage
     "triageCompleted", // awaitingTriage → ready
@@ -16,7 +16,7 @@ export const ISSUE_CAUSES = [
 ] as const;
 export type IssueCause = (typeof ISSUE_CAUSES)[number];
 
-/** Pull-request-flow causes — taxonomy.md §5. */
+/** Pull-request-flow causes — reference.md §6. */
 export const PR_CAUSES = [
     "checksPassed", // [*] → needsReview
     "checksFailed", // [*] / needsReview / readyToMerge → needsRevision

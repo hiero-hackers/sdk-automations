@@ -8,7 +8,7 @@
  * C, C's OBSERVABLE DECISION — its approved intents and its findings — is
  * identical to C running alone. Enabling a neighbour changes nothing.
  *
- * Five records, one decision each (contracts/facts.md §4): a webhook-shaped
+ * Five records, one decision each (architecture.md §2): a webhook-shaped
  * issue and pull request, a sweep-shaped one of each, and a comment that issues
  * `assign`. The webhook pair is where `inactivity` meets `factsUnread` — it
  * needs every group and a webhook reads none — and the sweep pair is where its
@@ -207,7 +207,7 @@ describe("P3 through the engine", () => {
         const prAlone = sliceFor(await runAll(["prDashboard"]), "prDashboard");
         expect(prAlone.approved.length).toBeGreaterThan(0);
         /**
-         * Both halves of facts.md §4 in one list, in record order: the three
+         * Both halves of architecture.md §2 in one list, in record order: the three
          * webhook records are skipped because inactivity needs groups a
          * webhook does not read, and the swept issue's reminder is gated and
          * approved. The swept pull request earns its own pair now — every

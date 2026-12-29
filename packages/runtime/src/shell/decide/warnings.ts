@@ -2,7 +2,7 @@
  * The warnings an item carries, read back from its comments: a composition with no store
  * between runs recovers the act's authority from the marker the warning comment holds. Only the
  * App's own comments count, the first record for an effect binds, a comment GitHub did not date
- * authorises nothing, and a rewritten warning is dated at its rewrite (grace.md §3).
+ * authorises nothing, and a rewritten warning is dated at its rewrite (architecture.md §5).
  */
 
 import {

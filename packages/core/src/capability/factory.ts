@@ -30,7 +30,7 @@ export interface IntentSpec<K extends IntentOperation> {
     /** Omitted fields claim nothing; `closed` defaults to no-claim, not open. */
     readonly claims?: Partial<ClaimedFacts>;
     readonly explain: { readonly summary: string; readonly detail?: readonly string[] };
-    /** Stated by a clock-triggered destructive act and by nothing else (grace.md §1). */
+    /** Stated by a clock-triggered destructive act and by nothing else (architecture.md §5). */
     readonly grace?: DestructiveGrace;
     readonly touchedAt?: Date;
 }
@@ -46,7 +46,7 @@ export interface IntentRequest<K extends IntentOperation> {
     readonly desired: DesiredSpec<K>;
     /** Free text naming the occasion; defaults to the trigger, and is part of the effect id (D65). */
     readonly cause?: string;
-    /** The clock's start where an act has one; defaults to the observation (`design/guides/grace.md` §1). */
+    /** The clock's start where an act has one; defaults to the observation (`design/architecture.md` §5). */
     readonly occasion?: Date;
     /** A named field narrows the derived claim; an omitted one is derived from the record. */
     readonly claims?: Partial<ClaimedFacts>;

@@ -1,4 +1,4 @@
-/** When a repository wants sweeping, and what its sweep is called in a decision row (sweep.md §2). */
+/** When a repository wants sweeping, and what its sweep is called in a decision row (architecture.md §3). */
 
 import type {
     EngineCapability,

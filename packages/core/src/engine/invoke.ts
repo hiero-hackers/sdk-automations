@@ -255,7 +255,7 @@ function screenTransition(
 
 /**
  * Does the intent carry the grace terms its ACTION CLASS demands, and no others
- * (grace.md §1)? The class comes from the catalogue, never from the intent.
+ * (architecture.md §5)? The class comes from the catalogue, never from the intent.
  */
 function screenGrace(intent: AnyIntent): IntentScreen {
     const destructive =
@@ -266,14 +266,14 @@ function screenGrace(intent: AnyIntent): IntentScreen {
         return {
             ok: false,
             code: "graceMismatch",
-            reason: `"${intent.operation}" is clock-triggered destructive, and such an intent must carry the grace terms the platform warns, waits and reports with (grace.md §1)`,
+            reason: `"${intent.operation}" is clock-triggered destructive, and such an intent must carry the grace terms the platform warns, waits and reports with (design/architecture.md §5)`,
         };
     }
     if (!destructive && grace !== null) {
         return {
             ok: false,
             code: "graceMismatch",
-            reason: `"${intent.operation}" is not clock-triggered destructive, so the grace terms it carries name a warning and a notice the platform would never post (grace.md §1)`,
+            reason: `"${intent.operation}" is not clock-triggered destructive, so the grace terms it carries name a warning and a notice the platform would never post (design/architecture.md §5)`,
         };
     }
     // A non-finite grace is not a period at all, so it is below any floor.
@@ -281,7 +281,7 @@ function screenGrace(intent: AnyIntent): IntentScreen {
         return {
             ok: false,
             code: "graceBelowFloor",
-            reason: `grace period ${String(grace.hours)}h is below the ${String(MIN_GRACE_HOURS)}h floor (grace.md)`,
+            reason: `grace period ${String(grace.hours)}h is below the ${String(MIN_GRACE_HOURS)}h floor (design/architecture.md §5)`,
         };
     }
     return { ok: true };

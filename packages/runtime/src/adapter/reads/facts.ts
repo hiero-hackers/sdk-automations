@@ -1,6 +1,6 @@
 /**
  * The sweep's reader: every open item of a repository, and of its fact groups those
- * an enabled capability needs (`design/guides/sweep.md` §1). Nothing is invented — a
+ * an enabled capability needs (`design/architecture.md` §3). Nothing is invented — a
  * group nobody needs, one the endpoint matrix has not confirmed, and a read that
  * failed all answer `UNREAD`. Each group's read is its module's (D216).
  */
@@ -79,7 +79,7 @@ export interface FactsReaderOptions {
     readonly groups: NeededGroups;
 }
 
-/** The seam the sweep driver reads through — sweep.md §2.2. Both builders take what only the DRIVER holds. */
+/** The seam the sweep driver reads through — architecture.md §3. Both builders take what only the DRIVER holds. */
 export interface FactsReader {
     openItems(): Promise<OpenItemsOutcome>;
     /** The issues each pull request closes, one entry per number asked, read together. */

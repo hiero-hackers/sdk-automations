@@ -57,7 +57,7 @@ describe("projection: total and exclusive over every meaning subset", () => {
     });
 });
 
-describe("observation projection (contracts/safety.md §3)", () => {
+describe("observation projection (architecture.md §5)", () => {
     it.each(ISSUE_MEANINGS)("a single issue position %s projects to that position", (m) => {
         expect(projectIssue(observed([m]))).toEqual({
             kind: "position",

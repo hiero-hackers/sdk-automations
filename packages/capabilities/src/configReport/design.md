@@ -133,7 +133,7 @@ Two rules a reader must not miss. **The head sha is a report input only.** The c
 included; it is parsed by the same hardened parser the default branch goes through, rendered with
 the platform's escaping, and it never becomes the repository's configuration. **The comment is a
 comment, not a check run.** It blocks nothing and merges nothing; `checks: write` stays withheld
-(`design/findings/endpoint-permission-matrix.md`, the ceiling), and the trigger for reopening that
+(`packages/dev/lab/endpoint-permission-matrix.md`, the ceiling), and the trigger for reopening that
 question is a maintainer asking for a merge-blocking status.
 
 ```mermaid

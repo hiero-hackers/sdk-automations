@@ -4,7 +4,7 @@ import type { DerivedWorld } from "./world.js";
 import type { PermissionGrant } from "../github/index.js";
 export type { RepositoryMode } from "../config/index.js";
 
-/** How risky an action is, least to most (`design/contracts/safety.md`). */
+/** How risky an action is, least to most (`design/architecture.md` §5). */
 export type ActionClass =
     | "observation"
     | "humanFacingOutput"

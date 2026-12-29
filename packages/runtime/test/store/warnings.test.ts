@@ -1,7 +1,7 @@
 /**
  * The warning an act carries in the ledger: one `warned` fact per act, appended
  * when that act's warning comment lands and read back when the act next asks
- * (grace.md §4).
+ * (architecture.md §5).
  *
  * The fact is written here by hand rather than through the applier, because what
  * these rows depend on is the PAYLOAD — the snapshot the destructive gate matches

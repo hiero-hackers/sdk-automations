@@ -17,7 +17,7 @@ import { INTENT_OPERATIONS } from "./operations/index.js";
 
 /**
  * What a capability says ONCE about a clock-triggered destructive act
- * (`design/guides/grace.md` §1): the platform owns WHEN, the capability WHAT.
+ * (`design/architecture.md` §5): the platform owns WHEN, the capability WHAT.
  */
 export interface DestructiveGrace {
     /** The full grace, in hours; at least `MIN_GRACE_HOURS`. */
@@ -27,7 +27,7 @@ export interface DestructiveGrace {
     /** The words posted on first sight — the date already rendered. */
     readonly warning: { readonly body: string };
     readonly notice: { readonly body: string };
-    /** What cancels the plan, in the warning's own words (grace.md). */
+    /** What cancels the plan, in the warning's own words (architecture.md §5). */
     readonly cancelledBy: string;
     readonly reversesWith: string;
     /** The newest qualifying activity by the affected person, if the facts carry one. */

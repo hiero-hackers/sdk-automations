@@ -444,7 +444,7 @@ describe("a sweep at the fastest legal ladder", () => {
      * Day zero reminds, and the release does NOT follow it in the same sweep:
      * the destructive gate refuses an act with no recorded warning however
      * short the clocks are, so the one effect approved is the warning the
-     * platform authored (grace.md §2).
+     * platform authored (architecture.md §5).
      */
     it("warns on first sight and approves no release beside it", async () => {
         const decision = await decideOn(configFor(fastest), staleIssue());
@@ -503,7 +503,7 @@ describe("a sweep on a ladder that reminds and never releases", () => {
                 kind: "warning",
                 topic: "contributor",
                 // Nothing recorded: a warning record authorizes an act, and
-                // this file asked for none (grace.md §3).
+                // this file asked for none (architecture.md §5).
                 records: null,
             },
         ]);

@@ -1,5 +1,5 @@
 /**
- * The general write gate — `evaluateWrite` alone (contracts/safety.md). Widest
+ * The general write gate — `evaluateWrite` alone (architecture.md §5). Widest
  * first: the enumeration fixing `apply ⇔ every rule passes`, then the
  * examples naming a code or an ordering the sweep never inspects, then the
  * D51-D53 findings that entered by THIS gate. `destructive.test.ts` is the
@@ -161,7 +161,7 @@ describe("evaluateWrite: apply ⇔ every rule passes (full sweep)", () => {
     });
 });
 
-describe("evaluateWrite (contracts/safety.md)", () => {
+describe("evaluateWrite (architecture.md §5)", () => {
     // The sweep above enumerates plain apply/not-apply, so what survives here
     // asserts a specific code, reason, or ordering it never checks.
 
@@ -473,7 +473,7 @@ describe("audit findings, pinned (D51-D53)", () => {
     });
 
     // D51 — unknown ordering is a conflict, not an absence.
-    it("unestablished human-change ordering refuses (contracts/safety.md §3)", () => {
+    it("unestablished human-change ordering refuses (architecture.md §5)", () => {
         expect(evalWrite(request(), context({ latestHumanChangeAt: "unknown" }))).toMatchObject({
             outcome: "refuse",
             code: "humanOrderingUnknown",

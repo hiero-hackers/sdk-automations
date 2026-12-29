@@ -1,4 +1,4 @@
-/** How the platform CALLS a capability — `design/contracts/contract.md` §2 as types. */
+/** How the platform CALLS a capability — `design/architecture.md` §2 as types. */
 
 import type { TypedDeclaration } from "./declaration.js";
 import {
@@ -36,7 +36,7 @@ export type IntentFor<D extends TypedDeclaration> = Extract<
 
 // ─── The view a capability sees ──────────────────────────────────────
 
-/** contract.md §2 — no `mode`, no `enabled`, no neighbour's block, no spellings (§2, P3). */
+/** No `mode`, no `enabled`, no neighbour's block, no spellings (architecture.md §2, P3). */
 export interface CapabilityView<D extends TypedDeclaration> {
     /** This repository's answers to the capability's own spec, resolved. */
     readonly settings: SettingsOf<D["settings"]>;
@@ -87,7 +87,7 @@ export function projectCapabilityView<const D extends TypedDeclaration>(
 
 // ─── The handle and the capability ───────────────────────────────────
 
-/** contract.md §2. No Octokit, HTTP, raw payload, or other capability reaches through. */
+/** No Octokit, HTTP, raw payload, or other capability reaches through (architecture.md §2). */
 export interface PlatformHandle<D extends TypedDeclaration> {
     /** The answer, or the evaluation ends as skipped: an unanswered question is not "no" (D51). */
     ask<Q extends D["resolvers"][number] & ResolverName>(

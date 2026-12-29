@@ -24,14 +24,14 @@ export interface ItemRef {
     readonly number: number;
 }
 
-/** The explanation contract.md §3 requires of every intent, as structure rather than prose. */
+/** The explanation every intent carries, as structure rather than prose. */
 export interface StructuredExplanation {
     readonly capability: string;
     readonly summary: string;
     readonly detail: readonly string[];
 }
 
-/** contract.md §3 — a cause is always dated (contracts/safety.md). */
+/** A cause is always dated (architecture.md §5). */
 export interface DatedCause {
     readonly cause: string;
     readonly observedAt: Date;
@@ -40,7 +40,7 @@ export interface DatedCause {
 
 // ─── The facts a capability reads ────────────────────────────────────
 
-/** What woke the platform. Metadata a capability may log, never branch on (facts.md §5). */
+/** What woke the platform. Metadata a capability may log, never branch on. */
 export type Trigger =
     | { readonly kind: "event"; readonly event: string; readonly deliveryId?: string }
     | { readonly kind: "sweep" };
@@ -70,7 +70,7 @@ export interface LinkedIssue {
     readonly assignees: readonly AssigneeClock[];
 }
 
-/** One issue, as the platform read it — `design/contracts/facts.md` §1 (D141). */
+/** One issue, as the platform read it (D141). */
 export interface IssueFacts {
     readonly kind: "issue";
     readonly repository: RepositoryRef;
@@ -235,7 +235,7 @@ export type ResolverInput<Q extends ResolverName> = ResolverCatalogue[Q]["input"
 /** What it answers with, before `ResolverAnswer` wraps the failure case. */
 export type ResolverOutput<Q extends ResolverName> = ResolverCatalogue[Q]["output"];
 
-/** "Unknown is not an answer" (catalogue.md): an empty answer is not a failed one. */
+/** "Unknown is not an answer" (architecture.md §2): an empty answer is not a failed one. */
 export type ResolverAnswer<T> =
     | { readonly ok: true; readonly value: T }
     | {
@@ -246,7 +246,7 @@ export type ResolverAnswer<T> =
 
 // ─── The intent catalogue ────────────────────────────────────────────
 
-/** The purposes a managed comment may serve; a `warning` carries grace.md §1's facts. */
+/** The purposes a managed comment may serve; a `warning` carries architecture.md §5's facts. */
 export const MANAGED_COMMENT_KINDS = ["summary", "warning", "notice"] as const;
 
 export type ManagedCommentKind = (typeof MANAGED_COMMENT_KINDS)[number];
@@ -261,7 +261,7 @@ export interface ActNotice {
 }
 
 /**
- * The desired-outcome payload per operation (contract.md §3 `desired`); comment
+ * The desired-outcome payload per operation; comment
  * identity D125/D145, `applyMappedLabel` D4/D78, `releaseAssignment` D63/D141.
  */
 export interface IntentCatalogue {

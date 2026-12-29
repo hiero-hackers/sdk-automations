@@ -1,12 +1,12 @@
 ---
 name: capability-design
-description: Author or revise a capability design doc in design/guides/capabilities/ — the section structure, config conventions, guard patterns, and bot voice this repo's capability docs follow. Use when designing a new capability, rewriting an old-style candidate doc, or reviewing edits to one.
+description: Author or revise a capability design doc in packages/capabilities/proposals/ or beside its code — the section structure, config conventions, guard patterns, and bot voice this repo's capability docs follow. Use when designing a new capability, rewriting an old-style candidate doc, or reviewing edits to one.
 ---
 
 # Designing a capability for sdk-automations
 
 Read the nearest exemplar first: the design docs beside their code in `packages/capabilities/src/`.
-A new design starts in `design/guides/capabilities/` and moves into its capability's folder the day
+A new design starts in `packages/capabilities/proposals/` and moves into its capability's folder the day
 that folder exists. Start from what exists — the C++ and Python SDK bots and `design/findings/services.md`
 — and make a difference between two SDKs two example configs of one schema, not two features.
 
@@ -19,7 +19,7 @@ banners. Then exactly four sections, in this order.
 1. **What the output looks like** — every comment the capability posts, rendered, in blockquotes.
    The only place in the page rendered examples appear. Fail and unknown states included.
    **Every value a rendered comment interpolates must be traceable to a field on `CapabilityView`
-   or on the facts.** The view carries mapped NAMES and no spellings (contract.md §2), so a comment
+   or on the facts.** The view carries mapped NAMES and no spellings (`packages/capabilities/authoring.md` §3.2), so a comment
    names a command with `commandWord("working")` and the platform spells it (D254); an example
    shows the spelling its own config maps, and no sentence hard-codes `/working`; a mention the
    platform prepends cannot be placed mid-sentence; repository text arrives through `inert()`, so a
@@ -28,8 +28,8 @@ banners. Then exactly four sections, in this order.
    Signing Guide (configured link)".
 2. **What the config looks like** — full `sdk-automations.yml` blocks, valid YAML, one per genuinely
    different policy. Prose only for what the examples cannot show. Read every key against the
-   constructor table in `design/guides/capability-kits.md` §3: a shape with no constructor is the
-   design's to move (§3.3), and moving it after the code is written costs the code.
+   constructor table in `design/reference.md` §9: a shape with no constructor is the
+   design's to move (`packages/capabilities/authoring.md` §2.3), and moving it after the code is written costs the code.
 3. **How it works** — what it acts on and never acts on; one mermaid flowchart with the guards in
    evaluation order — never the three the platform performs (closed items, an unanswered resolver, a
    label with no edge); a table where the behavior is tabular (per-check semantics, ladders); and the

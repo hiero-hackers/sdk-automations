@@ -1,6 +1,6 @@
 /**
  * Conformance of the runtime boundary itself (`packages/core/src/capability/`), and
- * the contract.md §5 checks that need no adapter.
+ * the isolation checks that need no adapter.
  */
 
 import { describe, expect, it } from "vitest";
@@ -153,7 +153,7 @@ describe("declarations", () => {
     });
 });
 
-describe("configuration isolation (contract.md §2)", () => {
+describe("configuration isolation (authoring.md §3.2)", () => {
     const config = configEnabling(
         NAMES,
         DECLARATIONS,

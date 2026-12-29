@@ -37,7 +37,6 @@ const KEPT: Readonly<Record<string, string>> = {
     "packages/core/src/workflow/reference.ts: applyPrTransition":
         "the transition tests' reference model",
     "packages/core/src/workflow/reference.ts: applyReopen": "the transition tests' reference model",
-    "packages/core/src/workflow/transitions.ts: PROFILE_EDGES": "the doc-drift check",
 };
 
 /** Used by nothing in `src`, and not yet ruled on. An entry leaves when its code goes or gains a use. */

@@ -49,7 +49,7 @@ describe("pull requests, through the real payloads", () => {
             state: { meaning: null, closedBy: null },
         });
         /**
-         * facts.md §2 — `review` included, which is why `inactivity` is
+         * reference.md §2 — `review` included, which is why `inactivity` is
          * skipped on a delivery rather than reading a draft flag nobody read.
          */
         expect(o.trigger).toEqual({ kind: "event", event: "pull_request" });
