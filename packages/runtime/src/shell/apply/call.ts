@@ -1,5 +1,5 @@
 /**
- * One call: recorded, sent, and proved — or read back after the fact.
+ * One call: recorded, sent, and proved.
  * Two rules run through it: nothing is sent the ledger did not record first, and
  * nothing is closed that was not read back. It knows no verb and no gate.
  */
@@ -8,44 +8,38 @@ import {
     matchesManagedComment,
     parseManagedMarker,
     type CommentFact,
-    type ReadBack as ReadBackSeam,
+    type ReadBack,
     type WriteResult,
     type WriteVerbs,
 } from "@hiero-hackers/automation-core";
 import type { FactKind, Ledger, StoredWarning } from "../../store/index.js";
-import type { Pass, PassResult } from "./actions.js";
 import type { Call, EffectOutcomeCode, EffectOutcomeName } from "../effects.js";
 import type { Confirmation, SendContext } from "./operations/handler.js";
 import {
     confirmCall,
+    holdCall,
     operationOf,
     sendCall as sendByHandler,
-    serializeCall,
     traitsOf,
-    holdCall,
 } from "./operations/index.js";
+import { laneSpent, type Pass, type Stopped } from "./pass.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
 /** One call either landed, or ended the pass. */
 export type CallResult =
     | { readonly kind: "done"; readonly changed: boolean }
-    | { readonly kind: "stop"; readonly result: PassResult };
+    | { readonly kind: "stop"; readonly result: Stopped };
 
-/** What a read-back established; `landed` is recorded before it is answered. */
-export type ReadBack = "landed" | "unknown" | "notHeld";
+const stop = (outcome: EffectOutcomeName, code: EffectOutcomeCode, detail: string): CallResult => ({
+    kind: "stop",
+    result: { outcome, code, detail },
+});
 
-export const stop = (
-    outcome: EffectOutcomeName,
-    code: EffectOutcomeCode | null,
-    detail: string,
-): CallResult => ({ kind: "stop", result: { outcome, code, detail } });
-
-/** What a fact says beyond the call it is about. */
+/** Why a call's send closed without landing. */
 interface Said {
-    readonly code?: string | null;
-    readonly detail?: string | null;
-    readonly payload?: string;
+    readonly code: string;
+    readonly detail: string;
 }
 
 /** The login a call names; every other verb names none. */
@@ -53,7 +47,7 @@ const loginOf = (call: Call): string | null => ("login" in call ? call.login : n
 
 /**
  * Is this comment the one the call about to be sent would BE? Authorship and identity (D125).
- * The identity comes from the call's own rendered body, which is all a resend has, so a recovery pass and a fresh one ask exactly the same question (D145).
+ * The identity comes from the call's own rendered body (D145).
  */
 const isMine = (body: string): ((comment: CommentFact) => boolean) => {
     const published = parseManagedMarker(body);
@@ -68,29 +62,14 @@ export interface CallOptions {
     /** The facts a send is recorded in, and the warning a landed comment promises (D164). */
     readonly ledger: Ledger;
     readonly writer: WriteVerbs;
-    readonly reader: ReadBackSeam;
+    readonly reader: ReadBack;
     readonly clock: () => Date;
 }
 
-/** Everything one call of a pass can do. */
-export interface Calls {
-    /** Append the send, send it, prove it — in that order, always. */
-    sendCall(pass: Pass, seq: number, call: Call): Promise<CallResult>;
-    /** One open send, asked of GitHub; a call it holds is recorded landed here. */
-    readBack(pass: Pass, seq: number, call: Call): Promise<ReadBack>;
-    /** A refusal settles the effect, so the fact is appended and the pass stops at it. */
-    refuseCall(
-        pass: Pass,
-        seq: number,
-        call: Call,
-        code: EffectOutcomeCode,
-        detail: string,
-    ): CallResult;
-    /** Append one fact about one call: the identity is the pass's, the verb the call's (D161). */
-    appendFact(pass: Pass, kind: FactKind, seq: number, call: Call | null, said?: Said): void;
-}
+/** Append the send, send it, prove it — in that order, always. */
+export type SendCall = (pass: Pass, seq: number, call: Call) => Promise<CallResult>;
 
-export function createCalls(options: CallOptions): Calls {
+export function createSender(options: CallOptions): SendCall {
     const { ledger, writer, reader, clock } = options;
 
     const now = (): string => clock().toISOString();
@@ -116,13 +95,8 @@ export function createCalls(options: CallOptions): Calls {
     const confirm = async (pass: Pass, call: Call): Promise<Confirmation> =>
         await confirmCall(call, contextFor(pass));
 
-    const appendFact = (
-        pass: Pass,
-        kind: FactKind,
-        seq: number,
-        call: Call | null,
-        said: Said = {},
-    ): void => {
+    /** Append one fact about one call: the identity is the pass's, the verb the call's (D161). */
+    const appendFact = (pass: Pass, kind: FactKind, seq: number, call: Call, said?: Said): void => {
         ledger.record({
             effectId: pass.effectId,
             seq,
@@ -132,15 +106,16 @@ export function createCalls(options: CallOptions): Calls {
             capability: pass.capability,
             repository: pass.repository,
             item: pass.item,
-            verb: call?.verb ?? null,
-            login: call === null ? null : loginOf(call),
-            code: said.code ?? null,
-            detail: said.detail ?? null,
-            payload: said.payload ?? null,
+            verb: call.verb,
+            login: loginOf(call),
+            code: said?.code ?? null,
+            detail: said?.detail ?? null,
+            payload: null,
         });
     };
 
-    const refuseCall = (
+    /** A refusal GitHub gave: the send closes as refused, and the pass stops at it. */
+    const refuse = (
         pass: Pass,
         seq: number,
         call: Call,
@@ -199,79 +174,50 @@ export function createCalls(options: CallOptions): Calls {
         record(pass, call);
     };
 
-    return {
-        /**
-         * A definite refusal — conflict or forbidden — SETTLES the effect: nothing landed and nothing will, so leaving the send open would ask the sweep to re-decide a settled question.
-         * A write no endpoint realises is `unsent` instead, spending no attempt: the send closes and the next pass resumes at the same call.
-         */
-        async sendCall(pass, seq, call) {
-            const spent = pass.allowance?.exhausted() ?? null;
-            if (spent === "mutations") {
-                return stop(
-                    "refused",
-                    "sweepWriteCap",
-                    "this firing's write-call budget is spent; resumed next sweep",
-                );
-            }
-            if (spent !== null) {
-                return stop(
-                    "refused",
-                    "sweepRequestCap",
-                    `this window's ${spent} allowance is spent; resumed next sweep`,
-                );
-            }
-            const held = await holdCall(call, contextFor(pass));
-            if (held !== null) {
-                appendFact(pass, "unsent", seq, call, held);
-                return stop("refused", held.code, held.detail);
-            }
-            appendFact(pass, "sent", seq, call, {
-                payload: serializeCall({ capability: pass.capability, item: pass.item, call }),
-            });
-            pass.sent = true;
-            const answer = await send(pass, call);
-            switch (answer.outcome) {
-                case "applied": {
-                    const proof = await confirm(pass, call);
-                    if (proof !== "held") {
-                        return stop(
-                            "unknown",
-                            "postconditionUnconfirmed",
-                            `GitHub accepted the ${call.verb} but the read-back answered ${proof}`,
-                        );
-                    }
-                    land(pass, seq, call);
-                    return { kind: "done", changed: true };
+    /**
+     * A conflict or a forbidden write closes the send as refused, and one no endpoint carries as unsent.
+     * `retryLater` and `unknown` leave it open, which is how the run's summary shows it.
+     */
+    return async (pass, seq, call) => {
+        // The client would turn this request away, so it is never recorded as sent (D192).
+        const spent = pass.allowance?.exhausted() ?? null;
+        if (spent !== null) {
+            return { kind: "stop", result: laneSpent(spent, "this call was not sent") };
+        }
+        const held = await holdCall(call, contextFor(pass));
+        if (held !== null) return stop("refused", held.code, held.detail);
+        appendFact(pass, "sent", seq, call);
+        const answer = await send(pass, call);
+        switch (answer.outcome) {
+            case "applied": {
+                const proof = await confirm(pass, call);
+                if (proof !== "held") {
+                    return stop(
+                        "unknown",
+                        "postconditionUnconfirmed",
+                        `GitHub accepted the ${call.verb} but the read-back answered ${proof}`,
+                    );
                 }
-                case "already":
-                    land(pass, seq, call);
-                    return { kind: "done", changed: false };
-                case "conflict":
-                    return refuseCall(pass, seq, call, "writeConflict", answer.detail);
-                case "forbidden":
-                    return refuseCall(pass, seq, call, "writeForbidden", answer.detail);
-                case "unsupported":
-                    appendFact(pass, "unsent", seq, call, {
-                        code: "writeUnsupported",
-                        detail: answer.detail,
-                    });
-                    return stop("refused", "writeUnsupported", answer.detail);
-                case "retryLater":
-                    return stop("retryLater", "writeRetryLater", answer.detail);
-                case "unknown":
-                    return stop("unknown", "writeUnknown", answer.detail);
+                land(pass, seq, call);
+                return { kind: "done", changed: true };
             }
-        },
-
-        /** GitHub is asked before anything else: only a call it does not hold may be resent. */
-        async readBack(pass, seq, call) {
-            const proof = await confirm(pass, call);
-            if (proof !== "held") return proof;
-            land(pass, seq, call);
-            return "landed";
-        },
-
-        refuseCall,
-        appendFact,
+            case "already":
+                land(pass, seq, call);
+                return { kind: "done", changed: false };
+            case "conflict":
+                return refuse(pass, seq, call, "writeConflict", answer.detail);
+            case "forbidden":
+                return refuse(pass, seq, call, "writeForbidden", answer.detail);
+            case "unsupported":
+                appendFact(pass, "unsent", seq, call, {
+                    code: "writeUnsupported",
+                    detail: answer.detail,
+                });
+                return stop("refused", "writeUnsupported", answer.detail);
+            case "retryLater":
+                return stop("retryLater", "writeRetryLater", answer.detail);
+            case "unknown":
+                return stop("unknown", "writeUnknown", answer.detail);
+        }
     };
 }

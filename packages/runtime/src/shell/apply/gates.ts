@@ -1,7 +1,7 @@
 /**
  * May this write still happen, asked at apply time rather than at decision time.
- * The ladders are core's; this file decides WHICH one a pass meets and reads the
- * live facts it needs. Nothing here sends anything.
+ * The ladders are core's; this file reads the live facts they need. Nothing here
+ * sends anything.
  */
 
 import {
@@ -9,9 +9,7 @@ import {
     createDestructiveWarning,
     deriveWorld,
     evaluateDestructive,
-    evaluateStandingRules,
     evaluateWrite,
-    INTENT_OPERATIONS,
     writeRequestFor,
     meaningsOfLabels,
     projectIssue,
@@ -21,7 +19,6 @@ import {
     type DestructiveWarning,
     type Externals,
     type HumanChangeOrdering,
-    type IntentOperation,
     type ItemFacts,
     type ItemRef,
     type MappableMeaning,
@@ -34,8 +31,8 @@ import {
 import type { Ledger } from "../../store/index.js";
 import { detailOf } from "../log.js";
 import type { EffectOutcomeCode } from "../effects.js";
-import type { Pass, PassResult } from "./actions.js";
 import { traitsOf } from "./operations/index.js";
+import type { Pass, Stopped } from "./pass.js";
 
 /**
  * A FRESH externals set, built per apply pass.
@@ -44,8 +41,7 @@ import { traitsOf } from "./operations/index.js";
 export type EffectExternalsSource = (payload?: unknown) => Externals | Promise<Externals>;
 
 /** A gate passed, or the result its refusal produces. */
-export type GateVerdict =
-    { readonly ok: true } | { readonly ok: false; readonly result: PassResult };
+export type GateVerdict = { readonly ok: true } | { readonly ok: false; readonly result: Stopped };
 
 const refuse = (code: EffectOutcomeCode, detail: string): GateVerdict => ({
     ok: false,
@@ -108,15 +104,10 @@ export interface GateOptions {
     readonly clock: () => Date;
 }
 
-/** The two gates a pass can meet. */
-export interface Gates {
-    /** The whole ladder, against a live read of the item. */
-    fresh(pass: Pass, intent: AnyIntent): Promise<GateVerdict>;
-    /** The item-independent subset, which is the whole gate a resume passes. */
-    resume(pass: Pass, operation: IntentOperation): Promise<GateVerdict>;
-}
+/** The whole ladder, against a live read of the item. */
+export type Gate = (pass: Pass, intent: AnyIntent) => Promise<GateVerdict>;
 
-export function createGates(options: GateOptions): Gates {
+export function createGate(options: GateOptions): Gate {
     const { ledger, reader, externals, clock } = options;
 
     /**
@@ -161,31 +152,6 @@ export function createGates(options: GateOptions): Gates {
     };
 
     /**
-     * The standing gate an operator can still close between deciding and applying, run by core
-     * (`evaluateStandingRules`) and not copied. The shell decides WHICH rules to run. This item-independent subset is the whole gate a RESUME passes: add-then-remove leaves two position labels, so the full ladder could only answer `preconditionStale`.
-     */
-    const standingGate = (
-        pass: Pass,
-        operation: IntentOperation,
-        facts: Externals,
-    ): GateVerdict => {
-        const operationFacts = INTENT_OPERATIONS[operation];
-        const verdict = evaluateStandingRules(
-            {
-                capability: pass.capability,
-                actionClass: operationFacts.actionClassFloor,
-                requiredPermissions: [operationFacts.permission],
-            },
-            pass.config,
-            {
-                killSwitchActive: facts.killSwitchActive,
-                installationGrants: facts.installationGrants,
-            },
-        );
-        return verdict.outcome === "apply" ? { ok: true } : refuse(verdict.code, verdict.reason);
-    };
-
-    /**
      * The live answer to the mode this intent claimed, and to no other.
      * `draft` rides on the item read already made; the reviews and commits lists are further calls, spent only where a claim turns on them.
      */
@@ -200,111 +166,89 @@ export function createGates(options: GateOptions): Gates {
         return read.ok ? { ok: true, value: { changesRequested: read.value } } : read;
     };
 
-    return {
-        /**
-         * The whole ladder again, against a LIVE read of the item.
-         * This is what makes an approval a permission to act NOW rather than one banked at decision time. A mode that moved refuses under `preconditionStale`, as a meaning does.
-         */
-        async fresh(pass, intent) {
-            const seen = await reader.item(intent.item);
-            if (!seen.ok) {
-                return {
-                    ok: false,
-                    result: {
-                        outcome: "retryLater",
-                        code: "itemUnreadable",
-                        detail: `the item could not be read at apply time: ${seen.detail}`,
-                    },
-                };
-            }
-            const modes = await modesClaimed(intent, seen.value);
-            if (!modes.ok) {
-                return {
-                    ok: false,
-                    result: {
-                        outcome: "retryLater",
-                        code: "itemUnreadable",
-                        detail: `the pull request's mode could not be read at apply time: ${modes.detail}`,
-                    },
-                };
-            }
-            const facts = await freshExternals(pass.payload);
-            if (!facts.ok) {
-                return {
-                    ok: false,
-                    result: {
-                        outcome: "retryLater",
-                        code: "externalsUnavailable",
-                        detail: `the apply-time externals could not be built: ${facts.detail}`,
-                    },
-                };
-            }
-            const request = writeRequestFor(intent);
-            const activity =
-                intent.grace !== null && traitsOf(intent.operation).activityRead
-                    ? await reader.activity(
-                          intent.item,
-                          pass.config.mappings.commands.working,
-                          "login" in intent.desired ? intent.desired.login : null,
-                      )
-                    : { ok: true as const, value: null };
-            if (!activity.ok) {
-                return {
-                    ok: false,
-                    result: {
-                        outcome: "retryLater",
-                        code: "itemUnreadable",
-                        detail: `the item's activity could not be read at apply time: ${activity.detail}`,
-                    },
-                };
-            }
-            const context = {
-                killSwitchActive: facts.value.killSwitchActive,
-                installationGrants: facts.value.installationGrants,
-                latestHumanChangeAt: await orderingFor(facts.value, intent.item),
-                world: deriveWorld(
-                    projectionFrom(seen.value, intent.item.kind, pass.config),
-                    intent.claims,
-                    modes.value,
-                ),
+    /**
+     * The whole ladder again, against a LIVE read of the item.
+     * This is what makes an approval a permission to act NOW rather than one banked at decision time. A mode that moved refuses under `preconditionStale`, as a meaning does.
+     */
+    return async (pass, intent) => {
+        const seen = await reader.item(intent.item);
+        if (!seen.ok) {
+            return {
+                ok: false,
+                result: {
+                    outcome: "retryLater",
+                    code: "itemUnreadable",
+                    detail: `the item could not be read at apply time: ${seen.detail}`,
+                },
             };
-            // The same two gates the decision used (grace.md §2): the record is re-read
-            // here, so a re-warned repository changes the answer.
+        }
+        const modes = await modesClaimed(intent, seen.value);
+        if (!modes.ok) {
+            return {
+                ok: false,
+                result: {
+                    outcome: "retryLater",
+                    code: "itemUnreadable",
+                    detail: `the pull request's mode could not be read at apply time: ${modes.detail}`,
+                },
+            };
+        }
+        const facts = await freshExternals(pass.payload);
+        if (!facts.ok) {
+            return {
+                ok: false,
+                result: {
+                    outcome: "retryLater",
+                    code: "externalsUnavailable",
+                    detail: `the apply-time externals could not be built: ${facts.detail}`,
+                },
+            };
+        }
+        const request = writeRequestFor(intent);
+        const activity =
+            intent.grace !== null && traitsOf(intent.operation).activityRead
+                ? await reader.activity(
+                      intent.item,
+                      pass.config.mappings.commands.working,
+                      "login" in intent.desired ? intent.desired.login : null,
+                  )
+                : { ok: true as const, value: null };
+        if (!activity.ok) {
+            return {
+                ok: false,
+                result: {
+                    outcome: "retryLater",
+                    code: "itemUnreadable",
+                    detail: `the item's activity could not be read at apply time: ${activity.detail}`,
+                },
+            };
+        }
+        const context = {
+            killSwitchActive: facts.value.killSwitchActive,
+            installationGrants: facts.value.installationGrants,
+            latestHumanChangeAt: await orderingFor(facts.value, intent.item),
+            world: deriveWorld(
+                projectionFrom(seen.value, intent.item.kind, pass.config),
+                intent.claims,
+                modes.value,
+            ),
+        };
+        // The same two gates the decision used (grace.md §2): the record is re-read
+        // here, so a re-warned repository changes the answer.
 
-            const verdict =
-                intent.grace === null
-                    ? evaluateWrite(request, pass.config, context)
-                    : evaluateDestructive(
-                          {
-                              request,
-                              warning: warningFor(intent.idempotencyKey),
-                              qualifyingActivitySinceWarning: activityCancels(
-                                  intent,
-                                  activity.value,
-                              ),
-                          },
-                          pass.config,
-                          context,
-                          clock(),
-                      );
-            return verdict.outcome === "apply"
-                ? { ok: true }
-                : refuse(verdict.code, verdict.reason);
-        },
-
-        /** The standing gate, over externals read fresh for this pass. */
-        async resume(pass, operation) {
-            const facts = await freshExternals(pass.payload);
-            return facts.ok
-                ? standingGate(pass, operation, facts.value)
-                : {
-                      ok: false,
-                      result: {
-                          outcome: "retryLater",
-                          code: "externalsUnavailable",
-                          detail: `the apply-time externals could not be built: ${facts.detail}`,
+        const verdict =
+            intent.grace === null
+                ? evaluateWrite(request, pass.config, context)
+                : evaluateDestructive(
+                      {
+                          request,
+                          warning: warningFor(intent.idempotencyKey),
+                          qualifyingActivitySinceWarning: activityCancels(intent, activity.value),
                       },
-                  };
-        },
+                      pass.config,
+                      context,
+                      clock(),
+                  );
+        return verdict.outcome === "apply" ? { ok: true } : refuse(verdict.code, verdict.reason);
     };
 }

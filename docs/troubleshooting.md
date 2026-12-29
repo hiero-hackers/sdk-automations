@@ -50,18 +50,16 @@ row says a person or your file has to move.
 | Code | In plain terms |
 |---|---|
 | `sweepRequestCap` | The run's allowance for one of GitHub's pools — the detail names which — was spent, so the act was held back until that window resets |
-| `sweepWriteCap` | This run had spent the writes one sweep may send, so the act was held back; the next scheduled run decides it again |
-| `rowUnreadable` | The ledger's bytes for this call could not be read, so the call is closed and nothing was resent |
-| `ledgerInconsistent` | The ledger holds a history the App cannot read as one effect; clearing it is a person's job |
-| `configurationChanged` | Your `sdk-automations.yml` changed after this effect started, so nothing more was sent under the file it began under |
+| `sweepWriteCap` | This run had fewer of one sweep's writes left than the act takes, so the whole act was held back; the next scheduled run decides it again |
+| `partlyApplied` | Part of the act landed and the rest did not; the detail names both, and why. Nothing finishes it later, so look at the item: a label move may have left two position labels, or an act may be missing its comment |
 | `identityMissing` | The approved effect carried no managed-comment identity to post under — a defect; please open an issue with the code |
 | `labelUnmapped` | Your file maps no label to the position this capability wants, or to the one being displaced; the App never guesses a label name |
 | `itemUnreadable` | The item could not be read at apply time, so the live re-check could not run; re-tried each sweep |
 | `externalsUnavailable` | The apply-time facts — grants, kill switch, human ordering — could not be built; re-tried each sweep |
-| `writeConflict` | GitHub refused the call as conflicting: nothing landed and nothing will, so the effect is settled |
-| `writeForbidden` | GitHub refused the call outright; the effect is settled, and a `permissionMissing` refusal is the grant you can fix |
-| `writeRetryLater` | GitHub asked for a wait, or this hour's content-creation ceiling was reached; the call stays open and a later pass resumes it |
-| `writeUnknown` | Whether the call landed could not be established; nothing is resent until a read of GitHub settles it |
+| `writeConflict` | GitHub refused the call as conflicting with the item as it stands: nothing landed |
+| `writeForbidden` | GitHub refused the call outright: nothing landed, and a `permissionMissing` refusal is the grant you can fix |
+| `writeRetryLater` | GitHub asked for a wait, or this hour's content-creation ceiling was reached; nothing more is sent this run |
+| `writeUnknown` | Whether the call landed could not be established; the next sweep reads the item as GitHub holds it |
 | `writeUnsupported` | The platform has no confirmed endpoint for this write yet; the intent stands and is re-tried each sweep |
 | `postconditionUnconfirmed` | GitHub accepted the call, but the read-back did not confirm the state it should have left behind |
 | `commentBudget` | Three comments opening with the App's marker had already been created on this item in the last day, so this one was held back until tomorrow; a comment it rewrites in place never counts. A comment counts by its marker, whoever wrote it, so another workflow's comment under the same login does not ([Installing](installing.md#another-token)) |

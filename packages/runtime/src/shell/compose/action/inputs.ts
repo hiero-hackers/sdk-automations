@@ -12,7 +12,8 @@ import {
     type RepositoryRef,
 } from "@hiero-hackers/automation-core";
 
-type Environment = Readonly<Partial<Record<string, string>>>;
+/** The runner's environment, as `process.env` holds it. */
+export type Environment = Readonly<Partial<Record<string, string>>>;
 
 /** The refusals, word for word: a misconfigured workflow has one reader, whoever wrote it. */
 export const ACTION_REFUSAL = {

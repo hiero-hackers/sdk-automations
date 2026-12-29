@@ -59,7 +59,7 @@ export interface ItemDeciderOptions {
 
 /**
  * Decide one item and apply what it approved; `at` is the instant its rows carry.
- * `allowance` is what the caller's calls are charged to, and a webhook passes none (D192).
+ * `allowance` is what the caller's calls are charged to; only the sweep arms its write cap (D192).
  */
 export type DecideItem = (
     input: ItemInput,

@@ -56,6 +56,7 @@ function scriptedGitHub(): {
 /** The live fill over the runner's token, armed to write or not. */
 function live(writes = false) {
     return liveGitHub({
+        repository: REPOSITORY,
         token: {
             value: "runner-token",
             grants: ["contents:read", "issues:write"],
@@ -65,7 +66,7 @@ function live(writes = false) {
         writes,
         clock: () => new Date("2026-09-15T10:00:00.000Z"),
         knownCapabilities: [],
-        ownWrites: () => () => [],
+        ownWrites: () => [],
         log: () => {},
     });
 }
@@ -80,7 +81,7 @@ describe("the one allowance a run holds", () => {
         const github = scriptedGitHub();
         const built = live();
 
-        await loadOver(built.seamsFor(REPOSITORY).configSource, 3);
+        await loadOver(built.seams.configSource, 3);
 
         expect(github.reads()).toBe(3);
         expect(built.allowance.spent()).toMatchObject({ core: 3 });
@@ -95,7 +96,7 @@ describe("the one allowance a run holds", () => {
         const built = live();
 
         // All ten of GitHub's ten are the run's; the eleventh and twelfth never leave.
-        await loadOver(built.seamsFor(REPOSITORY).configSource, 12);
+        await loadOver(built.seams.configSource, 12);
 
         expect(github.reads()).toBe(POOL_LIMIT);
         expect(built.allowance.spent()).toMatchObject({ core: POOL_LIMIT });
@@ -108,19 +109,10 @@ describe("the one allowance a run holds", () => {
 });
 
 describe("one repository's seams", () => {
-    it("are built once and held", () => {
-        const built = live();
-
-        expect(built.seamsFor(REPOSITORY)).toBe(built.seamsFor(REPOSITORY));
-        expect(built.seamsFor({ owner: "hiero-hackers", repo: "other" })).not.toBe(
-            built.seamsFor(REPOSITORY),
-        );
-    });
-
     it("carry a write path only for a run armed to write", () => {
-        expect(live().seamsFor(REPOSITORY).writePath).toBeNull();
+        expect(live().seams.writePath).toBeNull();
 
-        const armed = live(true).seamsFor(REPOSITORY);
+        const armed = live(true).seams;
 
         expect(armed.writePath?.reader).toBe(armed.reader);
     });
@@ -128,7 +120,7 @@ describe("one repository's seams", () => {
     it("read with the token the run was handed", async () => {
         const github = scriptedGitHub();
 
-        await live().seamsFor(REPOSITORY).configSource.load();
+        await live().seams.configSource.load();
 
         expect(github.seen).toHaveLength(1);
         expect(github.seen[0]).toMatchObject({ authorization: "Bearer runner-token" });
@@ -168,7 +160,7 @@ describe("the apply-time externals", () => {
 
     it("excludes the opening's own label when given the delivery, and nothing without it", async () => {
         openedWithLabel();
-        const writePath = live(true).seamsFor(REPOSITORY).writePath!;
+        const writePath = live(true).seams.writePath!;
         const item = { kind: "issue", number: 7 } as const;
 
         const withCause = await writePath.externals(OPENED);
@@ -180,14 +172,14 @@ describe("the apply-time externals", () => {
 
     it("carries no kill switch of the run's own", async () => {
         openedWithLabel();
-        const writePath = live(true).seamsFor(REPOSITORY).writePath!;
+        const writePath = live(true).seams.writePath!;
 
         expect((await writePath.externals()).killSwitchActive).toBe(false);
     });
 
     it("excludes a label delivery's own label, so it cannot veto the release it asks for", async () => {
         openedWithLabel();
-        const writePath = live(true).seamsFor(REPOSITORY).writePath!;
+        const writePath = live(true).seams.writePath!;
         const labeled = {
             action: "labeled",
             label: { name: "triage" },

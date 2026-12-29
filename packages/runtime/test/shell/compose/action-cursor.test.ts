@@ -12,7 +12,6 @@ import {
     type ActionRun,
 } from "../../../src/shell/compose/action/inputs.js";
 import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.js";
-import type { ShellEvent } from "../../../src/shell/log.js";
 import { scriptedGitHub } from "./scripted-github.js";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
@@ -62,7 +61,7 @@ async function sweepOnce(resumeAfter: number | null, stopShort = false): Promise
 /** The cursor one run leaves, through the file as the workflow carries it. */
 function carried(outcome: RunOutcome): number | null {
     const path = temp.file("cursor.json");
-    expect(keepCursor(path, outcome.events)).toBeNull();
+    expect(keepCursor(path, outcome.swept)).toBeNull();
     const read = readCursor(path);
     if (!read.ok) throw new Error(read.detail);
     return read.resumeAfter;
@@ -104,15 +103,17 @@ describe("the cursor file", () => {
         expect(readCursor(temp.file(".")).ok).toBe(false);
     });
 
-    it("is left as restored when no firing finished", () => {
+    it("is left as restored when no firing ran", () => {
         const path = temp.file("cursor.json");
         writeFileSync(path, '{"resumeAfter":12}');
-        expect(keepCursor(path, [])).toBeNull();
+        expect(keepCursor(path, null)).toBeNull();
         expect(readCursor(path)).toEqual({ ok: true, resumeAfter: 12 });
     });
 
     it("reports a cursor it cannot write", () => {
-        const finished = { event: "sweepFinished", resumeAfter: 12 } as unknown as ShellEvent;
-        expect(keepCursor(temp.file("missing/cursor.json"), [finished])).toMatch(/not be written/);
+        const path = temp.file("missing/cursor.json");
+        expect(keepCursor(path, { resumeAfter: 12 })).toMatch(
+            new RegExp(`^the sweep cursor ${path} could not be written: .*ENOENT`),
+        );
     });
 });

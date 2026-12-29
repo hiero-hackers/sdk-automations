@@ -6,10 +6,9 @@
 
 import { appendFileSync } from "node:fs";
 import type { ItemRef, RecordOnlyCode, RepositoryRef } from "@hiero-hackers/automation-core";
-import type { RunOutcome } from "../compose/action/run.js";
+import type { RunOutcome, RunStop } from "../compose/action/run.js";
 import { EXEMPTED } from "../decide/decisions.js";
 import type { EffectOutcome, EffectOutcomeName } from "../effects.js";
-import type { ShellEvent } from "../log.js";
 import { standing } from "./standing.js";
 import type { Decision, Store } from "../../store/index.js";
 
@@ -54,39 +53,22 @@ function distinct(items: readonly ItemRef[]): ItemRef[] {
     return items.filter((item) => !seen.has(spelled(item)) && seen.add(spelled(item)));
 }
 
-/** The events that made the run exit non-zero. */
-function failures(events: readonly ShellEvent[]): ShellEvent[] {
-    return events.filter(
-        (event) =>
-            event.event === "deliveryAttemptFailed" ||
-            event.event === "sweepFailed" ||
-            (event.event === "configurationUnavailable" && event.reason === "unreadable") ||
-            (event.event === "deliveryCompleted" && event.kind === "repositoryMismatch"),
-    );
+/** The first line of a stop's detail: the log keeps the stack, the run page keeps the sentence. */
+const detailOf = (stop: RunStop): string => stop.detail?.split("\n")[0] ?? "";
+
+/** A stop as the log line that says it is named, with what kind of record or read it was. */
+function named(stop: RunStop): string {
+    switch (stop.kind) {
+        case "configurationUnavailable":
+            return `${stop.kind} (${stop.reason})`;
+        case "configRejected":
+        case "modeUnsupported":
+        case "repositoryMismatch":
+            return `deliveryCompleted (${stop.kind})`;
+        default:
+            return stop.kind;
+    }
 }
-
-/** Nothing was decided and the configuration, the mode, or an unreadable open-item list said why. */
-function undecided(events: readonly ShellEvent[]): ShellEvent[] {
-    return events.filter(
-        (event) =>
-            (event.event === "deliveryCompleted" &&
-                event.kind !== "decision" &&
-                event.kind !== "repositoryMismatch") ||
-            (event.event === "configurationUnavailable" && event.reason === "rejected") ||
-            event.event === "sweepUnreadable",
-    );
-}
-
-/** The first line of a failure's detail: the log keeps the stack, the run page keeps the sentence. */
-const detailOf = (event: ShellEvent): string =>
-    "detail" in event && typeof event.detail === "string"
-        ? (event.detail.split("\n")[0] ?? "")
-        : "";
-
-const named = (event: ShellEvent): string =>
-    event.event === "deliveryCompleted" || event.event === "configurationUnavailable"
-        ? `${event.event} (${event.event === "deliveryCompleted" ? event.kind : event.reason})`
-        : event.event;
 
 /** Every exemption the run's items recorded, in one table, so work a rule held back is counted (D252). */
 function exemptionSection(
@@ -187,15 +169,18 @@ export function renderSummary(store: Store, run: SummaryRun, outcome: RunOutcome
     lines.push(...read.flatMap((rows) => itemSection(store, rows)));
     lines.push(...exemptionSection(store, run.repository, items));
     if (silent > 0) lines.push(`Items decided with no rows: ${String(silent)}.`, "");
-    for (const event of undecided(outcome.events)) {
-        const detail = detailOf(event);
-        lines.push(`No decision: \`${named(event)}\`${detail === "" ? "" : `, ${detail}`}.`, "");
-    }
-    const [cause] = failures(outcome.events);
-    if (outcome.exitCode !== 0 && cause !== undefined) {
-        const detail = detailOf(cause);
+    const { undecided, failure } = outcome;
+    if (undecided !== null) {
+        const detail = detailOf(undecided);
         lines.push(
-            `The run exited non-zero: \`${named(cause)}\`${detail === "" ? "" : `, ${detail}`}.`,
+            `No decision: \`${named(undecided)}\`${detail === "" ? "" : `, ${detail}`}.`,
+            "",
+        );
+    }
+    if (failure !== null) {
+        const detail = detailOf(failure);
+        lines.push(
+            `The run exited non-zero: \`${named(failure)}\`${detail === "" ? "" : `, ${detail}`}.`,
         );
     }
     return `${lines.join("\n")}\n`;
@@ -211,14 +196,17 @@ const LEVEL: Partial<Record<EffectOutcomeName, "notice" | "warning">> = {
     refused: "warning",
 };
 
+/** An effect cut after it changed GitHub is a warning, whatever answer stopped it (D265). */
+const levelOf = (effect: EffectOutcome): "notice" | "warning" | undefined =>
+    effect.code === "partlyApplied" ? "warning" : LEVEL[effect.outcome];
+
 const effectLine = (effect: EffectOutcome): string =>
     `${effect.capability} ${effect.operation} ${spelled(effect.item)} ${effect.outcome}` +
     (effect.code === null ? "" : ` ${effect.code}`);
 
-/** One command per applied or refused effect, per failure and per reason nothing was decided; one for a lowered mode, an absent file or refused pull-request runs. */
+/** One command per applied, refused or cut effect, per failure and per reason nothing was decided; one for a lowered mode, an absent file or refused pull-request runs. */
 export function annotations(outcome: RunOutcome): string[] {
-    const detail = (event: ShellEvent): string =>
-        detailOf(event) === "" ? "" : ` ${detailOf(event)}`;
+    const detail = (stop: RunStop): string => (detailOf(stop) === "" ? "" : ` ${detailOf(stop)}`);
     return [
         ...(outcome.modeLowered ? [command("notice", LOWERED)] : []),
         ...(outcome.configAbsent ? [command("warning", ABSENT)] : []),
@@ -226,11 +214,11 @@ export function annotations(outcome: RunOutcome): string[] {
             ? [command("warning", PULL_REQUEST_EVENTS.refused)]
             : []),
         ...outcome.effects.flatMap((effect) => {
-            const level = LEVEL[effect.outcome];
+            const level = levelOf(effect);
             return level === undefined ? [] : [command(level, effectLine(effect))];
         }),
-        ...[...undecided(outcome.events), ...failures(outcome.events)].map((event) =>
-            command("warning", `${named(event)}${detail(event)}`),
+        ...[outcome.undecided, outcome.failure].flatMap((stop) =>
+            stop === null ? [] : [command("warning", `${named(stop)}${detail(stop)}`)],
         ),
     ];
 }

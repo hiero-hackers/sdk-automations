@@ -106,7 +106,7 @@ function laneWith(wiring: Wiring) {
     const externals = wiring.externals ?? (() => stubbedExternals());
     return createDeliveries({
         capabilities: wiring.capabilities,
-        lane: () => ({
+        lane: {
             configSource: wiring.configSource,
             decideItem: createItemDecider({
                 store,
@@ -116,7 +116,7 @@ function laneWith(wiring: Wiring) {
                 clock: wiring.clock,
                 ...(wiring.applier === undefined ? {} : { applier: wiring.applier }),
             }),
-        }),
+        },
         repository,
         log,
         clock: wiring.clock,
@@ -148,8 +148,8 @@ function completions(): { readonly deliveryId: string; readonly kind: string }[]
     );
 }
 
-const failures = (): ShellEvent[] =>
-    logged.filter((event) => event.event === "deliveryAttemptFailed");
+const failures = () =>
+    logged.flatMap((event) => (event.event === "deliveryAttemptFailed" ? [event] : []));
 
 describe("a config source that cannot answer", () => {
     const withSource = (load: ConfigSource["load"], atMs = 1000) =>
@@ -170,10 +170,15 @@ describe("a config source that cannot answer", () => {
                 ...(revision === undefined ? {} : { revision }),
             }));
 
-            await wedged.decide(DELIVERY);
+            const outcome = await wedged.decide(DELIVERY);
 
             expect(completions()).toEqual([{ deliveryId: GUID, kind: "configRejected" }]);
             expect(details()[0]).toContain("the config file is not valid UTF-8");
+            expect(outcome).toEqual({
+                kind: "completed",
+                record: "configRejected",
+                detail: details()[0],
+            });
         },
     );
 
@@ -184,7 +189,7 @@ describe("a config source that cannot answer", () => {
             detail: "config read failed: transient",
         }));
 
-        await failing.decide(DELIVERY);
+        const outcome = await failing.decide(DELIVERY);
 
         expect(completions()).toEqual([]);
         expect(failures()).toEqual([
@@ -196,6 +201,7 @@ describe("a config source that cannot answer", () => {
                 ),
             },
         ]);
+        expect(outcome).toEqual({ kind: "failed", detail: failures()[0]?.detail });
     });
 });
 
@@ -222,10 +228,15 @@ describe("a delivery from another repository", () => {
     it("completes as repositoryMismatch, having read nothing about it", async () => {
         const serving = servingLane({ owner: "some-other", repo: "repository" });
 
-        await serving.lane.decide(DELIVERY);
+        const outcome = await serving.lane.decide(DELIVERY);
 
         expect(completions()).toEqual([{ deliveryId: GUID, kind: "repositoryMismatch" }]);
         expect(details()[0]).toMatch(/^expected some-other\/repository, observed /);
+        expect(outcome).toEqual({
+            kind: "completed",
+            record: "repositoryMismatch",
+            detail: details()[0],
+        });
         // Not merely unused: never asked for. A config outage must not turn
         // a permanent property of the delivery into a failure.
         expect(serving.reads()).toBe(0);
@@ -235,9 +246,11 @@ describe("a delivery from another repository", () => {
     it("holds a matching payload to nothing: GitHub's names are case-blind", async () => {
         const serving = servingLane({ owner: "Scrubbed-1", repo: "SCRUBBED-2" });
 
-        await serving.lane.decide(DELIVERY);
+        const outcome = await serving.lane.decide(DELIVERY);
 
         expect(completions()).toEqual([{ deliveryId: GUID, kind: "decision" }]);
+        // A decision says nothing more: the rows are its detail.
+        expect(outcome).toEqual({ kind: "completed", record: "decision" });
     });
 
     /**
@@ -277,7 +290,7 @@ describe("a pass that threw", () => {
             clock: () => new Date(BASE.getTime() + 1000),
         });
 
-        await expect(failing.decide(DELIVERY)).resolves.toBeUndefined();
+        const outcome = await failing.decide(DELIVERY);
 
         expect(completions()).toEqual([]);
         expect(failures()).toEqual([
@@ -287,6 +300,7 @@ describe("a pass that threw", () => {
                 detail: expect.stringContaining("live externals unavailable"),
             },
         ]);
+        expect(outcome).toEqual({ kind: "failed", detail: failures()[0]?.detail });
         expect(store.ledger.decisionsOn(REPOSITORY, ITEM)).toEqual([]);
     });
 });
@@ -317,7 +331,7 @@ describe("a read this lane's allowance refused", () => {
         const allowance = spending(caps);
         const refusing = charged(allowance);
 
-        await refusing.decide(DELIVERY);
+        const refused = await refusing.decide(DELIVERY);
 
         expect(completions()).toEqual([]);
         expect(failures()).toEqual([
@@ -328,6 +342,7 @@ describe("a read this lane's allowance refused", () => {
                 detail: expect.stringContaining("the webhook lane's core allowance refused a read"),
             },
         ]);
+        expect(refused).toEqual({ kind: "failed", pool: "core", detail: failures()[0]?.detail });
 
         caps.core = 10;
         await refusing.decide(DELIVERY);
@@ -349,11 +364,12 @@ describe("a read this lane's allowance refused", () => {
             allowance,
         });
 
-        await throwing.decide(DELIVERY);
+        const outcome = await throwing.decide(DELIVERY);
 
         expect(failures()).toMatchObject([
             { pool: "core", detail: expect.stringContaining("the read was refused") },
         ]);
+        expect(outcome).toMatchObject({ kind: "failed", pool: "core" });
     });
 
     /** The refusal must be this delivery's own: an older one cannot keep the lane from finishing. */
@@ -412,9 +428,14 @@ describe("the two answers the box gives this lane", () => {
     }
 
     it("still refuses active mode before deciding when nothing wired a write path", async () => {
-        await withConfig(ACTIVE_CONFIG).decide(DELIVERY);
+        const outcome = await withConfig(ACTIVE_CONFIG).decide(DELIVERY);
 
         expect(completions()).toEqual([{ deliveryId: GUID, kind: "modeUnsupported" }]);
+        expect(outcome).toEqual({
+            kind: "completed",
+            record: "modeUnsupported",
+            detail: "active mode is unsupported by the runnable shell",
+        });
     });
 
     /** A record kind is not added: what the applier made of the effects is a row. */
@@ -457,29 +478,53 @@ describe("the configuration this lane reads", () => {
             clock: () => BASE,
         });
 
-    it("answers with the parsed configuration", async () => {
-        expect(await reading(configSource.load).configuration(REPOSITORY)).toMatchObject({
-            mode: "dry-run",
-            revision: "rev-test-1",
+    /** The one line the lane left about a read that gave no configuration. */
+    const unavailable = () => logged.filter((event) => event.event === "configurationUnavailable");
+
+    it("answers with the parsed configuration, and leaves no line", async () => {
+        expect(await reading(configSource.load).configuration()).toMatchObject({
+            ok: true,
+            config: { mode: "dry-run", revision: "rev-test-1" },
         });
+        expect(unavailable()).toEqual([]);
     });
 
-    it("answers null when the file does not parse", async () => {
+    it("answers that the file was rejected, with every error, in the value and the line", async () => {
         const broken = async () => ({
             ok: true as const,
-            document: { revision: "rev-x", text: "schemaVersion: 9" },
+            document: { revision: "rev-x", text: "schemaVersion: 9\nmode: sideways" },
         });
 
-        expect(await reading(broken).configuration(REPOSITORY)).toBeNull();
+        const read = await reading(broken).configuration();
+
+        expect(read).toMatchObject({ ok: false, reason: "rejected" });
+        if (read.ok) return;
+        expect(read.detail.split("; ").length).toBeGreaterThan(1);
+        expect(read.detail).toMatch(/^[A-Za-z]+: \S/);
+        expect(unavailable()).toEqual([
+            { event: "configurationUnavailable", reason: "rejected", detail: read.detail },
+        ]);
     });
 
-    it("answers null when the source could not be reached at all", async () => {
+    it("answers that the file was unreadable when the source could not be reached at all", async () => {
         const unreachable = async () => ({
             ok: false as const,
             permanent: false,
             detail: "config read failed: transient",
         });
 
-        expect(await reading(unreachable).configuration(REPOSITORY)).toBeNull();
+        const read = await reading(unreachable).configuration();
+
+        const detail = "configuration unavailable: config read failed: transient";
+        expect(read).toEqual({ ok: false, reason: "unreadable", detail });
+        expect(unavailable()).toEqual([
+            { event: "configurationUnavailable", reason: "unreadable", detail },
+        ]);
+    });
+
+    it("says what a source threw that was not an error", async () => {
+        const read = await reading(() => Promise.reject("a bare string")).configuration();
+
+        expect(read).toEqual({ ok: false, reason: "unreadable", detail: "a bare string" });
     });
 });

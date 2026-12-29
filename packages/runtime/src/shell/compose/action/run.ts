@@ -20,18 +20,29 @@ import { createItemDecider, type DecideItem } from "../../decide/item.js";
 import { hearsPullRequests, wantsSweeping } from "../../decide/schedule.js";
 import { hydrateWarnings } from "../../decide/warnings.js";
 import type { EffectOutcome } from "../../effects.js";
-import { createDeliveries } from "../../inbound/deliveries.js";
-import { contained, createLogger, type Log, type ShellEvent } from "../../log.js";
+import { createDeliveries, type DeliveryOutcome } from "../../inbound/deliveries.js";
+import { contained, createLogger, type Log } from "../../log.js";
 import { SNAPSHOT_MAX_AGE_MS, SWEEP_WRITE_CALLS } from "../../sweep/budgets.js";
-import { createSweep } from "../../sweep/sweep.js";
+import { createSweep, type Fired, type SweepStop, type Swept } from "../../sweep/sweep.js";
 import { liveGitHub } from "../live.js";
-import type { RepositorySeams } from "../seams.js";
 import { itemNamedBy, RUNNER_GRANTS, type ActionRun } from "./inputs.js";
+
+/** Why a run decided nothing, or what failed it; `kind` is the record or the log line that says so. */
+export type RunStop =
+    | SweepStop
+    | {
+          readonly kind:
+              | "configRejected"
+              | "modeUnsupported"
+              | "repositoryMismatch"
+              | "deliveryAttemptFailed"
+              | "sweepFailed";
+          readonly detail: string | null;
+      };
 
 /** What one run came to, for the summary and the exit code. */
 export interface RunOutcome {
     readonly kind: "delivery" | "sweep" | "idle";
-    readonly events: readonly ShellEvent[];
     /** The items decided, in order; the summary explains each from the store. */
     readonly items: readonly ItemRef[];
     /** What became of every effect the run applied, in order. */
@@ -42,7 +53,35 @@ export interface RunOutcome {
     readonly configAbsent: boolean;
     /** GitHub refuses this workflow's pull-request runs, or may: only the sweep reaches them (D256). */
     readonly pullRequestEvents: "refused" | "unconfirmed" | null;
+    /** Why a run that completed decided nothing. */
+    readonly undecided: RunStop | null;
+    /** What made the run exit non-zero. */
+    readonly failure: RunStop | null;
+    /** The firing's numbers when the sweep fired; the caller keeps its cursor (D248). */
+    readonly swept: Swept | null;
     readonly exitCode: 0 | 1;
+}
+
+/** Where a run stopped short of deciding; empty when it did not. */
+type Ending = Partial<Pick<RunOutcome, "undecided" | "failure">>;
+
+/** How the one delivery ended: a record that says why nothing was decided, or no record at all. */
+function deliveryEnding(ended: DeliveryOutcome): Ending {
+    if (ended.kind === "failed") {
+        return { failure: { kind: "deliveryAttemptFailed", detail: ended.detail } };
+    }
+    const detail = ended.detail ?? null;
+    if (ended.record === "decision") return {};
+    // A payload naming another repository completes as a mismatch: the workflow is misplaced.
+    if (ended.record === "repositoryMismatch") return { failure: { kind: ended.record, detail } };
+    return { undecided: { kind: ended.record, detail } };
+}
+
+/** How the firing ended: a throw fails the run, a stop says why nothing was read. */
+function firingEnding(fired: Fired | null): Ending {
+    if (fired === null) return {};
+    if (fired.failure !== null) return { failure: { kind: "sweepFailed", detail: fired.failure } };
+    return { undecided: fired.stopped };
 }
 
 export interface RunActionOptions {
@@ -60,12 +99,7 @@ const TOKEN_LIFETIME_MS = 6 * 60 * 60_000;
 
 export async function runAction(run: ActionRun, options: RunActionOptions): Promise<RunOutcome> {
     const clock = options.clock ?? (() => new Date());
-    const events: ShellEvent[] = [];
-    const sink = options.log ?? createLogger({ clock });
-    const log: Log = contained((event) => {
-        events.push(event);
-        sink(event);
-    });
+    const log: Log = contained(options.log ?? createLogger({ clock }));
     const capabilities = options.capabilities ?? CAPABILITIES;
     const { store, payload } = options;
     const sweeping = run.eventName === "schedule";
@@ -74,7 +108,8 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
     const items: ItemRef[] = [];
     const effects: EffectOutcome[] = [];
 
-    const live = liveGitHub({
+    const { seams, allowance, pullRequestRuns } = liveGitHub({
+        repository: run.repository,
         token: {
             value: run.token,
             expiresAt: new Date(clock().getTime() + TOKEN_LIFETIME_MS),
@@ -85,156 +120,143 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         clock,
         ...(run.apiOrigin === null ? {} : { apiOrigin: run.apiOrigin }),
         knownCapabilities: capabilities.map(({ declaration }) => declaration),
-        ownWrites: (served) => (item) => store.ledger.landedOn(served, item),
+        ownWrites: (item) => store.ledger.landedOn(run.repository, item),
         log,
     });
 
-    /** The shared box over one seam set, with the arming ceiling and the item list on it. */
-    const deciderOver = (seams: RepositorySeams): DecideItem => {
-        const applier =
-            seams.writePath === null
-                ? undefined
-                : createApplier({ ledger: store.ledger, ...seams.writePath, clock });
-        /** The item under decision, so the warning seam below can read its comments. */
-        let deciding: { readonly item: ItemRef; readonly revision: string } | null = null;
-        const recorded = recordedWarningsIn(store.ledger);
-        /** Asked only for a destructive act: the comments are read once, then the store answers. */
+    const applier =
+        seams.writePath === null
+            ? undefined
+            : createApplier({ ledger: store.ledger, ...seams.writePath, clock });
+    const recorded = recordedWarningsIn(store.ledger);
+    /** One item's box. Its warning seam is asked only for a destructive act: the comments are read once, then the store answers. */
+    const boxFor = (item: ItemRef | null, revision: string): DecideItem => {
+        let read: Promise<number> | undefined;
         const warningFor = async (effectId: string): Promise<DestructiveWarning | null> => {
-            if (deciding !== null) {
-                const { item, revision } = deciding;
-                deciding = null;
-                await hydrateWarnings({
+            if (item !== null) {
+                read ??= hydrateWarnings({
                     ledger: store.ledger,
                     reader: seams.reader,
                     repository: run.repository,
                     item,
                     revision,
                 });
+                await read;
             }
             return recorded(effectId);
         };
-        const decide = createItemDecider({
+        return createItemDecider({
             store,
             capabilities,
-            externals: async (delivery) => ({ ...(await seams.externals(delivery)), warningFor }),
+            externals: async (delivery) => ({
+                ...(await seams.externals(delivery)),
+                warningFor,
+            }),
             repository: run.repository,
             clock,
             ...(applier === undefined ? {} : { applier }),
         });
-        return async (input, config, at, allowance) => {
-            const item = input.kind === "facts" ? input.facts.item : itemNamedBy(payload);
-            if (item !== null) items.push(item);
-            deciding = item === null ? null : { item, revision: config.revision };
-            // The file and every stated `active` together, so no block outlives the lowered file.
-            const lowered = !run.armWrites && anyCapabilityActive(config);
-            if (lowered) modeLowered = true;
-            const decided = await decide(
-                input,
-                lowered ? loweredTo(config, "dry-run") : config,
-                at,
-                allowance,
-            );
-            // Stryker disable next-line ConditionalExpression: armed writes wire the path, so an active decision never ends unsupported here.
-            if (decided.kind === "decided") effects.push(...decided.outcomes);
-            return decided;
-        };
+    };
+    /** The shared box, with the arming ceiling and the item list on it. */
+    const decideItem: DecideItem = async (input, config, at, charged) => {
+        const item = input.kind === "facts" ? input.facts.item : itemNamedBy(payload);
+        if (item !== null) items.push(item);
+        // The file and every stated `active` together, so no block outlives the lowered file.
+        const lowered = !run.armWrites && anyCapabilityActive(config);
+        if (lowered) modeLowered = true;
+        const decided = await boxFor(item, config.revision)(
+            input,
+            lowered ? loweredTo(config, "dry-run") : config,
+            at,
+            charged,
+        );
+        // Stryker disable next-line ConditionalExpression: armed writes wire the path, so an active decision never ends unsupported here.
+        if (decided.kind === "decided") effects.push(...decided.outcomes);
+        return decided;
     };
 
-    const laneSeams = live.seamsFor(run.repository);
     const deliveries = createDeliveries({
         capabilities,
-        lane: () => ({ configSource: laneSeams.configSource, decideItem: deciderOver(laneSeams) }),
+        lane: { configSource: seams.configSource, decideItem },
         repository: run.repository,
-        allowance: live.allowance,
+        allowance,
         clock,
         log,
-        configured: (_, config) => {
+        configured: (config) => {
             if (config.revision === ABSENT_CONFIG_REVISION) configAbsent = true;
         },
     });
 
+    /** The run's outcome from where it ended; the exit code is the failure's. */
+    const outcomeOf = (
+        kind: RunOutcome["kind"],
+        { undecided = null, failure = null }: Ending,
+        swept: Swept | null = null,
+        pullRequestEvents: RunOutcome["pullRequestEvents"] = null,
+    ): RunOutcome => ({
+        kind,
+        items,
+        effects,
+        modeLowered,
+        configAbsent,
+        pullRequestEvents,
+        swept,
+        undecided,
+        failure,
+        exitCode: failure === null ? 0 : 1,
+    });
+
     if (!sweeping) {
-        await deliveries.decide({
+        const ended = await deliveries.decide({
             deliveryId: run.deliveryId,
             eventName: run.eventName,
             payload,
             receivedAt: clock().toISOString(),
         });
-        // A payload naming another repository completes as a mismatch: the workflow is misplaced.
-        const finished = events.some(
-            (event) =>
-                event.event === "deliveryCompleted" &&
-                event.deliveryId === run.deliveryId &&
-                event.kind !== "repositoryMismatch",
-        );
-        return {
-            kind: "delivery",
-            events,
-            items,
-            effects,
-            modeLowered,
-            configAbsent,
-            pullRequestEvents: null,
-            exitCode: finished ? 0 : 1,
-        };
+        return outcomeOf("delivery", deliveryEnding(ended));
     }
 
-    const config = await deliveries.configuration(run.repository, laneSeams.configSource);
-    if (config === null) {
+    const read = await deliveries.configuration();
+    if (!read.ok) {
+        const { reason, detail } = read;
+        const stop = { kind: "configurationUnavailable", reason, detail } as const;
         // A rejected file is the repository's to fix and completes; a failed read is the run's failure.
-        const unreadable = events.some(
-            (event) => event.event === "configurationUnavailable" && event.reason === "unreadable",
-        );
-        return {
-            kind: "idle",
-            events,
-            items,
-            effects,
-            modeLowered,
-            configAbsent,
-            pullRequestEvents: null,
-            exitCode: unreadable ? 1 : 0,
-        };
+        return outcomeOf("idle", reason === "unreadable" ? { failure: stop } : { undecided: stop });
     }
+    const { config } = read;
     configAbsent = config.revision === ABSENT_CONFIG_REVISION;
     const sweep = createSweep({
         reads: storedReads(),
         capabilities,
         repository: run.repository,
         processor: {
-            decideItem: deciderOver(laneSeams),
-            facts: laneSeams.facts,
-            configuration: () => deliveries.configuration(run.repository, laneSeams.configSource),
+            decideItem,
+            facts: seams.facts,
+            configuration: () => deliveries.configuration(),
         },
         clock,
         writeCap: SWEEP_WRITE_CALLS,
-        allowance: live.allowance,
+        allowance,
         snapshotMaxAgeMs: SNAPSHOT_MAX_AGE_MS,
         log,
     });
-    if (wantsSweeping(config, capabilities)) {
-        await sweep.fire({
-            dueAt: clock().toISOString(),
-            resumeAfter: options.resumeAfter ?? null,
-        });
-    }
-    const fired = events.some((event) => event.event === "sweepClaimed");
-    const failed = events.some((event) => event.event === "sweepFailed");
+    const fired = wantsSweeping(config, capabilities)
+        ? await sweep.fire({
+              dueAt: clock().toISOString(),
+              resumeAfter: options.resumeAfter ?? null,
+          })
+        : null;
     // Asked after the sweep, so the items are read first from the one allowance.
     const runs =
-        fired && hearsPullRequests(config, capabilities)
-            ? await live.pullRequestRuns(run.repository, run.workflow)
+        fired !== null && hearsPullRequests(config, capabilities)
+            ? await pullRequestRuns(run.workflow)
             : "starting";
-    return {
-        kind: fired ? "sweep" : "idle",
-        events,
-        items,
-        effects,
-        modeLowered,
-        configAbsent,
-        pullRequestEvents: runs === "refused" || runs === "unconfirmed" ? runs : null,
-        exitCode: failed ? 1 : 0,
-    };
+    return outcomeOf(
+        fired === null ? "idle" : "sweep",
+        firingEnding(fired),
+        fired?.swept ?? null,
+        runs === "refused" || runs === "unconfirmed" ? runs : null,
+    );
 }
 
 /** The store one run decides through. */

@@ -4,7 +4,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import type { ShellEvent } from "../../log.js";
+import type { Swept } from "../../sweep/sweep.js";
 
 /** The cursor a previous run left, or why the file could not say. */
 export type CursorRead =
@@ -51,12 +51,11 @@ export function readCursor(path: string): CursorRead {
 }
 
 /** Write where the run's firing left the cursor; the failure to write, or `null`. */
-export function keepCursor(path: string, events: readonly ShellEvent[]): string | null {
-    const finished = [...events].reverse().find((event) => event.event === "sweepFinished");
-    // No firing finished, so the file keeps the cursor it was restored with.
-    if (finished?.event !== "sweepFinished") return null;
+export function keepCursor(path: string, swept: Pick<Swept, "resumeAfter"> | null): string | null {
+    // No firing ran, so the file keeps the cursor it was restored with.
+    if (swept === null) return null;
     try {
-        writeFileSync(path, `${JSON.stringify({ resumeAfter: finished.resumeAfter })}\n`);
+        writeFileSync(path, `${JSON.stringify({ resumeAfter: swept.resumeAfter })}\n`);
         return null;
     } catch (error) {
         return `the sweep cursor ${path} could not be written: ${messageOf(error)}`;

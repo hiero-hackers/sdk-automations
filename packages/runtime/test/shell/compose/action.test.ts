@@ -16,7 +16,6 @@ import {
     type ActionRun,
 } from "../../../src/shell/compose/action/inputs.js";
 import { runAction, runStore } from "../../../src/shell/compose/action/run.js";
-import type { ShellEvent } from "../../../src/shell/log.js";
 import { scriptedGitHub } from "./scripted-github.js";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
@@ -72,8 +71,6 @@ function runOf(overrides: Partial<ActionRun> = {}): ActionRun {
     if (!parsed.ok) throw new Error(parsed.errors.join("; "));
     return { ...parsed.run, ...overrides };
 }
-
-const kinds = (events: readonly ShellEvent[]): string[] => events.map(({ event }) => event);
 
 describe("the runner's environment", () => {
     it("refuses an empty one, naming every missing piece", () => {
@@ -278,9 +275,7 @@ describe("one run", () => {
         expect(outcome.exitCode).toBe(0);
         expect(outcome.modeLowered).toBe(false);
         expect(outcome.items).toEqual([{ kind: "issue", number: 37 }]);
-        expect(outcome.events.find((event) => event.event === "deliveryCompleted")).toMatchObject({
-            kind: "decision",
-        });
+        expect(outcome).toMatchObject({ undecided: null, failure: null, swept: null });
         const rows = store.ledger.decisionsOn(REPOSITORY, { kind: "issue", number: 37 });
         // Two dry-run effects, each explained, would apply, and recorded only.
         expect(rows.filter((row) => row.code === "modeRecordsOnly")).toHaveLength(2);
@@ -296,9 +291,7 @@ describe("one run", () => {
             log: () => undefined,
         });
         expect(outcome).toMatchObject({ kind: "delivery", exitCode: 0, configAbsent: true });
-        expect(outcome.events.find((event) => event.event === "deliveryCompleted")).toMatchObject({
-            kind: "decision",
-        });
+        expect(outcome).toMatchObject({ undecided: null, failure: null });
         expect(store.ledger.decisionsOn(REPOSITORY, { kind: "issue", number: 37 })).toEqual([]);
     });
 
@@ -385,8 +378,10 @@ describe("one run", () => {
             log: () => undefined,
         });
         expect(outcome.exitCode).toBe(1);
-        expect(outcome.events.find((event) => event.event === "deliveryCompleted")).toMatchObject({
+        expect(outcome.undecided).toBeNull();
+        expect(outcome.failure).toEqual({
             kind: "repositoryMismatch",
+            detail: "expected other/place, observed scrubbed-1/scrubbed-2",
         });
     });
 
@@ -490,10 +485,12 @@ mappings:
             clock: () => START,
             log: () => undefined,
         });
-        expect(outcome).toMatchObject({ kind: "idle", exitCode: 0, items: [] });
-        expect(outcome.events).toContainEqual(
-            expect.objectContaining({ event: "configurationUnavailable", reason: "rejected" }),
-        );
+        expect(outcome).toMatchObject({ kind: "idle", exitCode: 0, items: [], swept: null });
+        expect(outcome.failure).toBeNull();
+        expect(outcome.undecided).toMatchObject({
+            kind: "configurationUnavailable",
+            reason: "rejected",
+        });
     });
 
     it("exits non-zero on the schedule when the configuration could not be read at all", async () => {
@@ -505,10 +502,106 @@ mappings:
             clock: () => START,
             log: () => undefined,
         });
-        expect(outcome).toMatchObject({ kind: "idle", exitCode: 1, items: [] });
-        expect(outcome.events).toContainEqual(
-            expect.objectContaining({ event: "configurationUnavailable", reason: "unreadable" }),
-        );
+        expect(outcome).toMatchObject({ kind: "idle", exitCode: 1, items: [], swept: null });
+        expect(outcome.undecided).toBeNull();
+        expect(outcome.failure).toMatchObject({
+            kind: "configurationUnavailable",
+            reason: "unreadable",
+        });
+    });
+
+    it("completes a delivery whose file was rejected, saying why nothing was decided", async () => {
+        scriptedGitHub({ now: () => START, config: () => "mode: [not, a, mode]\n" });
+        const outcome = await runAction(runOf(), {
+            payload: capture("issues.opened.json").bytes(),
+            store: runStore(),
+            clock: () => START,
+            log: () => undefined,
+        });
+        expect(outcome).toMatchObject({ kind: "delivery", exitCode: 0, failure: null, items: [] });
+        expect(outcome.undecided).toEqual({
+            kind: "configRejected",
+            detail: expect.stringMatching(/^[A-Za-z]+ at mode: /),
+        });
+    });
+
+    it("fails a delivery that ended as no record, naming the attempt", async () => {
+        scriptedGitHub({ now: () => START, config: () => "", secondaryLimited: () => true });
+        const outcome = await runAction(runOf(), {
+            payload: capture("issues.opened.json").bytes(),
+            store: runStore(),
+            clock: () => START,
+            log: () => undefined,
+        });
+        expect(outcome).toMatchObject({ kind: "delivery", exitCode: 1, undecided: null });
+        expect(outcome.failure).toEqual({
+            kind: "deliveryAttemptFailed",
+            detail: expect.stringMatching(/^Error: configuration unavailable: .*secondaryLimit/),
+        });
+    });
+
+    it("says a firing could not read the open items, and still completes", async () => {
+        scriptedGitHub({
+            now: () => START,
+            config: () => configFor("inactivity"),
+            secondaryLimited: (route) => route === "/issues",
+        });
+        const outcome = await runAction(runOf({ eventName: "schedule" }), {
+            payload: Buffer.from("{}"),
+            store: runStore(),
+            clock: () => START,
+            log: () => undefined,
+        });
+        expect(outcome).toMatchObject({ kind: "sweep", exitCode: 0, failure: null, items: [] });
+        expect(outcome.undecided).toEqual({
+            kind: "sweepUnreadable",
+            detail: expect.stringContaining("secondaryLimit"),
+        });
+        expect(outcome.swept).toMatchObject({ items: 0, decided: 0, resumeAfter: null });
+    });
+
+    it("says a firing found the file unreadable after the run had read it, and still completes", async () => {
+        let reads = 0;
+        scriptedGitHub({
+            now: () => START,
+            config: () => configFor("inactivity"),
+            secondaryLimited: (route) => route === "/contents/sdk-automations.yml" && ++reads > 1,
+        });
+        const outcome = await runAction(runOf({ eventName: "schedule" }), {
+            payload: Buffer.from("{}"),
+            store: runStore(),
+            clock: () => START,
+            log: () => undefined,
+            resumeAfter: 12,
+        });
+        expect(outcome).toMatchObject({ kind: "sweep", exitCode: 0, failure: null, items: [] });
+        expect(outcome.undecided).toEqual({
+            kind: "configurationUnavailable",
+            reason: "unreadable",
+            detail: expect.stringContaining("secondaryLimit"),
+        });
+        // Nothing was read, so the cursor is handed back where it stood.
+        expect(outcome.swept).toMatchObject({ items: 0, resumeAfter: 12 });
+    });
+
+    it("exits non-zero when a firing threw, with what it threw", async () => {
+        scriptedGitHub({ now: () => START, config: () => configFor("prDashboard") });
+        const store = runStore();
+        vi.spyOn(store.ledger, "decide").mockImplementation(() => {
+            throw new Error("the ledger is closed");
+        });
+        const outcome = await runAction(runOf({ eventName: "schedule" }), {
+            payload: Buffer.from("{}"),
+            store,
+            clock: () => START,
+            log: () => undefined,
+        });
+        expect(outcome).toMatchObject({ kind: "sweep", exitCode: 1, undecided: null });
+        expect(outcome.failure).toEqual({
+            kind: "sweepFailed",
+            detail: expect.stringMatching(/^Error: the ledger is closed\n/),
+        });
+        expect(outcome.swept).toMatchObject({ decided: 0 });
     });
 
     it("runs on its own clock and logger when the entry point passes none", async () => {
@@ -545,7 +638,7 @@ mappings:
         // configReport hears pull requests alone, so an armed, active run decides this issue and writes nothing.
         expect(outcome.modeLowered).toBe(false);
         expect(outcome.exitCode).toBe(0);
-        expect(kinds(outcome.events)).toContain("deliveryCompleted");
+        expect(outcome).toMatchObject({ undecided: null, failure: null });
         expect(outcome.effects).toEqual([]);
     });
 
@@ -560,7 +653,7 @@ mappings:
         });
         expect(outcome.kind).toBe("sweep");
         expect(outcome.exitCode).toBe(0);
-        expect(kinds(outcome.events)).toContain("sweepFinished");
+        expect(outcome.swept).toMatchObject({ items: 2, decided: 2, resumeAfter: null });
     });
 
     /** The sweep is what reaches a pull request whose events GitHub never starts a run for (D256). */
@@ -648,6 +741,6 @@ mappings:
         });
         expect(outcome.kind).toBe("idle");
         expect(outcome.exitCode).toBe(0);
-        expect(kinds(outcome.events)).not.toContain("sweepClaimed");
+        expect(outcome.swept).toBeNull();
     });
 });

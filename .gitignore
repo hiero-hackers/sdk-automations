@@ -11,10 +11,6 @@ node_modules/
 coverage/
 reports/
 
-# The runtime shell's operational home: SQLite store, the operator's config copy,
-# and the decision journal. Local state, never tracked.
-packages/runtime/data/
-
 # agent worktrees live here; never content
 .claude/worktrees/
 

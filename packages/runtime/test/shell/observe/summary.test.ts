@@ -128,7 +128,9 @@ describe("the job summary", () => {
         decide(3, "inactivity", "refused", "itemBlocked");
         const outcome: RunOutcome = {
             kind: "sweep",
-            events: [],
+            undecided: null,
+            failure: null,
+            swept: null,
             items: [1, 2, 3, 4].map((number) => ({ kind: "pullRequest", number })),
             effects: [],
             modeLowered: false,
@@ -163,7 +165,9 @@ describe("the job summary", () => {
         const store = runStore();
         const swept = (pullRequestEvents: RunOutcome["pullRequestEvents"]): RunOutcome => ({
             kind: "sweep",
-            events: [],
+            undecided: null,
+            failure: null,
+            swept: null,
             items: [],
             effects: [],
             modeLowered: false,
@@ -289,6 +293,37 @@ describe("the job summary", () => {
         expect(annotations(outcome)).toEqual([]);
     });
 
+    it("warns of an effect cut after it changed GitHub, whatever answer stopped it", () => {
+        const effect = {
+            effectId: "effect-a",
+            capability: "inactivity",
+            operation: "releaseAssignment",
+            item: { kind: "issue", number: 12 },
+            detail: "releaseAssignment landed; postComment did not (writeRetryLater: weather)",
+        } as const;
+        const cut: RunOutcome = {
+            kind: "sweep",
+            undecided: null,
+            failure: null,
+            swept: null,
+            items: [],
+            effects: [
+                { ...effect, outcome: "retryLater", code: "partlyApplied" },
+                { ...effect, outcome: "retryLater", code: "writeRetryLater" },
+                { ...effect, outcome: "applied", code: null, detail: null },
+            ],
+            modeLowered: false,
+            configAbsent: false,
+            pullRequestEvents: null,
+            exitCode: 0,
+        };
+
+        expect(annotations(cut)).toEqual([
+            "::warning::inactivity releaseAssignment issue#12 retryLater partlyApplied",
+            "::notice::inactivity releaseAssignment issue#12 applied",
+        ]);
+    });
+
     it("closes with the event that made the run exit non-zero", async () => {
         const run = runOf({ repository: { owner: "other", repo: "place" } });
         const { store, outcome } = await decided(run, "dry-run");
@@ -359,7 +394,9 @@ describe("the machine-readable rows", () => {
         const item = { kind: "pullRequest", number: 7 } as const;
         const idle: RunOutcome = {
             kind: "idle",
-            events: [],
+            undecided: null,
+            failure: null,
+            swept: null,
             items: [],
             effects: [],
             modeLowered: false,
@@ -430,13 +467,12 @@ describe("appendSummary", () => {
         });
         const outcome: RunOutcome = {
             kind: "delivery",
-            events: [
-                {
-                    event: "deliveryAttemptFailed",
-                    deliveryId: "d",
-                    detail: "GitHub answered 502",
-                },
-            ],
+            undecided: null,
+            failure: {
+                kind: "deliveryAttemptFailed",
+                detail: "GitHub answered 502",
+            },
+            swept: null,
             items: [item, item],
             effects: [],
             modeLowered: false,
@@ -476,7 +512,9 @@ describe("appendSummary", () => {
         });
         const outcome: RunOutcome = {
             kind: "sweep",
-            events: [],
+            undecided: null,
+            failure: null,
+            swept: null,
             items: [{ kind: "issue", number: 6 }, decided, { kind: "pullRequest", number: 7 }],
             effects: [],
             modeLowered: false,
@@ -515,7 +553,9 @@ describe("appendSummary", () => {
         store.ledger.decide(decision("empty", ""));
         const outcome: RunOutcome = {
             kind: "sweep",
-            events: [],
+            undecided: null,
+            failure: null,
+            swept: null,
             items: [item],
             effects: [],
             modeLowered: false,
@@ -536,7 +576,9 @@ describe("appendSummary", () => {
         const store = runStore();
         const outcome: RunOutcome = {
             kind: "delivery",
-            events: [{ event: "deliveryCompleted", deliveryId: "d", kind: "repositoryMismatch" }],
+            undecided: null,
+            failure: { kind: "repositoryMismatch", detail: null },
+            swept: null,
             items: [],
             effects: [],
             modeLowered: false,
@@ -560,13 +602,12 @@ describe("appendSummary", () => {
         const store = runStore();
         const outcome: RunOutcome = {
             kind: "delivery",
-            events: [
-                {
-                    event: "deliveryAttemptFailed",
-                    deliveryId: "d",
-                    detail: "Error: configuration unavailable\n    at loadConfig (action.js:1:1)",
-                },
-            ],
+            undecided: null,
+            failure: {
+                kind: "deliveryAttemptFailed",
+                detail: "Error: configuration unavailable\n    at loadConfig (action.js:1:1)",
+            },
+            swept: null,
             items: [],
             effects: [],
             modeLowered: false,
@@ -593,7 +634,9 @@ describe("appendSummary", () => {
         const store = runStore();
         const outcome: RunOutcome = {
             kind: "delivery",
-            events: [{ event: "deliveryCompleted", deliveryId: "d", kind: "decision" }],
+            undecided: null,
+            failure: null,
+            swept: null,
             items: [{ kind: "issue", number: 7 }],
             effects: [],
             modeLowered: false,
@@ -619,9 +662,13 @@ describe("appendSummary", () => {
         const run = { repository, eventName: "schedule", runUrl: null };
         const rejected: RunOutcome = {
             kind: "idle",
-            events: [
-                { event: "configurationUnavailable", reason: "rejected", detail: "unknownKey: x" },
-            ],
+            undecided: {
+                kind: "configurationUnavailable",
+                reason: "rejected",
+                detail: "unknownKey: x",
+            },
+            failure: null,
+            swept: null,
             items: [],
             effects: [],
             modeLowered: false,
@@ -637,7 +684,8 @@ describe("appendSummary", () => {
         ]);
         const unreadable: RunOutcome = {
             ...rejected,
-            events: [{ event: "configurationUnavailable", reason: "unreadable", detail: "502" }],
+            undecided: null,
+            failure: { kind: "configurationUnavailable", reason: "unreadable", detail: "502" },
             exitCode: 1,
         };
         expect(renderSummary(store, run, unreadable)).toContain(
@@ -652,7 +700,9 @@ describe("appendSummary", () => {
         const store = runStore();
         const outcome: RunOutcome = {
             kind: "sweep",
-            events: [{ event: "sweepUnreadable", scheduleId: "s", detail: "502" }],
+            undecided: { kind: "sweepUnreadable", detail: "502" },
+            failure: null,
+            swept: null,
             items: [],
             effects: [],
             modeLowered: false,
@@ -670,18 +720,56 @@ describe("appendSummary", () => {
         expect(annotations(outcome)).toEqual(["::warning::sweepUnreadable 502"]);
     });
 
+    /** Every stop is named as the log line that says it, with the record or the read it was. */
+    it.each([
+        [{ kind: "configRejected", detail: "x" }, "deliveryCompleted (configRejected)"],
+        [{ kind: "modeUnsupported", detail: "x" }, "deliveryCompleted (modeUnsupported)"],
+        [{ kind: "repositoryMismatch", detail: "x" }, "deliveryCompleted (repositoryMismatch)"],
+        [{ kind: "deliveryAttemptFailed", detail: "x" }, "deliveryAttemptFailed"],
+        [{ kind: "sweepFailed", detail: "x" }, "sweepFailed"],
+        [{ kind: "sweepUnreadable", detail: "x" }, "sweepUnreadable"],
+        [
+            { kind: "configurationUnavailable", reason: "rejected", detail: "x" },
+            "configurationUnavailable (rejected)",
+        ],
+        [
+            { kind: "configurationUnavailable", reason: "unreadable", detail: "x" },
+            "configurationUnavailable (unreadable)",
+        ],
+    ] as const)("names %j as %s, whether it left the run undecided or failed it", (stop, name) => {
+        const store = runStore();
+        const run = { repository: { owner: "o", repo: "r" }, eventName: "issues", runUrl: null };
+        const quiet = {
+            kind: "delivery",
+            swept: null,
+            items: [],
+            effects: [],
+            modeLowered: false,
+            configAbsent: false,
+            pullRequestEvents: null,
+        } as const;
+        const undecided: RunOutcome = { ...quiet, undecided: stop, failure: null, exitCode: 0 };
+        expect(renderSummary(store, run, undecided)).toBe(
+            `## o/r: issues (delivery)\n\nNo decision: \`${name}\`, x.\n\n`,
+        );
+        expect(annotations(undecided)).toEqual([`::warning::${name} x`]);
+        const failed: RunOutcome = { ...quiet, undecided: null, failure: stop, exitCode: 1 };
+        expect(renderSummary(store, run, failed)).toBe(
+            `## o/r: issues (delivery)\n\nThe run exited non-zero: \`${name}\`, x.\n`,
+        );
+        expect(annotations(failed)).toEqual([`::warning::${name} x`]);
+    });
+
     it("says why a delivery completed with no decision, in a line and a warning", () => {
         const store = runStore();
         const outcome: RunOutcome = {
             kind: "delivery",
-            events: [
-                {
-                    event: "deliveryCompleted",
-                    deliveryId: "d",
-                    kind: "configRejected",
-                    detail: "documentUnparseable: unreadable before parsing: not found",
-                },
-            ],
+            undecided: {
+                kind: "configRejected",
+                detail: "documentUnparseable: unreadable before parsing: not found",
+            },
+            failure: null,
+            swept: null,
             items: [],
             effects: [],
             modeLowered: false,
@@ -708,7 +796,9 @@ describe("appendSummary", () => {
         const store = runStore();
         const outcome: RunOutcome = {
             kind: "idle",
-            events: [{ event: "deliveryCompleted", deliveryId: "d", kind: "decision" }],
+            undecided: null,
+            failure: null,
+            swept: null,
             items: [],
             effects: [],
             modeLowered: false,
@@ -742,7 +832,9 @@ describe("appendSummary", () => {
         });
         const outcome: RunOutcome = {
             kind: "delivery",
-            events: [],
+            undecided: null,
+            failure: null,
+            swept: null,
             items: [item],
             effects: [
                 effect({
@@ -768,13 +860,12 @@ describe("appendSummary", () => {
     it("escapes a message so a percent sign or a carriage return cannot end the command", () => {
         const outcome: RunOutcome = {
             kind: "delivery",
-            events: [
-                {
-                    event: "deliveryAttemptFailed",
-                    deliveryId: "d",
-                    detail: "GitHub answered 502\r100% of the time",
-                },
-            ],
+            undecided: null,
+            failure: {
+                kind: "deliveryAttemptFailed",
+                detail: "GitHub answered 502\r100% of the time",
+            },
+            swept: null,
             items: [],
             effects: [],
             modeLowered: true,

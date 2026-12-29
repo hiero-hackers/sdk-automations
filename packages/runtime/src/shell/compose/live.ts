@@ -41,12 +41,11 @@ type Satisfies<Contract, Given extends Contract> = Given;
 type _SweepSeamIsTheAdapterSurface = Satisfies<SweepFacts, FactsReader>;
 
 export interface LiveGitHub {
-    /** One set per repository, built on demand and held. */
-    seamsFor(repository: RepositoryRef): RepositorySeams;
+    readonly seams: RepositorySeams;
     /** The one allowance every request of the run is charged to (D192). */
     readonly allowance: Allowance;
     /** Whether a workflow's pull-request runs start; the Action asks (D256). */
-    pullRequestRuns(repository: RepositoryRef, workflow: string | null): Promise<PullRequestRuns>;
+    pullRequestRuns(workflow: string | null): Promise<PullRequestRuns>;
 }
 
 /** A run has no brake of its own: a maintainer disarms writes or disables the workflow. */
@@ -54,6 +53,8 @@ const KILL_SWITCH_ACTIVE = false;
 
 /** The record's own fields, plus the seams a record cannot carry. */
 export interface LiveOptions {
+    /** The one repository the run serves (D264). */
+    readonly repository: RepositoryRef;
     /** The token the run was handed, with what it grants and when it lapses. */
     readonly token: StaticTokenOptions;
     /** Who that token writes as, so the read-back knows the run's own comments. */
@@ -64,12 +65,13 @@ export interface LiveOptions {
     readonly apiOrigin?: string;
     /** Handed down because the adapter may not import the capabilities package. */
     readonly knownCapabilities: readonly AdmittedCapability[];
-    /** One repository's landed calls, as the adapter's ordering read asks for them (D159). */
-    readonly ownWrites: (repository: RepositoryRef) => OrderingEvidenceOptions["ownWrites"];
+    /** The run's landed calls, as the adapter's ordering read asks for them (D159). */
+    readonly ownWrites: OrderingEvidenceOptions["ownWrites"];
     readonly log: Log;
 }
 
 export function liveGitHub({
+    repository,
     token,
     identity,
     writes,
@@ -93,94 +95,75 @@ export function liveGitHub({
         },
     });
     const charged = { allowance };
+    /** The item as GitHub holds it; the absence rule waits a real second. */
+    const reader = createReadBack({ http, repository, ...charged, identity, clock, sleep: wait });
 
-    const seamsIn = (repository: RepositoryRef): RepositorySeams => {
-        const landed = ownWrites(repository);
-        /** The item as GitHub holds it; the absence rule waits a real second. */
-        const reader = createReadBack({
-            http,
-            repository,
-            ...charged,
-            identity,
-            clock,
-            sleep: wait,
-        });
-
-        /** The applier's externals, built FRESH on every call, excluding the delivery's own cause. */
-        const effectExternals = async (payload?: unknown): Promise<Externals> => {
-            const grants = await installationGrants(tokenSource);
-            if (!grants.ok) {
-                throw new Error(
-                    `the installation's grants could not be read: ${grants.failure.kind}`,
-                );
-            }
-            const cause = causeFingerprintOf(payload);
-            return {
-                killSwitchActive: KILL_SWITCH_ACTIVE,
-                installationGrants: grants.grants,
-                latestHumanChangeAt: orderingEvidenceSource({
-                    http,
-                    repository,
-                    ownWrites: landed,
-                    ...charged,
-                    ...(cause === undefined ? {} : { cause }),
-                }),
-            };
-        };
-
+    /** The applier's externals, built FRESH on every call, excluding the delivery's own cause. */
+    const effectExternals = async (payload?: unknown): Promise<Externals> => {
+        const grants = await installationGrants(tokenSource);
+        if (!grants.ok) {
+            throw new Error(`the installation's grants could not be read: ${grants.failure.kind}`);
+        }
+        const cause = causeFingerprintOf(payload);
         return {
-            facts: (config, groups) =>
-                createFactsReader({ http, repository, config, clock, groups, ...charged }),
-            configSource: githubConfigSource({ client: http, repository, ...charged }),
-            // One call per delivery, so the seam below is bound to that delivery.
-
-            externals: async ({ payload, deliveryId, config }) => {
-                const outcome = await liveExternalsForDelivery(
-                    {
-                        tokenSource,
-                        http,
-                        repository,
-                        config,
-                        knownCapabilities,
-                        ...charged,
-                        ownWrites: landed,
-                        onUnknownOrdering: (detail) => {
-                            log({ event: "orderingUnknown", deliveryId, detail });
-                        },
-                    },
-                    payload,
-                );
-                // Stryker disable next-line all: see above — no arrangement of the composition lets a test reach this branch; the config read fails on the same token first.
-                // The config read always runs first on the same token source, so every way of
-                // breaking the token surfaces there; this guards a token dying between reads.
-
-                if (!outcome.ok) {
-                    // Stryker disable next-line all: as above.
-                    throw new Error(`live externals unavailable: ${outcome.failure.kind}`);
-                }
-                return { killSwitchActive: KILL_SWITCH_ACTIVE, ...outcome.facts };
-            },
-            writePath: writes
-                ? {
-                      writer: createWriteVerbs({ http, repository }),
-                      reader,
-                      externals: effectExternals,
-                  }
-                : null,
-            reader,
+            killSwitchActive: KILL_SWITCH_ACTIVE,
+            installationGrants: grants.grants,
+            latestHumanChangeAt: orderingEvidenceSource({
+                http,
+                repository,
+                ownWrites,
+                ...charged,
+                ...(cause === undefined ? {} : { cause }),
+            }),
         };
     };
 
-    const built = new Map<string, RepositorySeams>();
-    return {
-        allowance,
-        pullRequestRuns: (repository, workflow) =>
-            pullRequestRunsOf({ client: http, repository, workflow, now: clock(), allowance }),
-        seamsFor: (repository) => {
-            const key = `${repository.owner}/${repository.repo}`;
-            const held = built.get(key) ?? seamsIn(repository);
-            built.set(key, held);
-            return held;
+    const seams: RepositorySeams = {
+        facts: (config, groups) =>
+            createFactsReader({ http, repository, config, clock, groups, ...charged }),
+        configSource: githubConfigSource({ client: http, repository, ...charged }),
+        // One call per delivery, so the seam below is bound to that delivery.
+
+        externals: async ({ payload, deliveryId, config }) => {
+            const outcome = await liveExternalsForDelivery(
+                {
+                    tokenSource,
+                    http,
+                    repository,
+                    config,
+                    knownCapabilities,
+                    ...charged,
+                    ownWrites,
+                    onUnknownOrdering: (detail) => {
+                        log({ event: "orderingUnknown", deliveryId, detail });
+                    },
+                },
+                payload,
+            );
+            // Stryker disable next-line all: see above — no arrangement of the composition lets a test reach this branch; the config read fails on the same token first.
+            // The config read always runs first on the same token source, so every way of
+            // breaking the token surfaces there; this guards a token dying between reads.
+
+            if (!outcome.ok) {
+                // Stryker disable next-line all: as above.
+                throw new Error(`live externals unavailable: ${outcome.failure.kind}`);
+            }
+            return { killSwitchActive: KILL_SWITCH_ACTIVE, ...outcome.facts };
         },
+        writePath: writes
+            ? {
+                  writer: createWriteVerbs({ http, repository }),
+                  reader,
+                  externals: effectExternals,
+              }
+            : null,
+        reader,
+    };
+
+    return {
+        seams,
+        allowance,
+        pullRequestRuns: (workflow) =>
+            pullRequestRunsOf({ client: http, repository, workflow, now: clock(), allowance }),
     };
 }

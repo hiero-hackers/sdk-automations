@@ -26,22 +26,14 @@ export interface Fact {
     /** On `refused`, `unsent` and `abandoned`. */
     readonly code: string | null;
     readonly detail: string | null;
-    /** The serialized call on `sent`, the warning snapshot on `warned`. */
+    /** The warning snapshot on `warned`; null on every other fact. */
     readonly payload: string | null;
 }
 
-/**
- * Where an effect stands, folded from its facts (D161).
- * `inconsistent` is history no applier could have written, and only a hand clears it.
- */
+/** Where an effect stands, folded from its facts; `inconsistent` is history no applier writes (D161). */
 export type LedgerState =
     | { readonly kind: "neverStarted" }
-    | {
-          readonly kind: "open";
-          readonly seq: number;
-          readonly payload: string | null;
-          readonly attempts: number;
-      }
+    | { readonly kind: "open"; readonly seq: number; readonly attempts: number }
     | { readonly kind: "resumable"; readonly nextSeq: number }
     | {
           readonly kind: "settled";

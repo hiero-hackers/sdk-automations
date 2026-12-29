@@ -3,4 +3,3 @@
 *.yaml
 *.json
 packages/dev/lab/harness/
-packages/runtime/data/**

@@ -15,6 +15,7 @@ import {
     type ConfigError,
     type ConfigSource,
     type EngineCapability,
+    type Lane,
     type Report,
     type RepositoryConfig,
     type Refusal,
@@ -24,7 +25,7 @@ import type { DecideItem } from "../decide/item.js";
 import type { EffectOutcome } from "../effects.js";
 import { detailOf, type Log } from "../log.js";
 
-/** What one repository's deliveries are read and decided through. */
+/** What the run's delivery is read and decided through. */
 export interface DeliveryLane {
     readonly configSource: ConfigSource;
     /** The shared box: this lane decides nothing itself (D172). */
@@ -41,7 +42,7 @@ export interface Delivery {
 
 export interface DeliveriesOptions {
     readonly capabilities: readonly EngineCapability[];
-    readonly lane: (repository: RepositoryRef) => DeliveryLane;
+    readonly lane: DeliveryLane;
     /** The one repository the run serves: a payload naming another is a `repositoryMismatch`. */
     readonly repository: RepositoryRef;
     /** This lane's share of GitHub's limits: a read it refuses fails the delivery (D192). */
@@ -49,8 +50,8 @@ export interface DeliveriesOptions {
     readonly clock: () => Date;
     /** Every line here names its delivery. */
     readonly log: Log;
-    /** Told each configuration this lane parsed for a repository, before it decides anything. */
-    readonly configured?: (repository: RepositoryRef, config: RepositoryConfig) => void;
+    /** Told the configuration this lane parsed, before it decides anything. */
+    readonly configured?: (config: RepositoryConfig) => void;
 }
 
 /** What every persisted record says about which delivery it answers. */
@@ -114,17 +115,34 @@ function sameRepository(named: string, served: string): boolean {
     return named.toLowerCase() === served.toLowerCase();
 }
 
+/** What the run's one delivery came to: the kind of record it ended as, or why it ended as none. */
+export type DeliveryOutcome =
+    | {
+          readonly kind: "completed";
+          readonly record: ShellRecord["kind"];
+          /** What an undecided record found: the errors, the mismatch, the reason. */
+          readonly detail?: string;
+      }
+    | {
+          readonly kind: "failed";
+          /** The lane whose allowance refused a read of this pass, where one did (D192). */
+          readonly pool?: Lane;
+          readonly detail: string;
+      };
+
+/** The configuration as this lane read it, or why there is none: a rejected file, or a failed read. */
+export type ConfigurationRead =
+    | { readonly ok: true; readonly config: RepositoryConfig }
+    | { readonly ok: false; readonly reason: "rejected" | "unreadable"; readonly detail: string };
+
 export interface Deliveries {
-    /** Decide the run's one delivery. Contained: a failure is a line, never a throw. */
-    decide(delivery: Delivery): Promise<void>;
+    /** Decide the run's one delivery. Contained: a failure is a line and a value, never a throw. */
+    decide(delivery: Delivery): Promise<DeliveryOutcome>;
     /**
-     * The current configuration as this lane reads it, or `null` when it cannot be read.
+     * The current configuration as this lane reads it.
      * Exposed for the sweep, so a firing is gated on the same file: two readers could disagree about active mode, and that disagreement writes to GitHub.
      */
-    configuration(
-        repository: RepositoryRef,
-        source?: ConfigSource,
-    ): Promise<RepositoryConfig | null>;
+    configuration(): Promise<ConfigurationRead>;
 }
 
 /** The one line an undecided record leaves behind, since nothing else stores it (D173). */
@@ -148,11 +166,10 @@ function undecidedDetail(record: ShellRecord): string | undefined {
 
 export function createDeliveries(options: DeliveriesOptions): Deliveries {
     const { capabilities, lane, repository, allowance, clock, log, configured } = options;
+    const { configSource, decideItem } = lane;
 
     /** Station 4: fetch the text, parse it. Every rejection is a value. */
-    const loadConfig = async (
-        configSource: ConfigSource,
-    ): Promise<{
+    const loadConfig = async (): Promise<{
         readonly revision: string;
         readonly result: ConfigResult;
     }> => {
@@ -207,7 +224,7 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
 
     /**
      * Build one delivery's canonical record, stations ③ to ⑤ in reading order.
-     * The repository comes FIRST, before the configuration is read: which one a payload names is a permanent property of the bytes and selects the seams the rest of the pass runs on, so a config outage cannot turn a refusal into a failure.
+     * The repository comes FIRST, before the configuration is read: which one a payload names is a permanent property of the bytes, so a config outage cannot turn a refusal into a failure.
      */
     const recordFor = async (delivery: Delivery): Promise<ShellRecord> => {
         const payload = parsePayload(delivery.payload);
@@ -221,9 +238,7 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
                 observed,
             };
         }
-        // The served spelling, not the payload's: GitHub's names are case-blind.
-        const { configSource, decideItem } = lane(repository);
-        const config = await loadConfig(configSource);
+        const config = await loadConfig();
         // One instant is the record's `decidedAt` AND the rows' `at`, so the ledger
         // never disagrees with the record it holds.
 
@@ -235,7 +250,7 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
             return { kind: "configRejected", ...identity, errors: config.result.errors };
         }
         const parsed = config.result.config;
-        configured?.(repository, parsed);
+        configured?.(parsed);
         const decided = await decideItem(
             {
                 kind: "delivery",
@@ -258,18 +273,28 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
         return allowance.lastRefusal();
     };
 
-    /** The one line a delivery that ended as no record leaves behind. */
-    const notCompleted = (delivery: Delivery, error: unknown, refusal: Refusal | null): void => {
-        log({
-            event: "deliveryAttemptFailed",
-            deliveryId: delivery.deliveryId,
+    /** A delivery that ended as no record: the one line it leaves, and the same as a value. */
+    const notCompleted = (
+        delivery: Delivery,
+        error: unknown,
+        refusal: Refusal | null,
+    ): DeliveryOutcome => {
+        const failed = {
             ...(refusal === null ? {} : { pool: refusal.lane }),
             detail: detailOf(error),
-        });
+        };
+        log({ event: "deliveryAttemptFailed", deliveryId: delivery.deliveryId, ...failed });
+        return { kind: "failed", ...failed };
+    };
+
+    /** No configuration: the one line that says why, and the same as a value. */
+    const unavailable = (reason: "rejected" | "unreadable", detail: string): ConfigurationRead => {
+        log({ event: "configurationUnavailable", reason, detail });
+        return { ok: false, reason, detail };
     };
 
     return {
-        async decide(delivery: Delivery): Promise<void> {
+        async decide(delivery: Delivery): Promise<DeliveryOutcome> {
             const turnedAway = allowance?.refusals() ?? 0;
             try {
                 const record = await recordFor(delivery);
@@ -280,47 +305,37 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
                     const spent = new Error(
                         `the webhook lane's ${refusal.lane} allowance refused a read`,
                     );
-                    notCompleted(delivery, spent, refusal);
-                    return;
+                    return notCompleted(delivery, spent, refusal);
                 }
                 const detail = undecidedDetail(record);
+                const found = detail === undefined ? {} : { detail };
                 log({
                     event: "deliveryCompleted",
                     deliveryId: delivery.deliveryId,
                     kind: record.kind,
-                    ...(detail === undefined ? {} : { detail }),
+                    ...found,
                 });
+                return { kind: "completed", record: record.kind, ...found };
             } catch (error) {
-                notCompleted(delivery, error, refusedSince(turnedAway));
+                return notCompleted(delivery, error, refusedSince(turnedAway));
             }
         },
-        /**
-         * A read, never a decision: an unanswerable source and an unparsable file are both
-         * `null`, because the sweep's response to either is the same.
-         */
-        async configuration(
-            repository: RepositoryRef,
-            source?: ConfigSource,
-        ): Promise<RepositoryConfig | null> {
+        /** A read, never a decision: a rejected file and a failed read both end the caller's pass. */
+        async configuration(): Promise<ConfigurationRead> {
+            let loaded: Awaited<ReturnType<typeof loadConfig>>;
             try {
-                const loaded = await loadConfig(source ?? lane(repository).configSource);
-                if (loaded.result.ok) return loaded.result.config;
-                log({
-                    event: "configurationUnavailable",
-                    reason: "rejected",
-                    detail: loaded.result.errors
-                        .map((error) => `${error.code}: ${error.message}`)
-                        .join("; "),
-                });
-                return null;
+                loaded = await loadConfig();
             } catch (error) {
-                log({
-                    event: "configurationUnavailable",
-                    reason: "unreadable",
-                    detail: error instanceof Error ? error.message : String(error),
-                });
-                return null;
+                return unavailable(
+                    "unreadable",
+                    error instanceof Error ? error.message : String(error),
+                );
             }
+            if (loaded.result.ok) return { ok: true, config: loaded.result.config };
+            return unavailable(
+                "rejected",
+                loaded.result.errors.map((error) => `${error.code}: ${error.message}`).join("; "),
+            );
         },
     };
 }

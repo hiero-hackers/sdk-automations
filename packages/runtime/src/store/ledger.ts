@@ -1,11 +1,10 @@
 /**
  * The run's ledger: an effect's facts and each pass's decisions, appended in memory
- * and folded on demand (D161, D163). Nothing here outlives the run that built it (D257).
+ * (D161, D163). Nothing here outlives the run that built it (D257).
  */
 
 import type { ItemRef, RepositoryRef } from "@hiero-hackers/automation-core";
-import type { Decision, Fact, LandedWrite, LedgerState, StoredWarning } from "./facts.js";
-import { fold } from "./fold.js";
+import type { Decision, Fact, LandedWrite, StoredWarning } from "./facts.js";
 import { assertNonEmpty, assertUtcInstant } from "./guards.js";
 
 /** Whether a row is about this item of this repository (D169). */
@@ -47,13 +46,9 @@ export class Ledger {
         this.facts.push(fact);
     }
 
-    /** One effect's facts in ledger order — the fold's input, and the operator's. */
+    /** One effect's facts in ledger order — the fold's input. */
     factsOf(effectId: string): Fact[] {
         return this.facts.filter((fact) => fact.effectId === effectId);
-    }
-
-    stateOf(effectId: string, planLength: number): LedgerState {
-        return fold(this.factsOf(effectId), planLength);
     }
 
     /** Every effect with a fact on one item, oldest first — where an explanation starts (D163). */

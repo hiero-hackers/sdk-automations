@@ -1,7 +1,6 @@
-/** Taking one person off an item at their own request: the plan, its row, and the assignee read that proves it. */
+/** Taking one person off an item at their own request: the plan, and the assignee read that proves it. */
 
 import { planWithNotice, type OperationHandler } from "./handler.js";
-import { text } from "./row.js";
 
 export const unassign: OperationHandler<"unassign"> = {
     verbs: ["unassign"],
@@ -14,13 +13,6 @@ export const unassign: OperationHandler<"unassign"> = {
             { verb: "unassign", login: effect.intent.desired.login },
             effect.intent.desired.notice?.body ?? null,
         ),
-
-    serialize: (call) => ({ verb: call.verb, login: call.login }),
-
-    parse(row) {
-        const login = text(row, "login");
-        return login === null ? null : { verb: "unassign", login };
-    },
 
     /** The release endpoint, one named login, so the other assignees stay where they are (D63, 6.10, 6.16). */
     send: async (call, pass) =>

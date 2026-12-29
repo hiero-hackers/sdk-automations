@@ -69,10 +69,10 @@ async function journey(capability: EngineCapability, name: string): Promise<Row[
         capabilities: [capability],
     });
     expect(outcome.exitCode, `${capability.declaration.name} × ${name} exit`).toBe(0);
-    expect(
-        outcome.events.find((event) => event.event === "deliveryCompleted"),
-        `${capability.declaration.name} × ${name} completed`,
-    ).toMatchObject({ kind: "decision" });
+    expect(outcome, `${capability.declaration.name} × ${name} completed`).toMatchObject({
+        undecided: null,
+        failure: null,
+    });
     expect(outcome.items).toContainEqual(item);
     return store.ledger
         .decisionsOn(repository, item)

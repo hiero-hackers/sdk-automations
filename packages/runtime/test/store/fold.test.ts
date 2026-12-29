@@ -37,7 +37,7 @@ const factAt = (seq: number, kind: FactKind): Fact => ({
     login: null,
     code: null,
     detail: null,
-    payload: kind === "sent" ? `{"seq":${String(seq)}}` : null,
+    payload: null,
 });
 
 /** The facts one legal run appends: a send, then how it closed, seq by seq. */
@@ -188,13 +188,8 @@ describe("the states the table names", () => {
         expect(fold([factAt(0, "warned")], 2)).toEqual({ kind: "neverStarted" });
     });
 
-    it("says open while a send has not closed, with the call's bytes", () => {
-        expect(fold([factAt(1, "sent")], 2)).toEqual({
-            kind: "open",
-            seq: 1,
-            payload: '{"seq":1}',
-            attempts: 1,
-        });
+    it("says open while a send has not closed", () => {
+        expect(fold([factAt(1, "sent")], 2)).toEqual({ kind: "open", seq: 1, attempts: 1 });
     });
 
     it("says resumable when the plan has more calls to make", () => {

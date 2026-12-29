@@ -9,11 +9,9 @@
  * write that dies mid-call — is set on `faults` by the test that needs it, so
  * the kindness is visible one line above the assertion.
  *
- * `faults.crashOn` is what places a crash inside a named window. A throw
- * BEFORE the world changes is a process that died between journalling and
- * GitHub; a throw AFTER it changed is one that died between GitHub and the
- * acknowledgement. Those are the two halves the recovery loop has to tell
- * apart, and nothing else in this repository can produce them.
+ * `faults.crashOn` throws out of a write AFTER the world changed: a run that
+ * died between GitHub and the acknowledgement, which the next run meets with
+ * an empty ledger.
  */
 
 import {
@@ -424,8 +422,8 @@ export interface FakeWorld {
 
 /** Where a test bends the fake, and how. */
 export interface Faults {
-    /** Throw out of a write, before or after it changes the world. */
-    crashOn: { readonly verb: string; readonly when: "beforeSend" | "afterSend" } | null;
+    /** Throw out of this write once it has changed the world. */
+    crashOn: string | null;
     /** Answers handed to the next writes instead of performing them. */
     scripted: WriteResult[];
     /** The item read refuses. */
@@ -508,17 +506,12 @@ export function fakeGitHub(initial: Partial<FakeWorld> = {}): FakeGitHub {
         allowance?: Allowance,
     ): WriteResult => {
         calls.push(`${verb} ${argument}`);
-        if (faults.crashOn?.verb === verb && faults.crashOn.when === "beforeSend") {
-            throw new Error(`crash before ${verb}`);
-        }
         const scripted = faults.scripted.shift();
         const answer = scripted ?? change();
         if (allowance !== undefined && answer.outcome !== "unsupported") {
             (allowance as Spending).charge("mutations");
         }
-        if (faults.crashOn?.verb === verb && faults.crashOn.when === "afterSend") {
-            throw new Error(`crash after ${verb}`);
-        }
+        if (faults.crashOn === verb) throw new Error(`crash after ${verb}`);
         if (faults.itemReadFailsAfterSend) faults.itemReadFails = true;
         return answer;
     };
