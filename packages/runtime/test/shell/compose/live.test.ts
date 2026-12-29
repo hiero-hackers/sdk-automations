@@ -63,9 +63,7 @@ function live(writes = false) {
         },
         identity: { appId: "15368", botLogin: "github-actions[bot]" },
         writes,
-        killSwitchActive: false,
         clock: () => new Date("2026-09-15T10:00:00.000Z"),
-        contentCreationHourly: null,
         knownCapabilities: [],
         ownWrites: () => () => [],
         log: () => {},
@@ -178,6 +176,13 @@ describe("the apply-time externals", () => {
 
         expect(await withCause.latestHumanChangeAt(item)).toBeNull();
         expect(await without.latestHumanChangeAt(item)).toEqual(new Date(LABELED));
+    });
+
+    it("carries no kill switch of the run's own", async () => {
+        openedWithLabel();
+        const writePath = live(true).seamsFor(REPOSITORY).writePath!;
+
+        expect((await writePath.externals()).killSwitchActive).toBe(false);
     });
 
     it("excludes a label delivery's own label, so it cannot veto the release it asks for", async () => {

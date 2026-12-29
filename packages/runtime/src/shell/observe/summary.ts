@@ -10,7 +10,7 @@ import type { RunOutcome } from "../compose/action/run.js";
 import { EXEMPTED } from "../decide/decisions.js";
 import type { EffectOutcome, EffectOutcomeName } from "../effects.js";
 import type { ShellEvent } from "../log.js";
-import { standing } from "./explain.js";
+import { standing } from "./standing.js";
 import type { Decision, Store } from "../../store/index.js";
 
 /** What names the run in its heading. */
@@ -59,7 +59,6 @@ function failures(events: readonly ShellEvent[]): ShellEvent[] {
     return events.filter(
         (event) =>
             event.event === "deliveryAttemptFailed" ||
-            event.event === "deliveryDeadLettered" ||
             event.event === "sweepFailed" ||
             (event.event === "configurationUnavailable" && event.reason === "unreadable") ||
             (event.event === "deliveryCompleted" && event.kind === "repositoryMismatch"),

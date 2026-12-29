@@ -16,7 +16,6 @@ import {
     type ActionRun,
 } from "../../../src/shell/compose/action/inputs.js";
 import { runAction, runStore } from "../../../src/shell/compose/action/run.js";
-import { explainItem } from "../../../src/shell/observe/explain.js";
 import type { ShellEvent } from "../../../src/shell/log.js";
 import { scriptedGitHub } from "./scripted-github.js";
 
@@ -154,7 +153,6 @@ describe("the API origin", () => {
             log: () => undefined,
             capabilities: CAPABILITIES,
         });
-        store.close();
         expect(outcome.exitCode).toBe(0);
         expect([...origins]).toEqual(["http://127.0.0.1:4010"]);
     });
@@ -286,8 +284,6 @@ describe("one run", () => {
         const rows = store.ledger.decisionsOn(REPOSITORY, { kind: "issue", number: 37 });
         // Two dry-run effects, each explained, would apply, and recorded only.
         expect(rows.filter((row) => row.code === "modeRecordsOnly")).toHaveLength(2);
-        expect(explainItem(store, REPOSITORY, { kind: "issue", number: 37 }).found).toBe(true);
-        store.close();
     });
 
     it("decides with nothing enabled when the repository has no configuration file, and says so", async () => {
@@ -304,7 +300,6 @@ describe("one run", () => {
             kind: "decision",
         });
         expect(store.ledger.decisionsOn(REPOSITORY, { kind: "issue", number: 37 })).toEqual([]);
-        store.close();
     });
 
     it("decides an active repository as dry-run while writes are not armed", async () => {
@@ -320,7 +315,6 @@ describe("one run", () => {
         expect(outcome.modeLowered).toBe(true);
         expect(outcome.effects).toEqual([]);
         expect(store.ledger.decisionsOn(REPOSITORY, { kind: "issue", number: 37 })).not.toEqual([]);
-        store.close();
     });
 
     it("lowers a block's stated active with the file while writes are not armed", async () => {
@@ -341,7 +335,6 @@ describe("one run", () => {
             .decisionsOn(REPOSITORY, { kind: "issue", number: 37 })
             .map((row) => row.code);
         expect(codes.filter((code) => code === "wouldApply")).toHaveLength(2);
-        store.close();
     });
 
     it("lowers nothing while writes are not armed, when every block is held back already", async () => {
@@ -358,7 +351,6 @@ describe("one run", () => {
         });
         expect(outcome.modeLowered).toBe(false);
         expect(outcome.effects).toEqual([]);
-        store.close();
     });
 
     it("hands the applier the capability that inherits active, and rehearses the one its block holds back", async () => {
@@ -381,7 +373,6 @@ describe("one run", () => {
         expect(
             rows.filter((row) => row.code === "wouldApply").map((row) => row.capability),
         ).toEqual(["configReport"]);
-        store.close();
     });
 
     it("exits non-zero when the payload names a repository this workflow does not run in", async () => {
@@ -397,7 +388,6 @@ describe("one run", () => {
         expect(outcome.events.find((event) => event.event === "deliveryCompleted")).toMatchObject({
             kind: "repositoryMismatch",
         });
-        store.close();
     });
 
     it("exits non-zero on a payload that is not JSON, and names no item", async () => {
@@ -411,7 +401,6 @@ describe("one run", () => {
         });
         expect(outcome.exitCode).toBe(1);
         expect(outcome.items).toEqual([]);
-        store.close();
     });
 
     /** The one place the hosted store was load-bearing across runs (D226). */
@@ -490,7 +479,6 @@ mappings:
         expect(outcome.kind).toBe("sweep");
         expect(outcome.exitCode).toBe(0);
         expect(store.ledger.warningFor("planted")?.warnedAt).toBe("2026-09-14T12:00:00.000Z");
-        store.close();
     });
 
     it("is idle on the schedule when the configuration cannot be read as one", async () => {
@@ -506,7 +494,6 @@ mappings:
         expect(outcome.events).toContainEqual(
             expect.objectContaining({ event: "configurationUnavailable", reason: "rejected" }),
         );
-        store.close();
     });
 
     it("exits non-zero on the schedule when the configuration could not be read at all", async () => {
@@ -522,7 +509,6 @@ mappings:
         expect(outcome.events).toContainEqual(
             expect.objectContaining({ event: "configurationUnavailable", reason: "unreadable" }),
         );
-        store.close();
     });
 
     it("runs on its own clock and logger when the entry point passes none", async () => {
@@ -540,11 +526,10 @@ mappings:
                 store,
             });
             expect(outcome.exitCode).toBe(0);
-            expect(written.some((line) => line.includes('"event":"deliveryAccepted"'))).toBe(true);
+            expect(written.some((line) => line.includes('"event":"deliveryCompleted"'))).toBe(true);
         } finally {
             stdout.mockRestore();
             stderr.mockRestore();
-            store.close();
         }
     });
 
@@ -562,7 +547,6 @@ mappings:
         expect(outcome.exitCode).toBe(0);
         expect(kinds(outcome.events)).toContain("deliveryCompleted");
         expect(outcome.effects).toEqual([]);
-        store.close();
     });
 
     it("fires the sweep on the schedule when a scheduled capability is enabled", async () => {
@@ -577,7 +561,6 @@ mappings:
         expect(outcome.kind).toBe("sweep");
         expect(outcome.exitCode).toBe(0);
         expect(kinds(outcome.events)).toContain("sweepFinished");
-        store.close();
     });
 
     /** The sweep is what reaches a pull request whose events GitHub never starts a run for (D256). */
@@ -606,7 +589,6 @@ mappings:
                 .filter(({ code }) => code === "wouldApply")
                 .map(({ capability }) => capability),
         ).toEqual(["configReport"]);
-        store.close();
     });
 
     /** The sweep is read first; the two reads about the runs come last, from the same allowance. */
@@ -627,7 +609,6 @@ mappings:
         expect(
             github.calls.slice(-2).map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, "")),
         ).toEqual(["", "/actions/workflows/refused.yml/runs"]);
-        store.close();
     });
 
     it("leaves a public repository's pull-request runs unconfirmed where it may not read them", async () => {
@@ -640,7 +621,6 @@ mappings:
             log: () => undefined,
         });
         expect(outcome.pullRequestEvents).toBe("unconfirmed");
-        store.close();
     });
 
     it("asks nothing about pull-request runs when no enabled capability hears a pull request", async () => {
@@ -655,7 +635,6 @@ mappings:
         expect(outcome.kind).toBe("sweep");
         expect(outcome.pullRequestEvents).toBeNull();
         expect(github.calls.map(({ path }) => path)).not.toContain("/repos/scrubbed-1/scrubbed-2");
-        store.close();
     });
 
     it("is idle on the schedule when nothing asks to be swept", async () => {
@@ -670,6 +649,5 @@ mappings:
         expect(outcome.kind).toBe("idle");
         expect(outcome.exitCode).toBe(0);
         expect(kinds(outcome.events)).not.toContain("sweepClaimed");
-        store.close();
     });
 });

@@ -40,10 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 24 is the LTS floor we support; 26 is the newest Node major.
-        # The matrix is not ceremony: `packages/runtime/src/store/` uses `node:sqlite`, which is
-        # still experimental and still emits a warning on 24 — an API that
-        # can change between majors is one worth testing on both.
+        # 24 is the LTS floor we support and the runtime the Action runs on; 26 is the newest Node major.
         node: [24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

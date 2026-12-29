@@ -1,16 +1,9 @@
 /**
  * GitHub's permission strings as a shape — `scope:level`, never which ones we ask for.
- * A validated template type, so the platform needs no edit when GitHub adds a scope.
+ * A template type, so the platform needs no edit when GitHub adds a scope.
  */
 
 export type PermissionGrant = `${string}:${"read" | "write"}`;
-
-const PERMISSION_PATTERN = /^[a-z][a-z_]*:(read|write)$/;
-
-/** Runtime check for a value that arrives as an ordinary string. */
-export function isPermissionGrant(value: string): value is PermissionGrant {
-    return PERMISSION_PATTERN.test(value);
-}
 
 const READ_SUFFIX = ":read";
 

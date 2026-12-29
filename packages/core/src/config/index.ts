@@ -33,5 +33,5 @@ export { anyCapabilityActive, loweredTo, effectiveMode, type EffectiveMode } fro
 export { sinceStart } from "./sections.js";
 export { parseConfigDocument } from "./document.js";
 export { commandInComment } from "./commands.js";
-export { labelKey, meaningOfLabel, meaningsOfLabels, skillsOfLabels } from "./labels.js";
+export { labelKey, meaningsOfLabels, skillsOfLabels } from "./labels.js";
 export { DEFAULT_LABEL_MAPPINGS, LABEL_DEFAULTS, type LabelDefault } from "./label-defaults.js";

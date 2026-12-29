@@ -28,12 +28,12 @@ describe("one line per event", () => {
     it("carries the instant, the name and the event's own fields", () => {
         const { out, err, log } = collecting();
 
-        log({ event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" });
+        log({ event: "deliveryCompleted", deliveryId: "guid-1", kind: "decision" });
 
         expect(err).toEqual([]);
         expect(out).toEqual([
-            '{"at":"2026-08-07T10:00:00.000Z","event":"deliveryAccepted",' +
-                '"deliveryId":"guid-1","eventName":"issues"}\n',
+            '{"at":"2026-08-07T10:00:00.000Z","event":"deliveryCompleted",' +
+                '"deliveryId":"guid-1","kind":"decision"}\n',
         ]);
     });
 
@@ -44,8 +44,12 @@ describe("one line per event", () => {
     it("ends every line, and starts no second one", () => {
         const { out, err, log } = collecting();
 
-        log({ event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" });
-        log({ event: "deliveryClaimed", deliveryId: "guid-1", eventName: "issues", attempts: 0 });
+        log({ event: "deliveryCompleted", deliveryId: "guid-1", kind: "decision" });
+        log({
+            event: "sweepClaimed",
+            scheduleId: "sweep:owner/repo",
+            dueAt: "2026-08-07T10:00:00.000Z",
+        });
         log({ event: "sweepFailed", detail: "Error: nope\n    at somewhere" });
 
         expect(out).toHaveLength(2);
@@ -60,17 +64,17 @@ describe("one line per event", () => {
         const { out, err, log } = collecting();
 
         log({ event: "sweepFailed", detail: "the store is closed" });
-        log({ event: "deliveryDeadLettered", deliveryId: "guid-1", attempts: 5 });
+        log({ event: "deliveryAttemptFailed", deliveryId: "guid-1", detail: "a failed read" });
         log({ event: "configurationUnavailable", reason: "unreadable", detail: "a failed read" });
-        log({ event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" });
+        log({ event: "deliveryCompleted", deliveryId: "guid-1", kind: "decision" });
 
         expect(err.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual([
             "sweepFailed",
-            "deliveryDeadLettered",
+            "deliveryAttemptFailed",
             "configurationUnavailable",
         ]);
         expect(out.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual([
-            "deliveryAccepted",
+            "deliveryCompleted",
         ]);
     });
 });
@@ -89,19 +93,6 @@ const ROUTING: Record<
     ShellEvent["event"],
     { readonly event: ShellEvent; readonly problem: boolean }
 > = {
-    deliveryAccepted: {
-        event: { event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" },
-        problem: false,
-    },
-    deliveryClaimed: {
-        event: {
-            event: "deliveryClaimed",
-            deliveryId: "guid-1",
-            eventName: "issues",
-            attempts: 0,
-        },
-        problem: false,
-    },
     deliveryCompleted: {
         event: { event: "deliveryCompleted", deliveryId: "guid-1", kind: "decision" },
         problem: false,
@@ -110,16 +101,8 @@ const ROUTING: Record<
         event: {
             event: "deliveryAttemptFailed",
             deliveryId: "guid-1",
-            disposition: "retryScheduled",
-            attempts: 1,
-            maxAttempts: 5,
-            retryNotBefore: "2026-08-07T10:00:30.000Z",
             detail: "live externals unavailable",
         },
-        problem: true,
-    },
-    deliveryDeadLettered: {
-        event: { event: "deliveryDeadLettered", deliveryId: "guid-1", attempts: 5 },
         problem: true,
     },
     orderingUnknown: {
@@ -176,10 +159,6 @@ const ROUTING: Record<
         },
         problem: false,
     },
-    sweepPruned: {
-        event: { event: "sweepPruned", deliveries: 1, effects: 2, decisions: 3 },
-        problem: false,
-    },
     sweepFinished: {
         event: {
             event: "sweepFinished",
@@ -194,7 +173,6 @@ const ROUTING: Record<
             reused: 0,
             spent: { core: 14, graphql: 1, mutations: 2 },
             deferred: false,
-            nextDueAt: "2026-09-10T10:00:00.000Z",
         },
         problem: false,
     },
@@ -234,7 +212,7 @@ describe("with no sinks injected", () => {
             });
         try {
             const log = createLogger();
-            log({ event: "deliveryAccepted", deliveryId: "guid-1", eventName: "issues" });
+            log({ event: "deliveryCompleted", deliveryId: "guid-1", kind: "decision" });
             log({ event: "sweepFailed", detail: "the store is closed" });
         } finally {
             stdout.mockRestore();
@@ -242,7 +220,7 @@ describe("with no sinks injected", () => {
         }
 
         expect(out.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual([
-            "deliveryAccepted",
+            "deliveryCompleted",
         ]);
         expect(err.map((line) => (JSON.parse(line) as ShellEvent).event)).toEqual(["sweepFailed"]);
         // The instant comes from the real clock when none was injected.
@@ -308,9 +286,9 @@ describe("a diagnostic that cannot change what it observes", () => {
         });
         const working = contained((event) => seen.push(event));
         const event: ShellEvent = {
-            event: "deliveryAccepted",
+            event: "deliveryCompleted",
             deliveryId: "guid-1",
-            eventName: "issues",
+            kind: "decision",
         };
 
         expect(() => broken(event)).not.toThrow();

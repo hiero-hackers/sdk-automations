@@ -20,7 +20,6 @@ import {
     type ActionRun,
 } from "../../../src/shell/compose/action/inputs.js";
 import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.js";
-import { explainItem } from "../../../src/shell/observe/explain.js";
 import {
     annotations,
     appendSummary,
@@ -85,7 +84,6 @@ describe("the job summary", () => {
         expect(text).not.toContain("dry-run because");
         expect(text).not.toContain("Items decided with no rows");
         expect(annotations(outcome)).toEqual([]);
-        store.close();
     });
 
     it("counts the items since left alone, per capability, and says nothing without since", async () => {
@@ -99,11 +97,9 @@ describe("the job summary", () => {
         expect(rowLines(held.store, run.repository, held.outcome).join("\n")).toContain(
             '"code":"beforeSince"',
         );
-        held.store.close();
 
         const open = await decided(run, "dry-run");
         expect(renderSummary(open.store, run, open.outcome)).not.toContain("left alone");
-        open.store.close();
     });
 
     it("lists an item since held back only in part, and counts the rest by capability", () => {
@@ -151,7 +147,6 @@ describe("the job summary", () => {
         expect(text).toContain("### pullRequest#3");
         expect(text.match(/beforeSince/g)).toHaveLength(1);
         expect(text).toContain("Items decided with no rows: 1.");
-        store.close();
     });
 
     it("says active was decided as dry-run when writes were not armed", async () => {
@@ -162,7 +157,6 @@ describe("the job summary", () => {
         expect(text).toContain("did not arm writes");
         expect(annotations(outcome)[0]).toMatch(/^::notice::/);
         expect(annotations(outcome)).toHaveLength(1);
-        store.close();
     });
 
     it("says pull-request runs are refused, as a warning, and only notes them where unconfirmed", () => {
@@ -191,7 +185,6 @@ describe("the job summary", () => {
             expect.stringMatching(/^::warning::GitHub is refusing this workflow's/),
         ]);
         expect(annotations(swept("unconfirmed"))).toEqual([]);
-        store.close();
     });
 
     it("lists a capability's skip as one info row carrying its reason and lines", async () => {
@@ -216,10 +209,9 @@ describe("the job summary", () => {
         );
         expect(text.match(/\| triageQueue \|/g)).toHaveLength(1);
         const item = { kind: "issue", number: 37 } as const;
-        expect(explainItem(store, run.repository, item).lines).toContainEqual(
-            expect.stringContaining("capabilitySkipped"),
+        expect(store.ledger.decisionsOn(run.repository, item).map(({ code }) => code)).toContain(
+            "capabilitySkipped",
         );
-        store.close();
     });
 
     it("gathers every exemption into one table naming the item and the rule", async () => {
@@ -251,14 +243,12 @@ describe("the job summary", () => {
                 "| issue#37 | triageQueue | Exempt under a rule. (line a) |",
             ].join("\n"),
         );
-        store.close();
     });
 
     it("adds no exemption table when nothing was exempted", async () => {
         const run = runOf();
         const { store, outcome } = await decided(run, "dry-run");
         expect(renderSummary(store, run, outcome)).not.toContain("Left alone by an exemption");
-        store.close();
     });
 
     it("lists a capability that threw as one problem row on its item", async () => {
@@ -283,12 +273,11 @@ describe("the job summary", () => {
         expect(text).toContain(
             '| triageQueue | problem | capabilityFailed | "triageQueue" failed during evaluation: boom |',
         );
-        store.close();
     });
 
     it("carries what became of each effect an armed run applied, and logs only applied or refused", async () => {
         const run = runOf({ armWrites: true });
-        const { store, outcome } = await decided(run, "active");
+        const { outcome } = await decided(run, "active");
         expect(outcome.modeLowered).toBe(false);
         expect(
             outcome.effects.map(({ operation, outcome: fate, code }) => [operation, fate, code]),
@@ -298,7 +287,6 @@ describe("the job summary", () => {
             ["postManagedComment", "retryLater", "writeRetryLater"],
         ]);
         expect(annotations(outcome)).toEqual([]);
-        store.close();
     });
 
     it("closes with the event that made the run exit non-zero", async () => {
@@ -311,7 +299,6 @@ describe("the job summary", () => {
         const lines = annotations(outcome);
         expect(lines).toHaveLength(1);
         expect(lines[0]).toMatch(/^::warning::deliveryCompleted \(repositoryMismatch\)/);
-        store.close();
     });
 });
 
@@ -338,7 +325,6 @@ describe("the machine-readable rows", () => {
                 detail,
             })),
         );
-        store.close();
     });
 
     it("keeps a detail carrying a newline and a pipe on one line, and round-trips it", async () => {
@@ -365,7 +351,6 @@ describe("the machine-readable rows", () => {
             code: "capabilitySkipped",
             detail: "Skipped: a | b. (c\nd)",
         });
-        store.close();
     });
 
     it("prints nothing for a run that decided no item, and an item once however often decided", () => {
@@ -400,7 +385,6 @@ describe("the machine-readable rows", () => {
         expect(rowLines(store, repository, twice)).toEqual([
             `${ROW_MARKER} {"item":{"kind":"pullRequest","number":7},"capability":"prDashboard","verdict":"info","code":"wouldApply","detail":null}`,
         ]);
-        store.close();
     });
 });
 
@@ -450,10 +434,6 @@ describe("appendSummary", () => {
                 {
                     event: "deliveryAttemptFailed",
                     deliveryId: "d",
-                    disposition: "retryScheduled",
-                    attempts: 1,
-                    maxAttempts: 5,
-                    retryNotBefore: null,
                     detail: "GitHub answered 502",
                 },
             ],
@@ -475,7 +455,6 @@ describe("appendSummary", () => {
         expect(annotations(outcome)).toEqual([
             "::warning::deliveryAttemptFailed GitHub answered 502",
         ]);
-        store.close();
     });
 
     it("renders only the items with a row, then counts the rest once", () => {
@@ -513,7 +492,6 @@ describe("appendSummary", () => {
         expect(text.match(/^### .*$/gm)).toEqual(["### issue#5"]);
         expect(text).toContain("| inactivity | info | wouldApply |");
         expect(text).toContain("\nItems decided with no rows: 2.\n");
-        store.close();
     });
 
     it("escapes a cell so no value can close it, and spells an empty one as a dash", () => {
@@ -552,14 +530,13 @@ describe("appendSummary", () => {
         );
         expect(text).toContain("| escaped | info | - | a\\|b\\\\c d |");
         expect(text).toContain("| empty | info | - | - |");
-        store.close();
     });
 
-    it("names a dead-lettered delivery without a detail, in the line and the warning", () => {
+    it("names a failure that carries no detail, in the line and the warning", () => {
         const store = runStore();
         const outcome: RunOutcome = {
             kind: "delivery",
-            events: [{ event: "deliveryDeadLettered", deliveryId: "d", attempts: 5 }],
+            events: [{ event: "deliveryCompleted", deliveryId: "d", kind: "repositoryMismatch" }],
             items: [],
             effects: [],
             modeLowered: false,
@@ -573,9 +550,10 @@ describe("appendSummary", () => {
             { repository, eventName: "issues", runUrl: null },
             outcome,
         );
-        expect(text).toContain("The run exited non-zero: `deliveryDeadLettered`.");
-        expect(annotations(outcome)).toEqual(["::warning::deliveryDeadLettered"]);
-        store.close();
+        expect(text).toContain(
+            "The run exited non-zero: `deliveryCompleted (repositoryMismatch)`.",
+        );
+        expect(annotations(outcome)).toEqual(["::warning::deliveryCompleted (repositoryMismatch)"]);
     });
 
     it("keeps the first line of a failure's detail, leaving the stack to the log", () => {
@@ -586,10 +564,6 @@ describe("appendSummary", () => {
                 {
                     event: "deliveryAttemptFailed",
                     deliveryId: "d",
-                    disposition: "retryScheduled",
-                    maxAttempts: 5,
-                    attempts: 1,
-                    retryNotBefore: "2026-09-15T10:00:30.000Z",
                     detail: "Error: configuration unavailable\n    at loadConfig (action.js:1:1)",
                 },
             ],
@@ -613,7 +587,6 @@ describe("appendSummary", () => {
         expect(annotations(outcome)).toEqual([
             "::warning::deliveryAttemptFailed Error: configuration unavailable",
         ]);
-        store.close();
     });
 
     it("says when no configuration file was found, in a line and a warning", () => {
@@ -638,7 +611,6 @@ describe("appendSummary", () => {
         expect(annotations(outcome)).toEqual([
             "::warning::No `sdk-automations.yml` at the default branch: nothing is enabled, so nothing was decided.",
         ]);
-        store.close();
     });
 
     it("says why a sweep found no configuration, as a line when rejected and a failure when unreadable", () => {
@@ -674,7 +646,6 @@ describe("appendSummary", () => {
         expect(annotations(unreadable)).toEqual([
             "::warning::configurationUnavailable (unreadable) 502",
         ]);
-        store.close();
     });
 
     it("says a sweep could not read the open items, in a line and a warning", () => {
@@ -697,7 +668,6 @@ describe("appendSummary", () => {
         );
         expect(text).toContain("No decision: `sweepUnreadable`, 502.");
         expect(annotations(outcome)).toEqual(["::warning::sweepUnreadable 502"]);
-        store.close();
     });
 
     it("says why a delivery completed with no decision, in a line and a warning", () => {
@@ -732,7 +702,6 @@ describe("appendSummary", () => {
         expect(annotations(outcome)).toEqual([
             "::warning::deliveryCompleted (configRejected) documentUnparseable: unreadable before parsing: not found",
         ]);
-        store.close();
     });
 
     it("closes with no cause when a non-zero run logged none it recognises", () => {
@@ -755,7 +724,6 @@ describe("appendSummary", () => {
         );
         expect(text).toBe("## o/r: schedule (idle)\n\n");
         expect(annotations(outcome)).toEqual([]);
-        store.close();
     });
 
     it("logs one notice per applied effect and one warning per refused, in run order", () => {
@@ -782,7 +750,7 @@ describe("appendSummary", () => {
                     operation: "postManagedComment",
                     code: "writeForbidden",
                 }),
-                effect({ outcome: "already", code: "leaseHeld" }),
+                effect({ outcome: "already" }),
                 effect({}),
                 effect({ outcome: "unknown", code: "postconditionUnconfirmed" }),
             ],
@@ -804,10 +772,6 @@ describe("appendSummary", () => {
                 {
                     event: "deliveryAttemptFailed",
                     deliveryId: "d",
-                    disposition: "retryScheduled",
-                    attempts: 1,
-                    maxAttempts: 5,
-                    retryNotBefore: null,
                     detail: "GitHub answered 502\r100% of the time",
                 },
             ],

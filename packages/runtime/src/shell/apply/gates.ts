@@ -269,7 +269,7 @@ export function createGates(options: GateOptions): Gates {
                 ),
             };
             // The same two gates the decision used (grace.md §2): the record is re-read
-            // here, so a pruned warning or a re-warned repository changes the answer.
+            // here, so a re-warned repository changes the answer.
 
             const verdict =
                 intent.grace === null

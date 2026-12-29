@@ -4,26 +4,10 @@
  * No `level` field and no dependency: `PROBLEM_EVENTS` picks stderr over stdout instead.
  */
 
-import type { ReleaseDeliveryAfterFailureResult } from "../store/index.js";
 import type { Lane, Spent } from "@hiero-hackers/automation-core";
 
-/**
- * Every line the shell may write.
- * `detail` is always prose and the one field no consumer should parse.
- */
+/** Every line the shell may write. `detail` is prose, and the one field no consumer should parse. */
 export type ShellEvent =
-    | {
-          readonly event: "deliveryAccepted";
-          readonly deliveryId: string;
-          readonly eventName: string;
-      }
-    | {
-          readonly event: "deliveryClaimed";
-          readonly deliveryId: string;
-          /** Failures already counted against this delivery; 0 on its first pass. */
-          readonly eventName: string;
-          readonly attempts: number;
-      }
     | {
           readonly event: "deliveryCompleted";
           readonly deliveryId: string;
@@ -34,19 +18,9 @@ export type ShellEvent =
     | {
           readonly event: "deliveryAttemptFailed";
           readonly deliveryId: string;
-          readonly disposition: ReleaseDeliveryAfterFailureResult["outcome"];
-          /** `null` when the claim was already lost, so nothing was counted. */
-          readonly attempts: number | null;
-          readonly maxAttempts: number;
-          readonly retryNotBefore: string | null;
           /** The lane whose allowance refused a read of this pass, where one did (D192). */
           readonly pool?: Lane;
           readonly detail: string;
-      }
-    | {
-          readonly event: "deliveryDeadLettered";
-          readonly deliveryId: string;
-          readonly attempts: number;
       }
     | { readonly event: "orderingUnknown"; readonly deliveryId: string; readonly detail: string }
     | { readonly event: "sweepFailed"; readonly detail: string }
@@ -93,13 +67,6 @@ export type ShellEvent =
           readonly resetAt: string;
       }
     | {
-          /** A firing's retention pass removed something; it says nothing when it removed nothing. */
-          readonly event: "sweepPruned";
-          readonly deliveries: number;
-          readonly effects: number;
-          readonly decisions: number;
-      }
-    | {
           readonly event: "sweepFinished";
           readonly scheduleId: string;
           /** Open items the list held; `decided` says how many of them this firing answered. */
@@ -119,9 +86,8 @@ export type ShellEvent =
           readonly reused: number;
           /** What this firing spent of the allowance, per lane (D192). */
           readonly spent: Spent;
-          /** This repository was left untouched for the next tick: the allowance was spent. */
+          /** This repository was left untouched for the next firing: the allowance was spent. */
           readonly deferred: boolean;
-          readonly nextDueAt: string;
       };
 
 /** Say one thing. The seam every shell component is handed. */
@@ -130,7 +96,6 @@ export type Log = (event: ShellEvent) => void;
 /** The events an operator is meant to notice; everything else goes to stdout. */
 const PROBLEM_EVENTS: ReadonlySet<ShellEvent["event"]> = new Set([
     "deliveryAttemptFailed",
-    "deliveryDeadLettered",
     "orderingUnknown",
     "sweepFailed",
     "configurationUnavailable",
@@ -152,10 +117,7 @@ export function detailOf(error: unknown): string {
     }
 }
 
-/**
- * A log that cannot change what it observes.
- * Called from `catch` blocks and timer callbacks, where a throw would become the failure.
- */
+/** A log that cannot change what it observes: in a `catch` block its throw would become the failure. */
 export function contained(log: Log): Log {
     return (event) => {
         try {

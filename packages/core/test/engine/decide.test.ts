@@ -20,7 +20,6 @@ import {
     MANAGED_MARKER_PREFIX,
     managedMarkerPayload,
     matchesManagedComment,
-    problems,
     toEngine,
     UNREAD,
     type AnyIntent,
@@ -28,11 +27,17 @@ import {
     type ClosureReason,
     type EngineCapability,
     type Externals,
+    type Finding,
     type Intent,
     type IssueFacts,
+    type Report,
     type RepositoryConfig,
 } from "../../src/index.js";
 import { configWith, triageConfig } from "../config/builders.js";
+
+/** The findings a maintainer must act on. */
+const problems = (report: Report): readonly Finding[] =>
+    report.findings.filter((found) => found.severity === "problem");
 import { sweptIssue, sweptPullRequest } from "../../src/author/testing.js";
 
 const payload = (name: string): unknown => capture(name).json();

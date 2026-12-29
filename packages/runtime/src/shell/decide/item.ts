@@ -1,7 +1,6 @@
 /**
  * The one box both lanes call (D172): one item decided, applied where the mode allows,
- * and written down as decision rows. It is not a lane — nothing here claims, retries,
- * completes or schedules, and the caller keeps whatever durable row it holds.
+ * and written down as decision rows. It is not a lane: nothing here retries or schedules.
  */
 
 import {

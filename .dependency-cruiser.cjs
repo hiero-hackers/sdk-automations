@@ -69,8 +69,8 @@ module.exports = {
                 "core's central claim is that decide() does no I/O, and capabilities live behind the " +
                 "same boundary: externals arrive as data and lookups, never as sockets, files " +
                 "or timers. The claim rested on review alone; this rule mechanizes it. " +
-                "node:crypto is the one argued exception (HMAC verification and content-hash " +
-                "revisions, argued in-file at both import sites).",
+                "node:crypto is the one argued exception (content hashes only: the " +
+                "configuration's revision and a managed comment's key).",
             from: { path: `${P}(?:core|capabilities)/src/` },
             to: {
                 dependencyTypes: ["core"],

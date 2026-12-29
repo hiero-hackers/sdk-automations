@@ -2,8 +2,8 @@
  * The column a stored read is written to and read back from: every group of
  * both kinds through the round trip, the sentinel included, bytes nobody can
  * read answering nothing, and whether a read still answers what a repository
- * needs. The rule that decides when one is reused is the driver's, in
- * `sweep.test.ts`.
+ * needs, then where a run keeps them. The rule that decides when one is reused
+ * is the driver's, in `sweep.test.ts`.
  */
 
 import { describe, expect, it } from "vitest";
@@ -12,6 +12,8 @@ import {
     decodeSnapshot,
     encodeSnapshot,
     snapshotAnswers,
+    storedReads,
+    type ItemSnapshot,
     type SnapshotFacts,
 } from "../../src/store/snapshots.js";
 
@@ -114,6 +116,7 @@ describe("bytes no read wrote", () => {
         ["not JSON at all", "{"],
         ["not an object", "[1, 2]"],
         ["a kind nobody reads", '{"kind":"discussion","groups":[]}'],
+        ["a kind nobody reads that closes a list", '{"kind":"discussion","groups":[],"closes":[]}'],
         ["a group name nobody declares", '{"kind":"issue","groups":["mood"],"assignees":[]}'],
         ["groups that are not a list", '{"kind":"issue","groups":"assignees","assignees":[]}'],
         ["a clock with no login", '{"kind":"issue","groups":[],"assignees":[{"assignedAt":"x"}]}'],
@@ -156,6 +159,8 @@ describe("bytes no read wrote", () => {
             },
         ],
         ["a readiness that is not a flag", { readiness: { draft: "no" } }],
+        ["a closing reference that is not a record", { closes: [5] }],
+        ["a closing reference that is nothing", { closes: [null] }],
         ["a closing reference with no number", { closes: [{ kind: "issue" }] }],
         ["a closing reference with no kind", { closes: [{ number: 7 }] }],
         [
@@ -252,5 +257,56 @@ describe("whether a stored read still answers", () => {
 
     it("keeps answering when a group nobody needs went unread", () => {
         expect(snapshotAnswers({ ...ISSUE_READ, groups: [], assignees: UNREAD }, [])).toBe(true);
+    });
+});
+
+describe("the reads a run holds", () => {
+    const read = (number: number, facts = "{}"): ItemSnapshot => ({
+        item: { kind: "issue", number },
+        updatedAt: "2026-09-12T09:00:00.000Z",
+        readAt: "2026-09-12T10:00:00.000Z",
+        facts,
+    });
+
+    it("holds nothing when built", () => {
+        expect(storedReads().snapshotOf(ISSUE)).toBeNull();
+    });
+
+    it("reads back one item's stored read, and nothing for an item without one", () => {
+        const reads = storedReads();
+
+        reads.putSnapshot(read(12));
+
+        expect(reads.snapshotOf(ISSUE)).toEqual(read(12));
+        expect(reads.snapshotOf({ kind: "issue", number: 13 })).toBeNull();
+        // The number alone is not the key: a pull request is another item.
+        expect(reads.snapshotOf({ kind: "pullRequest", number: 12 })).toBeNull();
+    });
+
+    it("replaces the read it held for an item", () => {
+        const reads = storedReads();
+
+        reads.putSnapshot(read(12, "first"));
+        reads.putSnapshot(read(12, "second"));
+
+        expect(reads.snapshotOf(ISSUE)?.facts).toBe("second");
+    });
+
+    it("drops every read of an item the list no longer carries, and no other", () => {
+        const reads = storedReads();
+        for (const number of [11, 12, 13]) reads.putSnapshot(read(number));
+
+        reads.dropSnapshotsNotIn([12]);
+
+        expect(reads.snapshotOf({ kind: "issue", number: 11 })).toBeNull();
+        expect(reads.snapshotOf(ISSUE)).toEqual(read(12));
+        expect(reads.snapshotOf({ kind: "issue", number: 13 })).toBeNull();
+    });
+
+    it("keeps to itself: two holders share nothing", () => {
+        const one = storedReads();
+        one.putSnapshot(read(12));
+
+        expect(storedReads().snapshotOf(ISSUE)).toBeNull();
     });
 });

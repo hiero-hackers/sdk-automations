@@ -59,9 +59,8 @@ your file has to move.
 
 | Code | In plain terms |
 |---|---|
-| `leaseHeld` | A live worker holds this effect's lease, so this pass did nothing; the next one asks again |
 | `sweepRequestCap` | The run's allowance for one of GitHub's pools — the detail names which — was spent, so the act was held back until that window resets |
-| `sweepWriteCap` | This tick had spent the writes one sweep may send, so the act was held back; the next tick decides it again |
+| `sweepWriteCap` | This run had spent the writes one sweep may send, so the act was held back; the next scheduled run decides it again |
 | `rowUnreadable` | The ledger's bytes for this call could not be read, so the call is closed and nothing was resent |
 | `ledgerInconsistent` | The ledger holds a history the App cannot read as one effect; clearing it is a person's job |
 | `configurationChanged` | Your `sdk-automations.yml` changed after this effect started, so nothing more was sent under the file it began under |

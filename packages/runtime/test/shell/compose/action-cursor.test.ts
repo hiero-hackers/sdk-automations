@@ -50,17 +50,13 @@ async function sweepOnce(resumeAfter: number | null, stopShort = false): Promise
     scriptedGitHub({ now: () => START, config: () => configFor("inactivity") });
     if (stopShort) limitedToFirstItem();
     const store = runStore();
-    try {
-        return await runAction(scheduledRun(), {
-            payload: Buffer.from("{}"),
-            store,
-            clock: () => START,
-            log: () => undefined,
-            resumeAfter,
-        });
-    } finally {
-        store.close();
-    }
+    return await runAction(scheduledRun(), {
+        payload: Buffer.from("{}"),
+        store,
+        clock: () => START,
+        log: () => undefined,
+        resumeAfter,
+    });
 }
 
 /** The cursor one run leaves, through the file as the workflow carries it. */

@@ -1,7 +1,7 @@
 /**
- * What one item's read left behind, and the row it becomes: instants as ISO
- * strings, an unread group as the sentinel (D193). Nothing here throws — bytes
- * that are not this file's own decode to `null`, and the read rewrites them.
+ * What one item's read left behind, the text it is kept as, and where a run keeps
+ * it: instants as ISO strings, an unread group as the sentinel (D193). Nothing here
+ * throws — bytes that are not this file's own decode to `null`, and the read rewrites them.
  */
 
 import {
@@ -14,7 +14,6 @@ import {
     type FactKind,
     type ItemRef,
     type KeptGroups,
-    type RepositoryRef,
     type Unread,
 } from "@hiero-hackers/automation-core";
 
@@ -34,7 +33,7 @@ export type SnapshotFacts = { readonly groups: readonly FactGroup[] } & (
     | ({ readonly kind: "pullRequest" } & StoredPullRequestFacts)
 );
 
-/** One `item_snapshot` row: the read, and the two instants the reuse rule compares. */
+/** One stored read, and the two instants the reuse rule compares. */
 export interface ItemSnapshot {
     readonly item: ItemRef;
     /** The open-item list's own field at that read. */
@@ -44,24 +43,47 @@ export interface ItemSnapshot {
     readonly facts: string;
 }
 
-/** How many reads one repository holds, and the oldest of them (D168, D193). */
-export interface SnapshotStanding {
-    readonly repository: RepositoryRef;
-    readonly count: number;
-    readonly oldest: string;
+// ─── Where a run keeps them ──────────────────────────────────────────
+
+/** One repository's stored reads, as the sweep asks for them (D193). */
+export interface StoredReads {
+    snapshotOf(item: ItemRef): ItemSnapshot | null;
+    /** Write one item's read, replacing whatever stood for it. */
+    putSnapshot(snapshot: ItemSnapshot): void;
+    /** Drop every read of an item `numbers` does not carry. Only a COMPLETE list may say so. */
+    dropSnapshotsNotIn(numbers: readonly number[]): void;
+}
+
+const keyOf = (item: ItemRef): string => `${item.kind}#${String(item.number)}`;
+
+/** Stored reads held in memory: empty when built, and gone with whoever holds them. */
+export function storedReads(): StoredReads {
+    const held = new Map<string, ItemSnapshot>();
+    return {
+        snapshotOf: (item) => held.get(keyOf(item)) ?? null,
+        putSnapshot: (snapshot) => void held.set(keyOf(snapshot.item), snapshot),
+        dropSnapshotsNotIn(numbers) {
+            const listed = new Set(numbers);
+            for (const [key, { item }] of held) {
+                if (!listed.has(item.number)) held.delete(key);
+            }
+        },
+    };
 }
 
 // ─── The codec ───────────────────────────────────────────────────────
 
-/** The stored groups as one column. A `Date` writes itself as the ISO instant. */
+/** The stored groups as one string. A `Date` writes itself as the ISO instant. */
 export function encodeSnapshot(facts: SnapshotFacts): string {
     return JSON.stringify(facts);
 }
 
-const recordOf = (value: unknown): Record<string, unknown> | null =>
-    typeof value === "object" && value !== null && !Array.isArray(value)
+function recordOf(value: unknown): Record<string, unknown> | null {
+    // Stryker disable next-line ConditionalExpression,LogicalOperator: only an object carries a name read here, so anything else misses either way; the arms are for readers.
+    return typeof value === "object" && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : null;
+}
 
 /** A group's value, or the sentinel; `null` is a shape this file did not write. */
 function groupOf<T>(value: unknown, read: (value: unknown) => T | null): T | Unread | null {
@@ -72,9 +94,10 @@ function itemOf(value: unknown): ItemRef | null {
     const ref = recordOf(value);
     const kind = ENTITY_KINDS.find((named) => named === ref?.["kind"]);
     const number = ref?.["number"];
-    return kind === undefined || typeof number !== "number" || !Number.isSafeInteger(number)
-        ? null
-        : { kind, number };
+    if (kind === undefined) return null;
+    // Stryker disable next-line ConditionalExpression: isSafeInteger answers false for any non-number; the typeof arm is for readers.
+    if (typeof number !== "number" || !Number.isSafeInteger(number)) return null;
+    return { kind, number };
 }
 
 /** Every entry of an array read by one reader, or `null` if any entry is not that shape. */
@@ -103,17 +126,19 @@ function keptOf(kind: FactKind, stored: Record<string, unknown>): Record<string,
     return groups;
 }
 
-/** One row's groups as the reader takes them back, or `null` for a row nobody can read. */
+/** One stored read's groups as the reader takes them back, or `null` for bytes nobody can read. */
 export function decodeSnapshot(stored: string): SnapshotFacts | null {
     let parsed: unknown;
     try {
         parsed = JSON.parse(stored);
+        // Stryker disable next-line BlockStatement: an emptied catch leaves parsed undefined, which is no record either.
     } catch {
         return null;
     }
     const facts = recordOf(parsed);
-    const groups = each(facts?.["groups"], groupNameOf);
-    if (facts === null || groups === null) return null;
+    if (facts === null) return null;
+    const groups = each(facts["groups"], groupNameOf);
+    if (groups === null) return null;
     const kind = ENTITY_KINDS.find((named) => named === facts["kind"]);
     if (kind === undefined) return null;
     const kept = keptOf(kind, facts);

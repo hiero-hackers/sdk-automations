@@ -82,8 +82,7 @@ warning comment per item, rewritten in place by whichever act warns next (D145).
 The warning is a `warned` fact on the act's own effect, and no table of its own: its payload is the
 snapshot — `warnedAt`, `gracePeriodHours`, `earliestActionAt`, `cancelledBy`, `reversesWith`, and
 `actionClass`, `capability`, `causeObservedAt`, `cause`, `item`, `change`. The first one binds and a
-second appends nothing (D162), and retention takes the whole settled effect rather than the fact
-(D161).
+second appends nothing (D162).
 
 ## 5. Declined
 
