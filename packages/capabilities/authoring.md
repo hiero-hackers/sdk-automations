@@ -35,8 +35,8 @@ pnpm --filter @hiero-hackers/automation-checks test
 ## 2. The settings
 
 `settings.ts` is a spec: the keys a repository may write beside `enabled`, each with the sentence the
-generated documentation prints. The vocabulary is the constructor table in `design/reference.md` §9. Everything
-an author imports comes through `@hiero-hackers/automation-core/author`
+generated documentation prints. The vocabulary is the constructor table in `design/reference.md`
+§9. Everything an author imports comes through `@hiero-hackers/automation-core/author`
 (`packages/core/src/author/index.ts`).
 
 ```ts
@@ -47,8 +47,7 @@ export const DRAFT_NOTICE_SETTINGS = spec({
 });
 ```
 
-A settings file is a spec: a plain object whose values are field readers, built from the closed
-vocabulary above. The capability hands it to `declareCapability` as `settings`, and `readSettings`
+The spec is a plain object whose values are field readers, built from that closed vocabulary. The capability hands it to `declareCapability` as `settings`, and `readSettings`
 walks it once per file — at parse time, from `config/sections.ts` — returning the typed settings
 or the list of problems. Every constructor but `spec` also takes a `doc`, one sentence saying what
 the key is. `describe()` reports it beside the field's kind, its default and what an absent key
@@ -144,7 +143,7 @@ depend on another field's value, no custom reader functions in a spec. Where a d
 cross-field rule — advancement's `noticeIssue` required by `noticeOn: trackingIssue` — the design's
 config is what moves, to a structural form (a group under the choice that needs it), never the
 toolkit. A config shape the shipped capabilities do not have grows the vocabulary by one
-constructor in this file with its rule stated — never by a hook in a capability.
+constructor in `packages/core/src/capability/settings.ts` with its rule stated — never by a hook in a capability.
 
 ## 3. The capability
 
@@ -391,7 +390,8 @@ the suite holds to "every shipped capability on", and add the one-line entry to
 pnpm contracts
 ```
 
-That rewrites `docs/capabilities.md`, the editor schema, and each example's committed parsed value.
+That rewrites `docs/capabilities.md`, `design/reference.md`, the editor schema, and each example's
+committed parsed value.
 
 ## 6. Everything, once
 
