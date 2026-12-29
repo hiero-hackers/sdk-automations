@@ -22,7 +22,14 @@ export const PR_DASHBOARD_SETTINGS = spec({
                 { guide: guide(COMMIT_GUIDE) },
                 { doc: "Say so when a commit has no verified signature" },
             ),
-            mergeConflicts: block({}, { doc: "Say so when the branch does not merge cleanly" }),
+            mergeConflicts: block(
+                {
+                    guide: guide(
+                        "A page explaining how to resolve merge conflicts, shown to the contributor when this check fails",
+                    ),
+                },
+                { doc: "Say so when the branch does not merge cleanly" },
+            ),
             linkedIssues: block(
                 {
                     guide: guide(

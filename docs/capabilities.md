@@ -68,6 +68,7 @@ checks: # default — The quality checks this repository runs — each one off u
     # guide: "…" — optional; A page explaining how to sign commits, shown to the contributor when this check fails
   mergeConflicts: # off until enabled — Say so when the branch does not merge cleanly
     enabled: true
+    # guide: "…" — optional; A page explaining how to resolve merge conflicts, shown to the contributor when this check fails
   linkedIssues: # off until enabled — Say so when a pull request references no issue
     enabled: true
     # guide: "…" — optional; A page explaining how to link an issue, shown to the contributor when this check fails

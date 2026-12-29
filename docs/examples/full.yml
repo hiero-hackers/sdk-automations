@@ -28,6 +28,7 @@ capabilities:
         guide: "https://github.com/<org>/<repo>/wiki/Signing-Guide"
       mergeConflicts: # the branch does not merge cleanly
         enabled: true
+        guide: "https://github.com/<org>/<repo>/wiki/Merge-Conflicts"
       linkedIssues: # the pull request references no issue
         enabled: true
         guide: "https://github.com/<org>/<repo>/wiki/Linking-Issues"

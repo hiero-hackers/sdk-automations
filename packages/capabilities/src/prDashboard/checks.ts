@@ -97,8 +97,8 @@ export function gpgSignature(commits: readonly CommitAttestation[], guide: strin
         : fail("gpgSignature", unverified.map(commitLine), guide);
 }
 
-export const mergeConflicts = (mergeable: boolean): Row =>
-    mergeable ? pass("mergeConflicts") : fail("mergeConflicts", [], null);
+export const mergeConflicts = (mergeable: boolean, guide: string | null): Row =>
+    mergeable ? pass("mergeConflicts") : fail("mergeConflicts", [], guide);
 
 /** A pass names what is linked; a failure names nothing. */
 export const linkedIssues = (linked: readonly ItemRef[], guide: string | null): Row =>

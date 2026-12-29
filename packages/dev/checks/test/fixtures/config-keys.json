@@ -23,6 +23,7 @@
         "prDashboard.checks.gpgSignature.guide",
         "prDashboard.checks.mergeConflicts",
         "prDashboard.checks.mergeConflicts.enabled",
+        "prDashboard.checks.mergeConflicts.guide",
         "prDashboard.checks.linkedIssues",
         "prDashboard.checks.linkedIssues.enabled",
         "prDashboard.checks.linkedIssues.guide",

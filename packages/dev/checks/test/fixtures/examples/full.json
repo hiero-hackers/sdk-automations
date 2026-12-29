@@ -27,7 +27,8 @@
                         "guide": "https://github.com/<org>/<repo>/wiki/Signing-Guide"
                     },
                     "mergeConflicts": {
-                        "enabled": true
+                        "enabled": true,
+                        "guide": "https://github.com/<org>/<repo>/wiki/Merge-Conflicts"
                     },
                     "linkedIssues": {
                         "enabled": true,
