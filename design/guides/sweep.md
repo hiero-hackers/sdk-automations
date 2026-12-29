@@ -114,12 +114,3 @@ every repository.
 
 These are scripted request counts, not live fleet performance. They do not prove paging, write
 costs, GraphQL exhaustion or variable query costs, or how GitHub itself sizes a secondary limit.
-
-## 4. What is still open
-
-- Nothing on the read side. Protocol 6.9 cited `changesRequested`, `reapableSince` and
-  `lastCommitAt` on 2026-09-12, so the `review` group is read and the pull-request ladder decides
-  rather than being skipped by the `factsUnread` finding. The finding itself stays: it covers a read
-  that FAILED, and any read a later group is built from that the matrix has not confirmed.
-- The `pull_request_review` subscription question the matrix already records: the sweep does not
-  need it, because it reads reviews rather than waiting to be told.

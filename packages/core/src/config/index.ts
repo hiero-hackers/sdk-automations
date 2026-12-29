@@ -1,6 +1,6 @@
 /**
  * The configuration layer: what a repository asked for
- * (`design/contracts/config-schema.md` §2–§4). Nothing here throws or does
+ * (`docs/configuration.md`). Nothing here throws or does
  * I/O, and one error anywhere yields no configuration at all (D38).
  */
 export {

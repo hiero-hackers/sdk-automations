@@ -129,7 +129,7 @@ the row is what a declaration is judged against.
 **The row is the promise; the record is the day's fact.** A read that failed, and a read the
 endpoint-permission matrix has not confirmed, both leave their group unread on a record its row
 says `read`. No row falls short that way today — the sweep's `review` was the standing example and
-protocol 6.9 cited its three reads (`design/guides/sweep.md` §4) — and the `factsUnread` skip stays
+protocol 6.9 cited its three reads — and the `factsUnread` skip stays
 anyway: the boot check refuses a capability that could never run, and the skip covers the record
 that falls short of what was promised, whichever of the two reasons put it there.
 
@@ -171,14 +171,7 @@ declareCapability({
   `factsUnread` (an `info` finding naming the capability and the group) and skip. Otherwise invoke.
 - The engine's own world derivation reads `position` only. Nothing else in core reads a group.
 
-## 5. What this replaces
-
-`issueUpdated`, `pullRequestUpdated`, `staleIssuesDue`, `stalePullRequestsDue` — two shapes for the
-same issue and two for the same pull request, with the sweep pair carrying a list the engine had
-to project per entry. The declaration's `observations` field becomes `facts`; the catalogue's
-observation table becomes the two shapes above and the producer table.
-
-## 6. Declined
+## 5. Declined
 
 - **Per-group timestamps** (when each group was read): declined — a producer reads the record at
   one instant, `observedAt`; reopen if a producer ever mixes cached and fresh groups.

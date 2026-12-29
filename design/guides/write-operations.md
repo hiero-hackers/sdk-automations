@@ -154,7 +154,7 @@ An act's notice rides the act: `planWithNotice` plans the act, then the notice �
 from its grace, an `assign` or `unassign`'s from its `desired.notice` — so the plan's stop at the
 first unproven call is what keeps a notice from announcing an act that did not land.
 
-The read-back stays whole: its split per operation is pending (§6).
+The read-back stays whole: its split per operation is pending (D136).
 
 ## 5. What the compiler proves, per layer
 
@@ -165,16 +165,6 @@ error must land on the registry object, not on a downstream use. Then delete the
 
 ## 6. Declined, with triggers
 
-- **A shared cross-layer operation type** (one file describing all three layers): declined — it
-  would be a module importing its same-named siblings across packages, which §1 forbids. Reopen never.
-- **Deriving `Call` and `WriteEndpoint` from the registries** rather than writing the unions:
-  declined — the union line is one edit per operation and reads as the closed vocabulary it is;
-  derivation trades that for a type-level puzzle. Reopen if the unions pass a dozen members.
-- **One transport file per operation** (D136): reversed by D210 — a transport was twenty lines
-  building one URL, and the shape table already listed the endpoint; the row is the spelling now.
-- **Splitting the read-back per operation**: deferred to the real unassign; its trigger, an assignee
-  read, has fired. The real unassign landed reading the same `assignees` read the release already
-  had, so no third resource arrived with it; the split is still pending.
 - **Storing the operation in the `sent` fact**: declined — the operation follows from the fact's
   `verb` through the handler's `verbs`, and a stored copy could disagree with it.
 
@@ -191,7 +181,7 @@ them goes missing between pages. `design/contracts/safety.md` §5 points here fo
 | Verify | Read the state back and confirm the postcondition | §3 — `confirm`; §4 — the read-back |
 | Reconcile | Record an unclear outcome and never retry blind | the `unknown` outcome in `design/trace.md`; the two retry layers — the one in-client attempt in `packages/runtime/src/adapter/client/http.ts` and core's durable `retryAdvice` — which stop on a permanent failure |
 | Tested reversal | Every operation has a tested disablement, repair and rollback path before it runs against a repository | the sandbox and pilot rings in `CONTRIBUTING.md` |
-| Dry-run first | An operation appears in a new environment's dry-run before any active run performs it | the mode ladder in `design/contracts/config-schema.md`; step 9 of `design/trace.md` |
+| Dry-run first | An operation appears in a new environment's dry-run before any active run performs it | the mode ladder in `docs/configuration.md`; step 9 of `design/trace.md` |
 
 Three consequences worth stating once, because no single layer owns them: the adapter removes only
 the values it manages and never every value under a prefix (`design/contracts/safety.md` §3), a

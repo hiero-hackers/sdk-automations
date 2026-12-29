@@ -151,7 +151,7 @@ lane's.
 *Sources: `packages/runtime/src/shell/compose/action/run.ts`, `inbound/deliveries.ts`,
 `decide/item.ts`, `sweep/sweep.ts` — pinned end to end by
 `packages/runtime/test/shell/compose/action.test.ts`. The exhaustive rejection-code table is
-[`contracts/config-schema.md`](contracts/config-schema.md); it is deliberately not copied here.*
+[`../docs/configuration.md`](../docs/configuration.md); it is deliberately not copied here.*
 
 ## 5. Safety, and the path a destructive act takes
 
@@ -182,14 +182,3 @@ The sweep's stored reads sit beside it, behind `StoredReads` in
 `packages/runtime/src/store/snapshots.ts`. The Action hands the sweep an empty one (D193, D263).
 
 *Source: `packages/runtime/src/store/ledger.ts`.*
-
-## 7. What is not built
-
-Active mode runs only where writes are armed. The Action arms them with `arm-writes: "true"`, and
-otherwise decides `active` as `dry-run`. Every read and write
-with no cited row in [`findings/endpoint-permission-matrix.md`](findings/endpoint-permission-matrix.md)
-— two resolvers, four operations, three of the sweep's facts — is implemented and refuses at the
-send. Config schema migration is unbuilt: the live and local reads share today's schema
-deliberately. Nothing enumerates what an installation covers, so a repository that has never
-delivered is one this process has never heard of (D169). Everything else absent here is an open question in
-[`constraints.md`](constraints.md), deliberately not drawn.

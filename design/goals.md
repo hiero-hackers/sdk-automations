@@ -13,7 +13,9 @@ meanings, configured per repository, yielding to humans. What is still only beli
 ## Vision
 
 Turn repeated repository contributor-facing automation into a **configuration-driven GitHub Action**. A repository
-adds one workflow and switches on/off and configures the features it wants. Nothing is hosted.
+adds one workflow and switches on/off and configures the features it wants. Nothing is hosted. Done is two
+repositories in `active` for 30 days, every Python SDK bot migrated or declined in writing, and
+`v1.0.0` attested.
 
 ## Goals
 
@@ -38,6 +40,32 @@ adds one workflow and switches on/off and configures the features it wants. Noth
 - Inventing workflow policy without maintainer demand. Existing automation is the starting evidence, and
   new behavior needs a clear user need.
 - Configuration inheritance: the first version does not inherit configuration from an organization `.github`.
+
+## Next
+
+The plan, phases A to J, lives beside the repository rather than in it: the folder
+`sdk-automations-action-delivery-2026-10-16/`, file `sdk-automations-action-delivery-plan.md`.
+
+1. **Promote analytics** (Phase E): dry-run, then each capability active by its own written
+   approval. That last step reads as a diff: the file goes to `active` with every block stating
+   `mode: dry-run`, and a capability's approval is the pull request deleting its block's `mode:`
+   line — one line, naming it, which configReport answers by listing it as going live (D236).
+2. **Docs** (Phase D): the installing and troubleshooting pages carry the Action.
+3. **Python SDK migration** (Phase G): each bot becomes a capability, dry-run beside the running
+   bot for seven days, then one pull request that removes the bot and sets the capability active.
+4. **Second repository and v1.0** (Phase H): the JavaScript SDK first, then the tag.
+5. **Finish retiring the hosted shell** (Phase I): the store is plain data (D263); the options
+   and exports only the hosted shell used are still to cut.
+
+Phase F, finishing the shipped capabilities, goes by demand.
+
+## Working rule
+
+Keep each change independently reviewable. Prefer one run, one in-memory ledger and the existing
+capability seams until real use shows a missing abstraction. Unknown facts prevent unsafe writes;
+retries must not duplicate effects; every effect must be explainable from GitHub. A decision
+register row records only a belief about GitHub or about safety. A lab protocol runs before any new
+endpoint is written to.
 
 ## Open questions about maintainers
 

@@ -164,7 +164,7 @@ list would call a capability unknown that this App does run.
 
 Errors are listed in document order — by the line each path resolves to, with the whole-document
 ones first and the ones no line could be found for last. A path is a hint for annotation; the code
-and the path are the contract (`design/contracts/config-schema.md` §2).
+and the path are the contract.
 
 **The cascade.** One unreadable capability-wide value surfaces once per level that inherits it
 (D147). An error whose path ends in the same key as an error at an enclosing level is a

@@ -179,18 +179,3 @@ only operation that MOVES an item, which is why its cause comes from the closed 
 `blocked` is an orthogonal pause flag, never a position. An operation with no legal use is dead
 vocabulary in a closed catalogue (D80), which is why the screen refuses it rather than the
 documentation merely discouraging it.
-
-## What the catalogue does not contain
-
-The catalogue was sized to serve three seeds chosen for contract diversity, not for demand
-(`packages/capabilities/README.md`). Five of the eight candidate capabilities need an operation that is not
-here — no assign, no request-reviewers, no external delivery, and no way to write a level
-outside `MAPPABLE_MEANINGS` (D115). The pull-request close is the one that has since arrived, with
-inactivity's promotion (D141): it is in the catalogue, and its endpoint is not, so the shell refuses
-the verb at send. Adding one is not a documentation edit: an operation needs a
-matrix row with a citation, a permission inside the ceiling, an idempotency class measured rather
-than assumed, and a recovery rule. A resolver is the same review with one question in place of the
-idempotency class: one documented reading of one question, read-only, inside the ceiling, with a
-declared answer for the unclear case — and a policy resolver may never invent a role hierarchy that
-GitHub's own permissions do not express. That work is a catalogue review, and it is stage-four
-territory.

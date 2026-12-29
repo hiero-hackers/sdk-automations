@@ -99,7 +99,7 @@ describe("readMeaningFamily", () => {
         expect(differing.errors[0]?.message).toBe(
             `mappings.signals: signal "HiThere" is mapped to both "hello" and "goodbye"` +
                 ` (spaced differently from "Hi There")` +
-                ` — signal mappings must be injective (config-schema.md §3)`,
+                ` — signal mappings must be injective`,
         );
 
         const identical = read({ hello: "Hi", goodbye: "Hi" });
@@ -107,7 +107,7 @@ describe("readMeaningFamily", () => {
         if (identical.ok) return;
         expect(identical.errors[0]?.message).toBe(
             `mappings.signals: signal "Hi" is mapped to both "hello" and "goodbye"` +
-                ` — signal mappings must be injective (config-schema.md §3)`,
+                ` — signal mappings must be injective`,
         );
     });
 

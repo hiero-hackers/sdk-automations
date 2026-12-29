@@ -52,7 +52,7 @@ export const SCHEMA_PATH = "docs/automations.schema.json";
  * The branch a maintainer's editor fetches the schema from. The default branch
  * — the one every badge and issue-template link in this repository already
  * names — because a configuration in an open pull request does not take effect
- * either (`docs/quickstart.md`).
+ * either (`docs/installing.md`).
  */
 const DEFAULT_BRANCH = "main";
 

@@ -83,11 +83,3 @@ The warning is a `warned` fact on the act's own effect, and no table of its own:
 snapshot — `warnedAt`, `gracePeriodHours`, `earliestActionAt`, `cancelledBy`, `reversesWith`, and
 `actionClass`, `capability`, `causeObservedAt`, `cause`, `item`, `change`. The first one binds and a
 second appends nothing (D162).
-
-## 5. Declined
-
-- **Platform-authored words** from `describeChange`: declined — the six designs write their own
-  sentences in a coaching voice, and a template would flatten them. The platform owns WHEN, the
-  capability owns WHAT.
-- **Re-deriving the warning's date on every sweep**: declined — the record is the promise made to
-  the person; the date they were told is the date that binds.

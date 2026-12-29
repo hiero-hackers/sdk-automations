@@ -231,22 +231,3 @@ capabilities, but the repository still chooses and configures the authoritative 
 
 The App does not copy arbitrary issue labels onto pull requests. It does not create a shared namespace unless
 an enabled profile requires and validates that namespace.
-
-## 10. Questions that remain open
-
-- Maintainers must decide which repositories want this profile and which want smaller capability sets.
-- The current meanings are closed in core; stage-four review must decide whether a first real capability
-  justifies keeping all of them in the platform catalogue.
-- Syntactic and injective mapping validation is built. Required-meaning declarations, live label-existence
-  checks, and mapping migration remain open.
-- Assignment maintainers must decide the multiple-assignee behavior.
-- Review maintainers must decide whether `readyToMerge` is stored or derived. This is the largest open
-  lever in §5: if it is derived from approval count, check status, and policy, it is a projection rather
-  than a position, and most of §5's edges collapse into that derivation. The D48 corrections above assume
-  it is stored, which is the weaker assumption — they are wasted work if the answer is "derived", not
-  wrong work.
-- The first version has no operation or cause for an automation-initiated close (§5.1); a future capability
-  must add both through catalogue and safety review.
-- Repositories that want a skill ladder must decide its scope and completion policy.
-- The first version requires repositories to provision mapped labels. A later explicit setup operation may
-  be considered separately.

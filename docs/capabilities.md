@@ -1,11 +1,7 @@
 # Capabilities
 
-> The Action is pre-1.0 and running in a pilot. A repository adopts it with two files; these pages describe what it does today.
+A capability is one automation you switch on. 
 
-A capability is one automation you switch on. Each one wakes on something GitHub tells the App —
-a webhook, or the App's own schedule — reads the item it was woken for, and asks to write at most
-what its row below says. It sees your mappings by their meaning (`awaitingTriage`, never your label's
-spelling), its own block's keys, and nothing another capability was given.
 
 ## The shipped capabilities
 
@@ -19,27 +15,7 @@ spelling), its own block's keys, and nothing another capability was given.
 | `assignment` | let a contributor claim work, and release it again | the `issue_comment` webhook | nothing required | `autoAssign`, `unassign` | a comment it keeps up to date; an assignment; an unassignment | [design page](../packages/capabilities/src/assignment/design.md) |
 <!-- /generated -->
 
-Three things to read off the table:
-
-- **Settings keys are the ones the App reads today.** A design page's config block may show more,
-  labelled as later phases. A key outside the list is refused as `unknownKey` with the exact path,
-  whether the capability is enabled or not — see [configuration](configuration.md).
-- **Needs mapped** is what the parser insists on before the capability may be enabled. A capability
-  may read other meanings when you map them (`inactivity` reads `blocked` and `needsRevision`, and
-  the `working` command), and says on its design page which rule each one unlocks.
-- **A warning always comes first.** Any write marked "after a warning" is never done on first sight:
-  the App posts the warning, waits out exactly the grace it announced, and cancels itself if the
-  person acts in the meantime. Those outcomes are `graceRunning` and `activityCancelled` in
-  [troubleshooting](troubleshooting.md).
-
-The design page linked from each row is the standard that capability is built to. Its first two
-sections — what the output looks like, and what the config looks like — are written for you; the
-rest is for the people who build it.
-
 ## Every setting, with its default
-
-Each block below goes under `capabilities.<name>:`, shown with the value the App uses when
-you leave the key out; `docs/examples/full.yml` is the same catalogue with the options overridden.
 
 <!-- generated: settings -->
 ### `triageQueue`
@@ -156,24 +132,3 @@ pushing.
 Both paths end the same way: a report per delivery naming every decision and why, and — in
 `active` — the writes. In `dry-run` the report names each write the App would have made
 instead. [Troubleshooting](troubleshooting.md) lists every code a report can carry.
-
-## Turning one on
-
-```yaml
-capabilities:
-  triageQueue:
-    enabled: true             # consent — literally true, nothing that looks like it
-    welcome: true             # this capability's own keys, from the table above
-```
-
-Then map the meanings its row needs. A block the capability cannot read — a number where a boolean
-belongs, a ladder that reaps before it reminds — is a `settingInvalid` error on the file itself, named at
-`capabilities.<name>.<path>`, so nothing runs until it is fixed. It never falls back to a default
-you did not write; a setting you leave out takes the documented one.
-
-[`docs/examples/full.yml`](examples/full.yml) enables every capability with every option
-spelled out; [`docs/examples/inactivity.yml`](examples/inactivity.yml) is the scheduled one alone.
-
-The test suite regenerates the table and the settings blocks on this page from the shipped
-capabilities' own declarations on every commit (`pnpm contracts`). The explanations around them
-still require review.

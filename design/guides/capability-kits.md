@@ -212,7 +212,7 @@ cannot meet a block it cannot read, because such a file produces no configuratio
 settings rule the toolkit cannot state — a setting that DEMANDS a mapping, which is a cross-field rule
 §3.3 refuses — stays a guard in the capability that needs it, spoken through `platform.skip` under the same
 dotted path so a maintainer meets one wording either way. The same spec is what the pull-request
-configuration check will render its annotations from (config-schema §7).
+configuration check will render its annotations from (D38).
 
 ### 3.3 What a spec is not
 
@@ -222,15 +222,3 @@ cross-field rule — advancement's `noticeIssue` required by `noticeOn: tracking
 config is what moves, to a structural form (a group under the choice that needs it), never the
 toolkit. A design that needs a config shape the shipped capabilities do not have grows the vocabulary by one
 constructor in this file with its rule stated — never by a hook in a capability.
-
-## 4. Declined, with triggers
-
-- **A schema library** (zod and kin): declined — the vocabulary is seven constructors with rules the
-  designs state in prose, and a library's error shape would replace `ConfigError`'s. Reopen never.
-- **A `Verdict` ladder with a `climb` combinator**: BUILT (D138) and removed (D143). It was the one
-  shape whose cost the first promotion could measure, and the measurement was against it: a verdict
-  carries no subject, so every enabled block a ladder narrowed was read a second time after the
-  climb purely for the type, and a question about a sub-subject ran as a one-rung ladder inside a
-  loop (`design/constraints.md`, D143). Its discipline is §2's rules. Reopening it means
-  reopening `proceed(value)` and `runRung` together, and the trigger is evidence of the same kind:
-  a capability whose guards cannot be read against its flowchart without one.

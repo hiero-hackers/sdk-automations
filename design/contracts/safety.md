@@ -35,7 +35,7 @@ reported, and the tests freeze the sequence (D39, D52).
 3. **General rules**, shared by both gates, in the order `GENERAL_RULES` lists them: observation,
    capability enabled, permissions, item open, item paused, human ordering known, timestamps valid,
    no newer human change, mode not disabled, mode not record-only. Both mode rules judge the
-   requesting capability's effective mode, never the file's alone (config-schema.md §4).
+   requesting capability's effective mode, never the file's alone (`docs/configuration.md`).
 4. Nothing objected — `apply`.
 
 ## 3. Refusal codes

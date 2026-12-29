@@ -150,8 +150,6 @@ flowchart LR
 What is still unchosen, and who owes the choice. Where the register carries the question, the row is
 the owner and this list is only the security reading of it ([`../constraints.md`](../constraints.md)).
 
-- **Who allows `pull_request_target` on a public repository.** The Actions policy belongs to the
-  repository or its organization (D256); without it, pull requests wait for the sweep.
 - **Whether a Hiero repository runs under the shared identity or a dedicated App's token.** The
   shared one is the default, and is what makes a forged marker possible.
 - **What a run may carry to the next, beyond the cursor, and how it is trusted.**
@@ -160,8 +158,6 @@ the owner and this list is only the security reading of it ([`../constraints.md`
 - **Who may approve active or destructive modes.** Answered for ring-zero by D126. In a repository
   it is the review of the pull request that sets `arm-writes: "true"`. Wider than that, it is
   unanswered.
-- **Whether configuration inheritance is ever needed.** Q14 defers it from the first version; it
-  earns a separate design and review only if repeated configuration shows the need.
 - **Per-actor command budgets**, which must be set within the measured ceilings.
 - **Focused abuse tests for projection templates.**
 - **Whether any capability beyond configReport needs pull-request-ref reads, and how they are

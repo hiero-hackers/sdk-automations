@@ -208,14 +208,6 @@ table — and the write path's tests sit at its own boundary (`design/guides/wri
 
 ## 6. Deliberately deferred
 
-- Decide whether `OperationalNeeds` is sufficient now that a scheduled capability and the sweep use it.
 - Define compatibility/ownership rules between capabilities without introducing sibling calls.
 - Rollback and a generic conformance kit: a capability's reversal is rehearsed in the rings
   `CONTRIBUTING.md` names, not proved by a declaration-derived suite.
-
-Earlier versions of this list also deferred what the platform has since built: the first seed promoted
-against its design (`inactivity`, D141); capability-owned settings validation and declared required
-mappings (D84, `design/guides/capability-kits.md`); adapter commands, postcondition verification, effect
-results and recovery (`design/guides/write-operations.md`); and the sweep's per-item records, which hand
-a scheduled capability authoritative facts instead of a `preconditionStale` refusal
-(`design/guides/sweep.md`).

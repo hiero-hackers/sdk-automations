@@ -40,7 +40,7 @@ export interface DatedCause {
 
 // ─── The facts a capability reads ────────────────────────────────────
 
-/** What woke the platform. Metadata a capability may log, never branch on (facts.md §6). */
+/** What woke the platform. Metadata a capability may log, never branch on (facts.md §5). */
 export type Trigger =
     | { readonly kind: "event"; readonly event: string; readonly deliveryId?: string }
     | { readonly kind: "sweep" };

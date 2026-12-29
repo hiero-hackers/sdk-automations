@@ -1,20 +1,11 @@
 # Configuration reference
 
-> The Action is pre-1.0 and running in a pilot. A repository adopts it with two files; these pages describe what it does today.
-
-The Action is controlled by `sdk-automations.yml` in your repository root, read from the
-repository's default branch. This page defines every shared key the parser accepts today.
-
-*The test suite locks this page's closed vocabularies—top-level keys, modes, meanings, and rejection
-codes—against the code on every commit. Explanatory behavior still requires review.*
-
-New here? Start with the [Quickstart](quickstart.md). Want a file to copy?
-[`docs/examples/`](examples/).
+`sdk-automations.yml` in the repository root, read from the default branch. Start with
+[Installing](installing.md); [`examples/`](examples/) has files to copy.
 
 ## The file at a glance
 
-6 top-level keys and two shared wrapper levels. The tree below is the entire shared shape; what a
-capability writes inside its own block is deliberately capability-owned and may be deeper:
+6 top-level keys. A capability's own block may go deeper:
 
 ```yaml
 schemaVersion: 2              # ── top level. Optional; omit it, the only value is 2
@@ -42,15 +33,8 @@ principals:                   # ── top level. Optional, default: none
   maintainerTeam: "hiero-sdk-js-maintainers"    # └─ one line per role: a single name
 ```
 
-Two things that prevent most mistakes:
-
-- In headings below, dots mean **nesting**, not key names: `capabilities.<name>.enabled` is the
-  `enabled` line inside one capability's block, three levels deep.
-- Any shared key not on this tree is an error. Inside a capability's block the names beside
-  `enabled` and `mode` and their values are checked against the capability's own declaration.
-
-Nothing is required. Every default is non-writing—an empty file is valid and produces an `observe`
-decision rather than an active effect.
+In the headings below, dots mean nesting: `capabilities.<name>.enabled` is the `enabled` line
+inside one capability's block. Nothing is required: an empty file, or no file, means `observe`.
 
 ## Key definitions
 
@@ -63,9 +47,7 @@ decision rather than an active effect.
 | Default | `2` |
 | Allowed | `2` |
 
-Leave it out. The key exists so a future format can state its own number; today the only value is
-`2`, and a file that omits it is the same file. Quoted numbers, `1`, and an empty `schemaVersion:`
-are rejected.
+Leave it out; the only value is `2`.
 
 ### `mode`
 
@@ -76,14 +58,8 @@ are rejected.
 | Default | `observe` |
 | Allowed | `disabled`, `observe`, `dry-run`, `active` |
 
-The file's `mode` is two things at once: the mode every capability runs in unless its own block says
-otherwise, and the most any capability in the file may do. A block may state a lower mode — see
-[`capabilities.<name>.mode`](#capabilitiesnamemode) — never a higher one.
-
-Core recognizes all four values. `active` writes only where writes are armed. The Action arms them
-with `arm-writes: "true"`; until then it decides the file and every `active` block as `dry-run`, and
-the job summary says so ([Installing](installing.md#arming-writes)). Values are case-sensitive,
-and unquoted `no` is a YAML boolean rather than a mode — quote anything you are unsure of.
+The mode every capability runs in unless its own block says otherwise, and the most any capability
+may do ([`capabilities.<name>.mode`](#capabilitiesnamemode)).
 
 | Mode | Reads | Reports | Records what it would do | Writes |
 |---|---|---|---|---|
@@ -92,15 +68,9 @@ and unquoted `no` is a YAML boolean rather than a mode — quote anything you ar
 | `dry-run` | yes | yes | yes—record-only, plus a `wouldApply` line naming each change | no |
 | `active` | yes | yes | no—it applies each change; unarmed, the Action runs it as `dry-run` | yes, where writes are armed |
 
-Enabled capabilities and their declared resolvers run before the mode verdict, including in `disabled`.
-`observe` and `dry-run` refuse identically; the difference is what they say. For every effect that
-reaches the mode rule, `dry-run` adds one `wouldApply` finding naming the capability, the operation,
-the item and the exact change, a label by its spelling — a rehearsal to read before promoting a
-repository to `active`. An
-effect an earlier rule refused is never rehearsed, and nothing is prepared: no comment marker is
-minted for a write that will not happen.
-
-`mode:` with no value after it is an error, not a default — the App will not pick a mode for you.
+`active` writes only where the workflow sets `arm-writes: "true"`
+([Installing](installing.md#arming-writes)); until then it runs as `dry-run`. Values are
+case-sensitive, and `mode:` with no value is an error.
 
 ### `since`
 
@@ -110,9 +80,8 @@ minted for a write that will not happen.
 | Required | no |
 | Default | none — the automations act on everything |
 
-The day the automations start caring about. Nothing is done about time that passed before it, and
-it is never judged by an item's `updated_at`, which moves for every label, comment and bot write.
-Every block inherits it.
+The day the automations start caring about. It is never judged by an item's `updated_at`, which
+moves for every label, comment and bot write. Every block inherits it.
 
 | Capability | What `since` does |
 |---|---|
@@ -121,12 +90,9 @@ Every block inherits it.
 | `configReport` | a pull request neither opened nor pushed to since that day gets no report, until its next push |
 | `triageQueue`, `assignment` | nothing: they act on events, so only a `since` still in the future holds them back |
 
-A pull request `prDashboard` or `configReport` leaves alone is recorded as `beforeSince`, and the job summary counts
-those per capability ("14 older items left alone") instead of listing them. A label or an edit does
-not bring one in; a push does. A dashboard posted before you set `since` stops being refreshed on a
-pull request nobody has pushed to since that day, until the next push. Every idle clock older than
-`since` comes due at the same hour, so expect those reminders together.
-A date that does not exist (`2026-02-30`) or carries a time of day is `sinceInvalid`.
+A pull request left alone is recorded as `beforeSince` and counted in the job summary; a push
+brings it in, a label or an edit does not. Every idle clock older than `since` comes due at the
+same hour, so expect those reminders together.
 
 ### `capabilities`
 
@@ -136,9 +102,8 @@ A date that does not exist (`2026-02-30`) or carries a time of day is `sinceInva
 | Required | no |
 | Default | `{}` — nothing enabled |
 
-Keys are capability names in camelCase (`triageQueue`, `prDashboard`). Every name must belong to the
-application's directly admitted capability list, whether `enabled` is `true` or `false`. Unknown
-names fail closed instead of being retained as compatibility entries.
+Keys are capability names in camelCase. A name the Action does not ship is an error, enabled or
+not.
 
 ### `capabilities.<name>.enabled`
 
@@ -148,8 +113,7 @@ names fail closed instead of being retained as compatibility entries.
 | Required | no |
 | Default | `false` |
 
-Must be a real boolean. `"true"` in quotes, `yes`, and `1` are all errors — being switched on is
-consent, and consent is not inferred from anything that merely looks true.
+A real boolean: `"true"` in quotes, `yes` and `1` are errors.
 
 ### `capabilities.<name>.mode`
 
@@ -160,9 +124,7 @@ consent, and consent is not inferred from anything that merely looks true.
 | Default | the file's `mode` |
 | Allowed | `observe`, `dry-run`, `active` — at most the file's `mode` |
 
-One capability's own mode, for promoting capabilities one at a time. With the file at `active`, a
-capability whose block says `mode: dry-run` keeps rehearsing — its `wouldApply` lines and its findings
-are exactly what they were — while a capability that says nothing inherits `active` and writes:
+One capability's own mode, for promoting capabilities one at a time:
 
 ```yaml
 mode: active                 # the most any capability may do, and the default
@@ -177,19 +139,11 @@ capabilities:
     mode: observe
 ```
 
-Promoting `prDashboard` is then one line, deleted or changed to `active`, and the pull request that
-does it is that capability's approval. A block's mode may equal the file's, which pins it: raise the
-file later and a block that states its mode stays where it was.
-
-- **The file's mode is a ceiling.** A block above it is `capabilityModeAboveFile`, naming both modes
-  and both fixes. That includes lowering the file under a block that states more: the whole file is
-  rejected, so nothing runs at all until the block is lowered too — the safe direction to fail in.
-- **`disabled` is not a block mode.** Switch a capability off with `enabled: false`; a block saying
-  `mode: disabled` is `modeInvalid`.
-- **A capability added to an `active` file is active.** It inherits, so it writes as soon as the file
-  merges. The report the App posts on the pull request lists every capability inheriting `active`
-  by name; state a lower `mode` on the block to hold one back.
-- Checked like the rest of the block, enabled or not.
+- A block above the file's mode is `capabilityModeAboveFile`, and the whole file is rejected.
+- `disabled` is not a block mode. Switch a capability off with `enabled: false`.
+- A capability added to an `active` file inherits `active` and writes as soon as the file merges.
+  State a lower `mode` on its block to hold it back.
+- A block that states its mode keeps it when the file's mode is raised.
 
 ### `capabilities.<name>.<key>`
 
@@ -199,42 +153,16 @@ file later and a block that states its mode stays where it was.
 | Required | no |
 | Default | the capability's documented value for that key |
 
-A capability's options sit beside its `enabled`, on the same level. Every capability declares which
-setting names it reads, and a name outside that list is an `unknownKey` error naming the exact path —
-so `annouce:` fails instead of configuring nothing, and a `settings:` block is refused the same way.
-Disabled blocks are checked
-too: a typo that waits for the day you flip `enabled` is the surprise this rule exists to end.
+A capability's options sit beside its `enabled`; [Capabilities](capabilities.md) lists each one's
+keys and defaults. An undeclared name is `unknownKey` and a wrong value is `settingInvalid`, in
+disabled blocks too.
 
-Names AND values, in one pass. The same declaration says what each setting may hold, so a number where a
-boolean belongs, or a clock that reaps before it reminds, is a `settingInvalid` error naming the exact
-path — checked with the rest of the file, before anything runs. A value you leave out takes the
-capability's documented default. The keys each capability reads are listed on
-[capabilities](capabilities.md).
-
-Each capability only ever sees its own block — the keys beside its own `enabled` and `mode`, and
-nothing another capability was given. A capability never sees a mode at all; the App holds it back.
-
-**A clock is a duration, written as a whole number with a unit.** `4h` and `14d` are clocks; `14`
-is not, and neither are `2w`, `90m` or `1d4h` — the App refuses a bare number with the spelling it
-should have had. One day is twenty-four hours, the shortest wait before anything is released or
-closed is two hours, and the longest clock of any kind is `36500d`, a century.
-
-**What `0` means is per key, and the key's own sentence says it.** There is no global rule: for one
-setting `0h` is "immediately" (`remindAfter: 0h` warns on the first sweep that sees the item), for
-another `0` is "uncapped", and for another it is "nobody". The sentence beside each key on
-[capabilities](capabilities.md) is where that is written, and where a key's sentence says nothing
-about zero, zero is simply the number.
-
-### Making two capabilities work together
-
-**The label vocabulary is the only channel there is.** Capabilities cannot read each other's blocks,
-call each other, or run in an order you choose — that isolation is deliberate, and it is what lets
-you enable one without reasoning about the rest. What one capability *writes* another can *read*,
-because both speak the same meanings: `prDashboard` applies your `needsRevision` label to a pull
-request that is failing its checks, and `inactivity`'s `reapWhen.needsRevision` is a clock that runs
-on pull requests carrying it. Wire that up by mapping the meaning once under `mappings.labels` and
-naming it in both blocks. Everything else — settings, timing, comments — stays isolated by design,
-so if you are looking for a way to make one capability wait for another, there is not one.
+- **A clock is a whole number with a unit:** `4h` or `14d`, not `14`, `2w`, `90m` or `1d4h`. The
+  shortest wait before anything is released or closed is two hours.
+- **What `0` means is per key,** and the key's own sentence on [Capabilities](capabilities.md) says.
+- **Capabilities share only the label vocabulary.** `prDashboard` applies your `needsRevision`
+  label, and `inactivity`'s `reapWhen.needsRevision` runs a clock on pull requests carrying it.
+  There is no way to make one capability wait for another.
 
 ### `mappings`
 
@@ -244,8 +172,9 @@ so if you are looking for a way to make one capability wait for another, there i
 | Required | no |
 | Default | every label meaning at its default spelling (the table under [Label mappings](#label-mappings)); no commands, skills or alerts |
 
-See [Label mappings](#label-mappings) below, then [Command mappings](#command-mappings),
-[Skill mappings](#skill-mappings) and [Alerts](#alerts).
+See [Label mappings](#label-mappings), [Command mappings](#command-mappings),
+[Skill mappings](#skill-mappings) and [Alerts](#alerts). An enabled capability that needs a
+command, skill or alert you have not mapped is `meaningRequired`.
 
 ### `principals`
 
@@ -255,44 +184,14 @@ See [Label mappings](#label-mappings) below, then [Command mappings](#command-ma
 | Required | no |
 | Default | `{}` |
 
-Named people or teams a capability can refer to without hard-coding them. Each value is a single
-non-empty string — a list is an error, and so is an empty name: a capability that addresses a
-principal writes `@` in front of whatever you put here, so a blank one would ping nobody and say
-nothing about it. A bare login and an `org/team` slug are both fine; the App does not check which
-you wrote.
+People or teams a capability can refer to. Each value is one non-empty string, a login or an
+`org/team` slug, and the App writes `@` in front of it.
 
 ## Label mappings
 
-**Why this exists.** The App thinks in fixed meanings: `needsReview` is the same idea in every
-repository. Each meaning has a default spelling, and a repository that maps nothing uses those. Your
-repository may have its own words for it — `S-review`, `awaiting review` — and this mapping is the
-translation, one meaning at a time, in one direction only: a capability asks for a *meaning*, and the
-App looks up *your* label.
-
-Two consequences worth knowing:
-
-- **The App touches only the labels of the meanings the capabilities you enable ask for**, under the
-  spelling in force — yours where you mapped one, the default otherwise. Enable nothing and it writes
-  no labels at all.
-- **Renaming a label is a one-line change here**, not a change to any capability.
-
-### Do I have to map at all?
-
-No. Map a meaning only when you want your own spelling for it. A spelling you give one meaning that
-is another unmapped meaning's default is refused, so two meanings never share a label.
-
-The other families have no defaults: enabling a capability whose command, skill or alert you have not
-mapped is a `meaningRequired` error naming the capability, the meaning, and the line to add. A
-capability you leave disabled requires nothing.
-
-### Which labels will it use?
-
-The report the App posts on a pull request that edits this file lists, under each enabled
-capability, the labels it may set at the spelling in force, and the colour each would be defined
-with if the repository lacks it. That is the moment to map your own name instead. There is no global
-"no labels" switch: a capability whose whole act is a label is switched off by disabling it, and one
-where the label is one act among several lists the positions it may set, like prDashboard's
-`applyLabels`, which left empty labels nothing.
+The App thinks in fixed meanings, and this maps each to your label. A meaning you do not map keeps
+its default spelling. A label the repository lacks is defined when first needed, with the colour
+and description below; a label you created is never edited.
 
 | Meaning | Typical use | Default spelling | Defined as, when the repository lacks it |
 |---|---|---|---|
@@ -304,24 +203,15 @@ where the label is one act among several lists the positions it may set, like pr
 | `readyToMerge` | Approved, awaiting merge | `status: ready to merge` | `#006b75` Approved and waiting to merge |
 | `blocked` | Paused by a human — the App reads this and never sets it | `status: blocked` | `#b60205` Paused by a person; every clock waits |
 
-To pause an issue or pull request, add the label mapped to `blocked`. The Action leaves
-the item alone until someone removes the label. Only people can set it (D79, D251).
-
-Rules: a label must be a non-empty string, and no two meanings may share one. The duplicate check
-ignores case and surrounding spaces, but the label is otherwise used **exactly as written** — it has
-to match your real GitHub label character for character.
-
-### Do I have to create the labels?
-
-No. A label the repository lacks, default or mapped, is defined by the App the first time it needs
-it, with the colour and description in the table above. A label you created is used exactly as it
-is — its colour, its description — and is never edited. Create your own when you want your own look.
+- No two meanings may share a label. The duplicate check ignores case and surrounding spaces;
+  otherwise the label is used exactly as written.
+- The App sets only the labels its enabled capabilities ask for. There is no global switch:
+  disable the capability, or empty its list of labels to set, such as `prDashboard`'s `applyLabels`.
+- Only people set `blocked`. The Action leaves a blocked item alone until the label is removed.
+- The report on a pull request that edits this file lists the labels each enabled capability may
+  set.
 
 ## Command mappings
-
-The same translation, for the words a contributor types in a comment. The App knows three acts; your
-repository chooses what each is called, so a project already telling people to write `/take` keeps
-saying `/take`.
 
 ```yaml
 mappings:
@@ -331,22 +221,13 @@ mappings:
     working: "/working"     # "still on it" — resets the inactivity clock
 ```
 
-Rules: a command must be a non-empty string **starting with `/`**, and no two acts may share one. As
-with labels, the duplicate check ignores case and surrounding spaces, because a comment typed
-`/Assign` is the same instruction as `/assign`. A bare word is rejected rather than silently given a
-slash — a command nobody can type is worse than an error.
-
-A command counts only as the first word of a line, outside a code block, in a newly created
-comment. A code block is fenced with ```` ``` ```` or `~~~`, or indented by four spaces or a tab. So
-quoting a command, putting it in a code block, or mentioning it mid-sentence does nothing, and
-neither does editing it into an older comment.
-
-Map nothing here and no command works. An unmapped act is invisible, exactly as an unmapped label is.
+A command starts with `/`, and no two acts may share one, ignoring case and surrounding spaces. It
+counts only as the first word of a line, outside a code block, in a newly created comment. An
+unmapped act does nothing.
 
 ## Skill mappings
 
-The difficulty ladder, as labels. Four tiers, easiest first — the **order is fixed**, and it is what
-"at least beginner" means to a capability that gates on tiers.
+The difficulty ladder as labels, easiest first. The order is fixed.
 
 ```yaml
 mappings:
@@ -357,16 +238,11 @@ mappings:
     advanced: "skill: advanced"
 ```
 
-Rules: the same as labels — a non-empty string, no two tiers sharing one, duplicates judged ignoring
-case and surrounding spaces. One rule more: **a label cannot be both a tier and a meaning.** Tiers and
-meanings are both real GitHub labels, so `status: ready` cannot appear under both `labels` and
-`skills`; the App would have no way to read it back.
+The label rules apply, and a label cannot be both a tier and a meaning.
 
 ## Alerts
 
-The three families above are **closed**: the App names the meanings and you choose the words. This
-one is **open** — you name the meanings as well, because an alert has no meaning to the App beyond
-"a capability's settings may refer to it".
+You name these, and a capability's settings may refer to them.
 
 ```yaml
 mappings:
@@ -375,29 +251,18 @@ mappings:
     security: "Security"
 ```
 
-Three things worth knowing:
-
-- **An entry is a label, written exactly as the three closed families write theirs.** Alert names are
-  camelCase like every other key, and the same rules apply to the label: a non-empty string, no two
-  alerts sharing one, duplicates judged ignoring case and surrounding spaces.
-- **The names are yours, so nothing can require one.** A capability may say "notify this principal
-  about `p0`", and if you never mapped `p0` that setting is reported as an error naming the alert.
-- **The one label namespace still holds.** An alert label cannot also be a position or a tier: the
-  App would have no way to read it back. This family is read last, so the label you are told to
-  change is the one under `alerts`.
+Names are camelCase and the label rules apply. An alert's label cannot also be a meaning's or a
+tier's, and a setting that names an alert you did not map is an error.
 
 ## Rules that may surprise you
 
-- **Any error rejects the whole file.** The shell stores one `configRejected` record, completes the
-  delivery, and never evaluates capabilities with a partial or no-config fallback. Every error is reported
-  at once, not one per push.
-- **Unknown keys are errors, not ignored.** A typo like `capabilties:` fails loudly, and so does a
-  setting the capability never declared. Setting *values* remain the capability's own business.
-- **An empty file, or no file, means `observe`.** Never `active`.
-- **The top line bounds every capability.** No block may state a mode above the file's, so lowering
-  `mode:` alone always lowers every capability — or, if a block states more, rejects the file.
-- **Duplicate keys are errors.** YAML would otherwise keep the last value silently — the one case
-  where a typo could change your mode while the file still looks right.
+- **Any error rejects the whole file.** The run records `configRejected` and evaluates nothing;
+  every error is reported at once.
+- **Only the default branch's file is the configuration.** A pull request's copy is parsed for the
+  report on that pull request, and nothing is ever decided under it.
+- **The editor schema checks shape and spelling only.** Rules that span keys stay the parser's: two
+  meanings sharing a label, a setting naming a meaning or principal the file does not map, one clock
+  against another, a block's `mode` against the file's, and a mapping an enabled capability requires.
 
 ## Every way the file can be wrong
 
