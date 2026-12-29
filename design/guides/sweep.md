@@ -1,11 +1,5 @@
 # The sweep — schedules become facts
 
-> **The second producer of facts, and the only one that reads past the projection.** The sweep
-> produces the fact shapes in `design/contracts/facts.md`: on a schedule it reads every open item of
-> a repository, builds one record per item with every group an enabled capability needs read, and
-> hands the engine one decision per record. The webhook producer reads the projection only; the
-> sweep reads what the enabled capabilities declare, which is why the clock-driven ones need it.
-
 ## 1. What the sweep reads, and what is confirmed
 
 | Fact | Read | Permission | Status in the matrix |
@@ -20,12 +14,10 @@
 | a pull request's linked issues with their assignees | GraphQL `closingIssuesReferences` joined to the issues already listed, read for every LISTED pull request before the item walk — one aliased query per hundred (D194) | Issues R + Pull requests R | confirmed for same-repository links, batched shape confirmed 2026-09-15 |
 | an issue's open linked pull requests | the inverse of the row above, built from that one read — no separate read, and no dependence on which items the walk reached | — | derived |
 
-The App's own standing reminder is not a read any more: the platform holds its warning record
-(`design/guides/grace.md` §4). `draft` left the `review` group for a `readiness` group of its own
-once the study found that a webhook can read it whole. **Every read above is now confirmed**, so the
-sweep answers every group its registry row promises AND an enabled capability needs, `review`
-included (D195). The rule that put the three there has not changed: a read absent from the matrix is
-never sent, and the driver answers its group `unread` rather than guessing.
+Every read above is confirmed, so the sweep answers every group its registry row promises AND an
+enabled capability needs, `review` included (D195). A read absent from the matrix is never sent,
+and the driver answers its group `unread` rather than guessing. The App's own standing warning is
+not a read: the platform holds that record (`design/guides/grace.md` §4).
 
 ## 2. What the driver does
 
@@ -45,53 +37,52 @@ never sent, and the driver answers its group `unread` rather than guessing.
    enabled needs as `unread` for that group rather than guessing. A record built from a stored read
    is built the same way, observed now, and every item actually read is written back.
 3. It hands the engine one record at a time — `decide({ kind: "facts", facts })` — through the one
-   box the webhook lane also calls, naming `sweep:{owner}/{repo}` as the cause rather than dressing a
-   swept item as a delivery (D173), so reports, effects, the applier and recovery are unchanged.
-4. It says what it read in one last line, `sweepFinished`, and the run ends. When the next firing
-   comes is the workflow's cron: hourly in the example, because `MIN_REAP_HOURS` is two hours and a
-   daily sweep would let a two-hour clock run a day before anyone was warned about it. A firing
-   that did not finish its list hands its cursor to the next run (D248).
+   box the webhook lane also calls, with `sweep:{owner}/{repo}` as the cause (D173).
+4. It says what it read in one last line, `sweepFinished`, and the run ends. The next firing is the
+   workflow's cron: hourly in the example, because `MIN_REAP_HOURS` is two hours. A firing that did
+   not finish its list hands its cursor to the next run (D248).
 
 ## 3. Cost
 
-Per repository, per open item on a cold cache. The firing opens with the open-item list and the
-links of every listed pull request, read before the item walk: one aliased query per hundred pull
-requests, charged whatever GitHub says it cost — the query carries `rateLimit { cost }` (D194, D197).
-An issue then costs its timeline page, and its comments page where
-the repository maps a `working` spelling: two, or one without. A pull request costs five, in this order:
-the timeline, the comments, the reviews, the pull request, the commits — four without `working`. The
-timeline and the pull request are each read once an item and folded twice, so no group pays for a
-page another group already asked for. `configReport` adds one file-list read to each pull
-request, and the commits read to one that changes `sdk-automations.yml` (D256). At the fleet
-design point (fifty repositories, twenty open
-items each) that is a thousand items an hour at an hourly schedule.
+Per repository, per open item, on a cold cache:
 
-That is the cold price, and a run of the Action pays it on every sweep: it hands the sweep empty
-stored reads, and only the cursor is carried to the next run (D248, D263). A firing handed the
-reads of an earlier one, over a list nothing has touched, sends the list pages and nothing else,
-because every item is decided from its stored read (D193). What a run may spend is one allowance: the whole of each
-pool's own `x-ratelimit-limit`, counted in GitHub's units and over GitHub's window — a 304 nothing,
-a GraphQL query its reported points, a write one request — with `SWEEP_WRITE_CALLS` capping a
+- The firing opens with the open-item list and the links of every listed pull request: one aliased
+  query per hundred pull requests, charged what GitHub reports in `rateLimit { cost }` (D194, D197).
+- An issue costs its timeline page, and its comments page where the repository maps a `working`
+  spelling: two, or one without.
+- A pull request costs five, in this order: the timeline, the comments, the reviews, the pull
+  request, the commits — four without `working`. The timeline and the pull request are each read
+  once an item and folded twice.
+- `configReport` adds one file-list read to each pull request, and the commits read to one that
+  changes `sdk-automations.yml` (D256).
+
+At the fleet design point (fifty repositories, twenty open items each) that is a thousand items an
+hour at an hourly schedule.
+
+A run of the Action pays the cold price on every sweep: it starts with empty stored reads, and only
+the cursor is carried to the next run (D248, D263). A firing handed an earlier one's reads, over a
+list nothing has touched, sends the list pages and nothing else (D193). A run spends one allowance:
+each pool's own `x-ratelimit-limit`, in GitHub's units and over GitHub's window — a 304 nothing, a
+GraphQL query its reported points, a write one request — with `SWEEP_WRITE_CALLS` capping a
 firing's writes and `CONTENT_CREATION_HOURLY` bounding comment creation (D192).
 
-Measured (protocol 8.4, 2026-09-15, the sandbox's 171 open items): a cold firing charged 362
-core requests and one GraphQL point in 141 seconds; the warm firing two minutes later charged
-nothing on either pool, answered every item from its stored read, and took under two seconds.
+Measured (protocol 8.4, the sandbox's 171 open items): a cold firing charged 362 core requests and
+one GraphQL point in 141 seconds; a warm firing charged nothing on either pool and took under two
+seconds.
 
-The credential-free [cost rehearsal](../../packages/runtime/test/shell/compose/cost.test.ts)
-adds a smaller, reproducible fixture: one assigned issue, one assigned pull request, one page per
-endpoint, and a mapped `working` command. With inactivity disabled, a scheduled pass reads only
-config (one core unit). First enabling it costs nine core units and one GraphQL point, including
-config. An unchanged warm pass sends two conditional GETs, for config and the list, costing zero
-primary units. Token minting is outside those counts.
+The credential-free [cost rehearsal](../../packages/runtime/test/shell/compose/cost.test.ts) uses
+one assigned issue, one assigned pull request, one page per endpoint, and a mapped `working`
+command. Token minting is outside its counts.
 
-The same fixture across 100 repositories uses a deliberately small 8% sweep share of a 5,000-unit
-pool. No window spends more than 400 units of either pool, and all repositories finish within three
-windows.
+- With inactivity disabled, a scheduled pass reads only config: one core unit.
+- First enabling it costs nine core units and one GraphQL point, including config.
+- An unchanged warm pass sends two conditional GETs, for config and the list: zero primary units.
+- Across 100 repositories, on an 8% sweep share of a 5,000-unit pool, no window spends more than
+  400 units of either pool, and all repositories finish within three windows.
 
 The rehearsal also runs captured issue, pull-request and comment events through the delivery lane
-with synthetic, successful GitHub responses. Each cold delivery below includes its config read and
-the ordering timeline read. Mode is `dry-run`; no writes are sent.
+in `dry-run`, with synthetic, successful GitHub responses. Each cold delivery includes its config
+read and the ordering timeline read:
 
 | Capability | Case | Core units | GraphQL points |
 | --- | --- | --- | --- |
@@ -109,8 +100,7 @@ and nothing is decided around the missing read (D192, D262).
 A secondary limit stops the process at its first answer. The client holds every request, on both
 pools, until GitHub's `retry-after` or its minute has passed, checking before every send, and
 answers the held ones without sending or charging them (D224). Over twenty repositories, one cold
-firing sends one request into the limit, where it used to send a hundred; the next window reads
-every repository.
+firing sends one request into the limit; the next window reads every repository.
 
-These are scripted request counts, not live fleet performance. They do not prove paging, write
-costs, GraphQL exhaustion or variable query costs, or how GitHub itself sizes a secondary limit.
+The rehearsal's numbers are scripted request counts. They do not prove paging, write costs, GraphQL
+exhaustion, variable query costs, or how GitHub sizes a secondary limit.

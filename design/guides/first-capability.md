@@ -1,17 +1,11 @@
 # Your first capability
 
-An afternoon, one folder, and a green test at the end of every step. The capability built here posts
-one notice when a pull request opens as a draft. It reads one fact group, asks nothing, and writes one
-managed comment, which is the smallest shape that touches every part of the door. Everything an
-author imports comes through `@hiero-hackers/automation-core/author`
-(`packages/core/src/author/index.ts`); the route behind each step is `design/trace.md`.
-
 ## 1. The design page
 
-Write the page as a file named for the capability under `design/guides/capabilities/`, where a design
-is a proposal until it is approved to be built (D189), and add its row to the index beside it. The first line is the capability's name,
-a spaced em-dash, and its one-sentence job; the four section headings below it are checked, so keep
-them exactly:
+Write the page as a file named for the capability under `design/guides/capabilities/`, where a
+design is a proposal until it is approved to be built (D189), and add its row to the index beside
+it. The first line is the capability's name, a spaced em-dash, and its one-sentence job; the four
+section headings below it are checked, so keep them exactly:
 
 ```markdown
 # draftNotice — when a pull request opens as a draft, say what happens when it leaves draft
@@ -22,9 +16,9 @@ them exactly:
 ## Verified by
 ```
 
-Fill the four sections the way `packages/capabilities/src/prDashboard/design.md` does. Once the design
-is approved, make `packages/capabilities/src/draftNotice/` and move the page in as `design.md`,
-updating the index; from here on the page is the standard the code is held to.
+Fill the four sections the way `packages/capabilities/src/prDashboard/design.md` does. Once the
+design is approved, make `packages/capabilities/src/draftNotice/` and move the page in as
+`design.md`, updating the index.
 
 ```bash
 pnpm --filter @hiero-hackers/automation-checks test
@@ -33,7 +27,9 @@ pnpm --filter @hiero-hackers/automation-checks test
 ## 2. The settings
 
 `settings.ts` is a spec: the keys a repository may write beside `enabled`, each with the sentence the
-generated documentation prints. The vocabulary is `design/guides/capability-kits.md` §3.
+generated documentation prints. The vocabulary is `design/guides/capability-kits.md` §3. Everything
+an author imports comes through `@hiero-hackers/automation-core/author`
+(`packages/core/src/author/index.ts`).
 
 ```ts
 import { flag, spec } from "@hiero-hackers/automation-core/author";
@@ -46,10 +42,10 @@ export const DRAFT_NOTICE_SETTINGS = spec({
 ## 3. The capability
 
 `capability.ts` holds the declaration and `evaluate`. The declaration names the trigger, the group it
-reads, and what it may do; the platform fills the rest. Three guards are never written: a closed item
-never arrives, an unanswered resolver ends the evaluation as skipped, and a label with no edge is
-skipped. `readiness` is declared because the capability reads it, and boot refuses the declaration if
-the `pull_request` producer did not read that group.
+reads, and what it may do. Three guards are never written: a closed item never arrives, an
+unanswered resolver ends the evaluation as skipped, and a label with no edge is skipped. `readiness`
+is declared because the capability reads it, and boot refuses the declaration if the `pull_request`
+producer did not read that group.
 
 ```ts
 import { declareCapability, mentions, type Capability } from "@hiero-hackers/automation-core/author";
@@ -132,8 +128,7 @@ describe("draftNotice", () => {
 pnpm format && pnpm --filter @hiero-hackers/automation-capabilities test
 ```
 
-`pnpm format` first, every time: the formatter's line width is narrower than an editor's, and
-`format:check` runs with the suite.
+Run `pnpm format` first, every time: `format:check` runs with the suite.
 
 ## 5. Register it
 
@@ -147,7 +142,6 @@ pnpm contracts
 ```
 
 That rewrites `docs/capabilities.md`, the editor schema, and each example's committed parsed value.
-`packages/dev/checks/test/examples.test.ts` names the command when a pin moves.
 
 ## 6. Everything, once
 
@@ -155,19 +149,17 @@ That rewrites `docs/capabilities.md`, the editor schema, and each example's comm
 pnpm -r test
 ```
 
-The matrix in `packages/capabilities/test/engine-matrix.test.ts` now runs the capability alone and
-beside every other, at its spec's fullest valid settings, and the citation and design-page checks
-read the folder. One pin there is hand-written on purpose: the list of managed comments the five
-fixture records earn, in record then registry order. A capability that posts a comment adds its
-rows, and the failure names the rule. Green here is the capability shipped. Mutation testing is
-CI's; do not run it locally.
+The matrix in `packages/capabilities/test/engine-matrix.test.ts` runs the capability alone and
+beside every other, at its spec's fullest valid settings. One pin there is hand-written: the list
+of managed comments the five fixture records earn, in record then registry order. A capability
+that posts a comment adds its rows. Mutation testing is CI's; do not run it locally.
 
 ## When the platform lacks a word
 
 Build the smallest honest version and mark the rest not built with the reason, never a workaround
-inside the capability. This is what each word costs and where it lives. A GitHub read or write the
-endpoint matrix (`design/findings/endpoint-permission-matrix.md`) has not confirmed is implemented
-and REFUSING until a sandbox protocol cites it — never called.
+inside the capability. A GitHub read or write the endpoint matrix
+(`design/findings/endpoint-permission-matrix.md`) has not confirmed is implemented and REFUSING
+until a sandbox protocol cites it — never called.
 
 | You need | Where it registers | What else it obliges |
 |---|---|---|

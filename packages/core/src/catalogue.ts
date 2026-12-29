@@ -24,7 +24,7 @@ export interface ItemRef {
     readonly number: number;
 }
 
-/** contracts/safety.md's explanation requirement as structure rather than prose. */
+/** The explanation contract.md §3 requires of every intent, as structure rather than prose. */
 export interface StructuredExplanation {
     readonly capability: string;
     readonly summary: string;

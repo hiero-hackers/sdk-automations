@@ -1,11 +1,5 @@
 # Threat Model for the Action
 
-> **The security argument, partly implemented.** The Action runs in a consuming repository's own
-> workflow, with that workflow's token. Strict configuration parsing, the two write gates, the
-> GitHub adapter and its gated write endpoints, the effect path from journal to read-back, safety
-> refusals, and CI and release supply-chain controls exist. The required controls below are not
-> claims that all of them run today.
-
 ## 1. Trust boundaries
 
 ```mermaid
@@ -70,9 +64,9 @@ flowchart LR
 | A public run summary or log exposing content | Identifiers over bodies; no secret in a log |
 | Reaching arbitrary network addresses | No arbitrary callback URLs in the first design |
 
-- Fork content: a fork pull request adds or edits repository content, including `sdk-automations.yml`.
-- The base repository's Contents API then serves that file at the pull-request head commit.
-- Observed directly in the sandbox (experiment 6.6, `FINDING(fork-content-via-base-api)`).
+- A fork pull request adds or edits repository content, including `sdk-automations.yml`, and the
+  base repository's Contents API serves that file at the pull-request head commit (experiment 6.6,
+  `FINDING(fork-content-via-base-api)`).
 - The configuration a run decides under is never fetched at a ref a pull request can influence.
 - Anything fetched by a pull-request-derived commit is contributor-controlled input. configReport
   reads the head's file that way, to report what merging it would change.
@@ -147,9 +141,6 @@ flowchart LR
 
 ## 9. Open decisions
 
-What is still unchosen, and who owes the choice. Where the register carries the question, the row is
-the owner and this list is only the security reading of it ([`../constraints.md`](../constraints.md)).
-
 - **Whether a Hiero repository runs under the shared identity or a dedicated App's token.** The
   shared one is the default, and is what makes a forged marker possible.
 - **What a run may carry to the next, beyond the cursor, and how it is trusted.**
@@ -164,8 +155,7 @@ the owner and this list is only the security reading of it ([`../constraints.md`
   labeled.**
 - **Whether custom callbacks are ever needed.**
 
-Three things here are not decisions and do not become one: a compromised maintainer account is a
-risk the Action cannot remove, cross-repository capabilities stay out of scope until a concrete need
-exists, and no off-GitHub integration belongs in the first platform milestone. Making any choice
-above must update this document, which lists required properties rather than evidence that the
-implementation has them.
+Not decisions: a compromised maintainer account is a risk the Action cannot remove,
+cross-repository capabilities stay out of scope until a concrete need exists, and no off-GitHub
+integration belongs in the first platform milestone. A choice above updates this page, which lists
+required properties, not evidence that the implementation has them.

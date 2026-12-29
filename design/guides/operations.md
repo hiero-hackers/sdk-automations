@@ -1,9 +1,5 @@
 # Operations — what runs today
 
-> **What runs, and who can stop it.** The Action runs in a repository's own workflow: one run per
-> event, and one per scheduled sweep. Nobody hosts or operates anything, so the controls are the
-> repository's own. Measured answers live in [`../findings/`](../findings/).
-
 ## 1. The records
 
 - The run is the record: its job summary says what was decided and why, and its log carries every

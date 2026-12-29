@@ -1,10 +1,5 @@
 # Architecture
 
-> The map. [`trace.md`](trace.md) is the route — one label from GitHub's POST to GitHub's API call —
-> and it is the page to read first; this one says what the pieces are and which rule holds each edge
-> in place. The italic line under each drawing names the code or test that falsifies it. Why:
-> [`constraints.md`](constraints.md). Vocabulary: [`trace.md`](trace.md) §"What each noun is, once".
-
 ## 1. Three packages, and the rules between them
 
 ```mermaid
@@ -24,27 +19,23 @@ flowchart TD
     capabilities --> core
 ```
 
-Three more sit under `packages/dev/` and never ship: `checks` (repository invariants), `lab` (GitHub
-experiments) and `testkit` (fixtures). Store, shell and adapter are DIRECTORIES of `runtime` rather
-than packages, and the layer policy did not change when they were filed that way (G4). The rules, as
+Three more sit under `packages/dev/` and never ship: `checks`, `lab` and `testkit`. The rules, as
 `.dependency-cruiser.cjs` states them:
 
 | Rule | What it forbids |
 |---|---|
-| `no-circular` | any cycle — a cycle makes the table unreadable in either direction |
+| `no-circular` | any cycle |
 | `core-imports-no-internal-package` | core reaching any workspace neighbour; its TESTS may reach the testkit |
 | `core-and-capabilities-stay-pure` | sockets, files and timers in core and capabilities; `node:crypto` is the one argued exception |
 | `store-imports-core-only`, `adapter-imports-core-only` | either one reaching the other, the shell, or a capability |
-| `shell-imports-core-store-capabilities-adapter` | the shell reaching a development package; composing capabilities is legitimate because the shell decides nothing (D93) |
+| `shell-imports-core-store-capabilities-adapter` | the shell reaching a development package (D93) |
 | `adapter-imported-at-shell-main-only` | credentials entering anywhere but the composition root |
 | `testkit-is-test-only`, `testkit-imports-no-internal-package`, `production-imports-no-checks-or-lab` | shipping code importing the testkit, the checks or the lab; the testkit importing anything |
 | `no-import-past-the-barrel`, `not-to-unresolvable` | reaching past a barrel, and the named subpath that would resolve to nothing at all |
 
-*Enforced by `packages/dev/checks/test/architecture.test.ts`, which cruises the real tree with these
-rules and a deliberately-violating fixture tree to prove they still fire.*
+*Enforced by `packages/dev/checks/test/architecture.test.ts`.*
 
-Three directions hold inside those packages. The shell's directories are the boxes of its drawing
-(D172):
+The shell's directories (D172):
 
 | Directory | What it owns |
 |---|---|
@@ -56,7 +47,7 @@ Three directions hold inside those packages. The shell's directories are the box
 | `observe/` | the run's summary, and the explanation it prints |
 | `log.ts`, `effects.ts` | the vocabulary every directory above may name |
 
-Core's are an AUDIENCE (D175):
+Core's, by audience (D175):
 
 | Directory | Who arrives there |
 |---|---|
@@ -68,7 +59,7 @@ Core's are an AUDIENCE (D175):
 | `engine/` | the composition — normalize, call, screen, gate |
 | `report/` | what happened, and who must act |
 
-The adapter's are a JOB (D176):
+The adapter's, by job (D176):
 
 | Directory | What it does |
 |---|---|
@@ -76,8 +67,7 @@ The adapter's are a JOB (D176):
 | `reads/` | reads it: the configuration, the sweep's facts, the resolvers, the live externals |
 | `writes/` | changes it: the send-and-classify, the read-back, the request table — one row per verb |
 
-Each of the three keeps the rules its shape carries, read off the imports (D212); the ranks each
-directory once held were fence, and the package-level cruiser rules above hold the layers.
+Each keeps the rules its shape carries, read off the imports (D212):
 
 | Lock | The rule it states | Enforced by |
 |---|---|---|
@@ -85,21 +75,17 @@ directory once held were fence, and the package-level cruiser rules above hold t
 | core | `intents/` never names `capability/`, so the check that an intent names the capability that returned it lives in `packages/core/src/engine/invoke.ts`, where intents are collected; nothing below the engine names `engine/` or `report/` | `packages/dev/checks/test/core-layering.test.ts` |
 | adapter | the client names neither the reads nor the writes, which is why the admission gate reads the confirmed shapes from `packages/runtime/src/adapter/client/endpoints.ts` and never from the writes; nothing inside names the barrel | `packages/dev/checks/test/adapter-layering.test.ts` |
 
-*Each lock reads every import under its own directory and proves each of its rules can fail over
-fixture text.*
-
 ## 2. One item is the unit of decision
 
-Everything narrows to this. A producer builds one fact record about ONE item; `decide()` calls each
-enabled capability once per record; a capability returns intents about that item and nothing else.
-No cross-item read, no durable capability state, no subject that is not an item — a capability
-needing one has found a platform gap to write down, never a workaround
+A producer builds one fact record about one item; `decide()` calls each enabled capability once per
+record; a capability returns intents about that item and nothing else. No cross-item read, no
+durable capability state, no subject that is not an item
 ([`guides/first-capability.md`](guides/first-capability.md)).
 
-Three values cross into a capability and no more: the facts (positions and meanings, never label
-strings), a view of its own settings plus the mapped names, and a handle offering only the resolvers
-it declared. A GitHub client, a raw payload, a sibling's settings, the repository mode and a
-claimable world are absent BY SHAPE — there is no type to reach for.
+Three values cross into a capability: the facts (positions and meanings, never label strings), a
+view of its own settings plus the mapped names, and a handle offering only the resolvers it
+declared. A GitHub client, a raw payload, a sibling's settings and the repository mode have no type
+to reach for.
 
 *Sources: `packages/core/src/engine/decide.ts`, `packages/core/src/capability/boundary.ts` · leaks
 refuted by `packages/capabilities/test/boundary.test.ts`, P3 by `engine-matrix.test.ts` beside it.*
@@ -111,11 +97,9 @@ refuted by `packages/capabilities/test/boundary.test.ts`, P3 by `engine-matrix.t
 | webhook (`issues`, `issue_comment`, `pull_request`) | GitHub telling us something | the projection, `readiness`, `actor`, `author` |
 | sweep | the workflow's schedule — nobody told us anything | every group the endpoint-permission matrix has confirmed, one record per open item |
 
-The registry in `packages/core/src/capability/producers.ts`, read off the group modules in
-`capability/groups/`, is the promise: a capability declaring a
-need no producer of its trigger reads does not boot. The record is judged again on the day — a group
-that failed to read, or that the matrix has not confirmed, arrives `"unread"` and `decide()` skips
-the capability with `factsUnread`, so it never branches on what woke the platform.
+A capability declaring a need no producer of its trigger reads does not boot
+(`packages/core/src/capability/producers.ts`). A group that failed to read, or that the matrix has
+not confirmed, arrives `"unread"`, and `decide()` skips the capability with `factsUnread`.
 
 *Contract: [`contracts/facts.md`](contracts/facts.md), generated from the registry ·
 the sweep's own reads and their confirmation status: [`guides/sweep.md`](guides/sweep.md).*
@@ -142,35 +126,31 @@ sequenceDiagram
     note over R,P: any failure leaves 'deliveryAttemptFailed', and the run exits 1
 ```
 
-Every rejection fails closed and still completes: the fixed file arrives as its own future event.
-`disabled` is deliberately not intercepted: it runs through `decide()` and the `modeDisabled` gate
-refuses each intent, which is why it sits with `observe` and `dry-run` rather than with `active`. The
-sweep reaches `decide()` through this same path — mode gate, applier and journal are all this
-lane's.
+Every rejection fails closed and still completes. `disabled` is not intercepted: it runs through
+`decide()`, and the `modeDisabled` gate refuses each intent. The sweep reaches `decide()` through
+this same path.
 
 *Sources: `packages/runtime/src/shell/compose/action/run.ts`, `inbound/deliveries.ts`,
 `decide/item.ts`, `sweep/sweep.ts` — pinned end to end by
-`packages/runtime/test/shell/compose/action.test.ts`. The exhaustive rejection-code table is
-[`../docs/configuration.md`](../docs/configuration.md); it is deliberately not copied here.*
+`packages/runtime/test/shell/compose/action.test.ts`. Rejection codes:
+[`../docs/configuration.md`](../docs/configuration.md).*
 
 ## 5. Safety, and the path a destructive act takes
 
 An intent passes the screen (its own capability, a declared operation, its own item, a legal
-transition), then the world is DERIVED from the facts rather than asserted, then the ladder judges
-it: kill switch, precondition, gate policy, then the general rules in a fixed order. Precedence is
-contract, not style — [`contracts/safety.md`](contracts/safety.md) holds both vocabularies and the
-order, and the drift test freezes them.
+transition), then the world is derived from the facts, then the ladder judges it: kill switch,
+precondition, gate policy, then the general rules in a fixed order
+([`contracts/safety.md`](contracts/safety.md)).
 
-A `clockTriggeredDestructive` act is refused at the general gate on purpose: it goes through grace
-instead. On first sight the platform approves its OWN warning comment and the act waits; the applier
-records the warning when it lands; a later occasion is judged against that record — grace elapsed, no
-qualifying activity — and the notice follows the act ([`guides/grace.md`](guides/grace.md)).
+A `clockTriggeredDestructive` act is refused at the general gate and goes through grace. On first
+sight the platform approves its own warning comment and the act waits; the applier records the
+warning when it lands; a later occasion is judged against that record, and the notice follows the
+act ([`guides/grace.md`](guides/grace.md)).
 
 ## 6. Store — two lists, two questions
 
-One module: `ledger.ts` appends to two lists in memory and folds one of them (D263). It never reads
-the clock and owns no policy: every timestamp is the caller's, and a timestamp that is not exactly
-`Date.toISOString()` throws rather than misorder silently
+`ledger.ts` appends to two lists in memory and folds one of them (D263). It never reads the clock:
+every timestamp is the caller's, and one that is not exactly `Date.toISOString()` throws
 (`packages/runtime/src/store/guards.ts`). Nothing in it outlives the run (D257).
 
 | List | The question it answers |

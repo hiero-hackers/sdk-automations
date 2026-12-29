@@ -1,10 +1,5 @@
 # One label, start to finish
 
-> The trace. A pull request is opened, `triageQueue` wants the `awaitingTriage` label on it, and this
-> page follows that one label from GitHub's POST to GitHub's API call, naming each hop and the one
-> thing that hop protects. Read this before anything else in `design/`; writing a
-> capability is `design/guides/first-capability.md`.
-
 ## The route
 
 | # | Hop | What it protects |
@@ -22,11 +17,10 @@
 | 11 | The adapter admits the request by shape (the endpoint matrix as code), checks the grant, takes the run's token, sends, classifies the answer, and stales its cache | only the endpoints the matrix confirmed can be reached; no credential leaves the adapter |
 | 12 | Every finding and every effect's outcome is a decision row, written before the completion line, and the operator log names the kind it finished as | the run's summary is rendered from the rows (D173) |
 
-A sweep enters at hop 3 with a different producer: the driver decides which records exist — one per open item, with the groups its row in `PRODUCERS` promises — so the producer, not the capability, chooses which item a decision is about
-(`packages/runtime/src/shell/sweep/sweep.ts`, `design/guides/sweep.md`) and hands `decide()` one record
-per item. It is the other producer in `PRODUCERS`, and a producer decides which records exist —
-hence which items a capability may write to at all, and how much of each one it may read. A destructive act takes hop 8 through the grace gate instead (`design/guides/grace.md`):
-the platform posts the warning, records it when it lands, and judges the act against the record.
+A sweep enters at hop 3 with a different producer: the driver builds one record per open item,
+with the groups its row in `PRODUCERS` promises, and hands `decide()` each one
+(`packages/runtime/src/shell/sweep/sweep.ts`, `design/guides/sweep.md`). A destructive act takes
+hop 8 through the grace gate (`design/guides/grace.md`).
 
 ## What each noun is, once
 
