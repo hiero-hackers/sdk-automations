@@ -196,26 +196,22 @@ async function cell(
         world,
     });
     const store = runStore();
-    try {
-        const outcome = await runAction(runFor(scenario.event, armed, scenario.repository), {
-            payload: scenario.payload(),
-            store,
-            clock,
-            log: () => undefined,
-            capabilities: [capability],
-        });
-        expect(outcome.exitCode).toBe(0);
-        const rows = store.ledger.decisionsOn({ owner, repo }, scenario.item);
-        const seed = scenario.seeds.find(({ number }) => number === scenario.item.number);
-        return {
-            lowered: outcome.modeLowered,
-            decided: rows.length,
-            landed: changesOn(world, seed),
-            wouldApply: rows.filter(({ code }) => code === "wouldApply").length,
-        };
-    } finally {
-        store.close();
-    }
+    const outcome = await runAction(runFor(scenario.event, armed, scenario.repository), {
+        payload: scenario.payload(),
+        store,
+        clock,
+        log: () => undefined,
+        capabilities: [capability],
+    });
+    expect(outcome.exitCode).toBe(0);
+    const rows = store.ledger.decisionsOn({ owner, repo }, scenario.item);
+    const seed = scenario.seeds.find(({ number }) => number === scenario.item.number);
+    return {
+        lowered: outcome.modeLowered,
+        decided: rows.length,
+        landed: changesOn(world, seed),
+        wouldApply: rows.filter(({ code }) => code === "wouldApply").length,
+    };
 }
 
 const CELLS = MODES.flatMap((file) =>
@@ -302,18 +298,14 @@ mappings:
             at = new Date(new Date(UPDATED).getTime() + day * DAY_MS);
             began = Date.now();
             const store = runStore();
-            try {
-                const outcome = await runAction(runFor("schedule", true, "scrubbed-1/scrubbed-2"), {
-                    payload: Buffer.from("{}"),
-                    store,
-                    clock,
-                    log: () => undefined,
-                    capabilities: inactivity,
-                });
-                expect(outcome.exitCode).toBe(0);
-            } finally {
-                store.close();
-            }
+            const outcome = await runAction(runFor("schedule", true, "scrubbed-1/scrubbed-2"), {
+                payload: Buffer.from("{}"),
+                store,
+                clock,
+                log: () => undefined,
+                capabilities: inactivity,
+            });
+            expect(outcome.exitCode).toBe(0);
         };
 
         await sweepOn(29);
@@ -396,19 +388,15 @@ capabilities:
             expect(outcome.exitCode).toBe(0);
         };
 
-        try {
-            await sweepAfter(0);
-            expect(comments.map(({ body }) => body)).toEqual([
-                expect.stringContaining("✅ **Merge conflicts**"),
-            ]);
+        await sweepAfter(0);
+        expect(comments.map(({ body }) => body)).toEqual([
+            expect.stringContaining("✅ **Merge conflicts**"),
+        ]);
 
-            shown["mergeable"] = false;
-            await sweepAfter(2);
-            expect(comments.map(({ body }) => body)).toEqual([
-                expect.stringContaining("❌ **Merge conflicts**"),
-            ]);
-        } finally {
-            store.close();
-        }
+        shown["mergeable"] = false;
+        await sweepAfter(2);
+        expect(comments.map(({ body }) => body)).toEqual([
+            expect.stringContaining("❌ **Merge conflicts**"),
+        ]);
     });
 });

@@ -44,14 +44,14 @@ The plan, phases A to J, lives beside the repository rather than in it: the fold
 3. **Python SDK migration** (Phase G): each bot becomes a capability, dry-run beside the running
    bot for seven days, then one pull request that removes the bot and sets the capability active.
 4. **Second repository and v1.0** (Phase H): the JavaScript SDK first, then the tag.
-5. **Finish retiring the hosted shell** (Phase I): the store still requeues a stuck claim and
-   lists open sends, which only its own tests call.
+5. **Finish retiring the hosted shell** (Phase I): the store is plain data (D263); the options
+   and exports only the hosted shell used are still to cut.
 
 Phase F, finishing the shipped capabilities, goes by demand.
 
 ## Working rule
 
-Keep each change independently reviewable. Prefer one process, one durable store and the existing
+Keep each change independently reviewable. Prefer one run, one in-memory ledger and the existing
 capability seams until real use shows a missing abstraction. Unknown facts prevent unsafe writes;
 retries must not duplicate effects; every effect must be explainable from GitHub. A decision
 register row records only a belief about GitHub or about safety. A lab protocol runs before any new

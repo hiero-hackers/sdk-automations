@@ -1,6 +1,6 @@
 /**
  * What the ledger records, and what reading those records answers. Vocabulary only.
- * The reading itself is `fold.ts`; the statements that append are `ledger.ts`.
+ * The reading itself is `fold.ts`; the appends are `ledger.ts`.
  */
 
 import type { ItemRef, RepositoryRef } from "@hiero-hackers/automation-core";
@@ -9,7 +9,7 @@ import type { ItemRef, RepositoryRef } from "@hiero-hackers/automation-core";
 export type FactKind =
     "sent" | "unsent" | "landed" | "refused" | "abandoned" | "warned" | "reversed";
 
-/** One appended row of an effect's history. Only retention removes one (D161). */
+/** One appended row of an effect's history (D161). */
 export interface Fact {
     readonly effectId: string;
     /** The call; 0 for an effect-level fact. */
@@ -22,7 +22,6 @@ export interface Fact {
     readonly item: ItemRef;
     /** The call's verb; null on an effect-level fact. */
     readonly verb: string | null;
-    /** Only where the call names one. */
     readonly login: string | null;
     /** On `refused`, `unsent` and `abandoned`. */
     readonly code: string | null;
@@ -51,18 +50,6 @@ export type LedgerState =
       }
     | { readonly kind: "inconsistent"; readonly detail: string };
 
-/** One `sent` fact nothing has closed — the sweep's unit of work. */
-export interface OpenSend {
-    readonly effectId: string;
-    /** The send's own column, so a recovery pass appends under the same repository. */
-    readonly repository: RepositoryRef;
-    readonly seq: number;
-    readonly payload: string | null;
-    readonly attempts: number;
-    readonly at: string;
-    readonly revision: string;
-}
-
 /** One completed call the platform made on an item — what GitHub's actor cannot say (D159). */
 export interface LandedWrite {
     readonly verb: string | null;
@@ -89,12 +76,6 @@ export interface StoredWarning {
     readonly change: string;
 }
 
-/** How many warnings promise an action still ahead, and when the earliest is due (D168). */
-export interface StandingWarnings {
-    readonly count: number;
-    readonly nextDue: string | null;
-}
-
 /** One pass's verdict on one item for one capability (D163). */
 export interface Decision {
     readonly passId: string;
@@ -109,10 +90,4 @@ export interface Decision {
     readonly detail: string | null;
     /** The effect the verdict minted, where it minted one. */
     readonly effectId: string | null;
-}
-
-/** How many decisions one verdict took over a window (D168). */
-export interface VerdictTally {
-    readonly verdict: string;
-    readonly count: number;
 }

@@ -61,23 +61,3 @@ export function finding(
 ): Finding {
     return { severity, code, summary, subject, detail };
 }
-
-/** Findings a maintainer must act on. The operator surface's whole job. */
-export function problems(report: Report): readonly Finding[] {
-    return report.findings.filter((f) => f.severity === "problem");
-}
-
-/** Group for rendering. Entries, not a record, so the caller keeps insertion order. */
-export function groupBy(
-    report: Report,
-    key: (f: Finding) => string,
-): readonly (readonly [string, readonly Finding[]])[] {
-    const out = new Map<string, Finding[]>();
-    for (const f of report.findings) {
-        const k = key(f);
-        const bucket = out.get(k);
-        if (bucket === undefined) out.set(k, [f]);
-        else bucket.push(f);
-    }
-    return [...out.entries()];
-}

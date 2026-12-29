@@ -1,9 +1,6 @@
-/** What one firing of the sweep may spend, and how long until the next one. */
+/** What one firing of the sweep may spend, and how long it may decide from a stored read. */
 
-/** How often a repository is read when nothing says otherwise; the smallest reap a `duration` may state is two hours. */
-export const DEFAULT_SWEEP_CADENCE_MS = 60 * 60_000;
-
-/** How many writes one tick may send before it carries the rest to the next (D167, D192). */
+/** How many writes one firing may send before it carries the rest to the next (D167, D192). */
 export const SWEEP_WRITE_CALLS = 20;
 
 /** How long a change settles before the item is decided from a read (`2026-09-15T15-18-19-663Z`). */

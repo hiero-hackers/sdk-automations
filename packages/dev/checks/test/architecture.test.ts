@@ -467,12 +467,8 @@ describe("source imports follow the layer policy, checked by dependency-cruiser"
  */
 const RESOLVE_REACH = /import\.meta\.resolve\(\s*["'`]@hiero-hackers\//;
 
-/**
- * The one exemption: it transpiles core's `github/ids.ts` into a scratch
- * directory so a `node:worker_threads` contender can import it. An exact set
- * rather than an empty one, so the array empties itself when it stops.
- */
-const RESOLVE_REACH_ALLOWED: readonly string[] = ["packages/runtime/test/store/worker-build.ts"];
+/** No file is exempt. An exact set, so an exemption has to be named here to pass. */
+const RESOLVE_REACH_ALLOWED: readonly string[] = [];
 
 function resolveReaches(sources: readonly { path: string; text: string }[]): string[] {
     return sources

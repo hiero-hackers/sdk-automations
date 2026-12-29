@@ -65,11 +65,9 @@ type StandingRule = (f: StandingFacts) => SafetyVerdict | null;
 type Rule = (f: Facts) => SafetyVerdict | null;
 
 /**
- * Which facts one rule needs. `standing` rules read only configuration and the
+ * A rule with the facts it needs. `standing` rules read only configuration and the
  * installation; `itemState` rules can only be judged against a live read.
  */
-export type RuleScope = "standing" | "itemState";
-
 type GeneralRule =
     | readonly [name: string, rule: StandingRule, scope: "standing"]
     | readonly [name: string, rule: Rule, scope: "itemState"];

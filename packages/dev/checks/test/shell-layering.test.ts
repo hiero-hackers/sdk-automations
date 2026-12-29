@@ -27,7 +27,7 @@ const STATES = ["neverStarted", "resumable", "open", "settled", "inconsistent"] 
 const TABLE = `${SHELL}/apply/actions.ts`;
 
 /** The one other file that may spell a state: it renders one to a reader, and acts on none. */
-const RENDERER = `${SHELL}/observe/explain.ts`;
+const RENDERER = `${SHELL}/observe/standing.ts`;
 
 /** Which of the five a file spells as a value; a word in prose is not one. */
 function statesNamedIn({ text }: Source): string[] {

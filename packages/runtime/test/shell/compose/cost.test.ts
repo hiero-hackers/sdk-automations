@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
-import { asDeliveryGuid, type RepositoryRef } from "@hiero-hackers/automation-core";
-import { capture, useTempDir } from "@hiero-hackers/automation-testkit";
+import type { RepositoryRef } from "@hiero-hackers/automation-core";
+import { capture } from "@hiero-hackers/automation-testkit";
 import { liveGitHub } from "../../../src/shell/compose/live.js";
 import { createItemDecider } from "../../../src/shell/decide/item.js";
 import { createDeliveries } from "../../../src/shell/inbound/deliveries.js";
-import { SWEEP_EFFECT, sweepScheduleId } from "../../../src/shell/decide/schedule.js";
+import { sweepScheduleId } from "../../../src/shell/decide/schedule.js";
 import type { ShellEvent } from "../../../src/shell/log.js";
 import { createSweep } from "../../../src/shell/sweep/sweep.js";
-import { Store } from "../../../src/store/index.js";
+import { Store, storedReads } from "../../../src/store/index.js";
 import { HOUR, scriptedGitHub } from "./scripted-github.js";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
@@ -26,7 +26,6 @@ const DASHBOARD_CHECKS = `    checks:
         assignedIssues:
           enabled: true
 `;
-const temp = useTempDir("shell-cost-");
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -83,7 +82,7 @@ function rehearsal(repositoryCount: number, poolLimit?: number) {
         owner: "fixture",
         repo: `repo-${String(index).padStart(3, "0")}`,
     }));
-    const store = new Store(temp.file("store.sqlite"));
+    const store = new Store();
     const clock = () => state.now;
     const built = liveGitHub({
         token: {
@@ -93,9 +92,7 @@ function rehearsal(repositoryCount: number, poolLimit?: number) {
         },
         identity: { appId: "15368", botLogin: "github-actions[bot]" },
         writes: false,
-        killSwitchActive: false,
         clock,
-        contentCreationHourly: null,
         knownCapabilities: CAPABILITIES.map(({ declaration }) => declaration),
         ownWrites: () => () => [],
         log: (event) => events.push(event),
@@ -113,40 +110,57 @@ function rehearsal(repositoryCount: number, poolLimit?: number) {
             }),
         };
     };
-    const deliveries = createDeliveries({
-        store,
-        capabilities: CAPABILITIES,
-        lane: servingFor,
-        allowance: built.allowance,
-        worker: "cost-rehearsal",
-        clock,
-        log: (event) => events.push(event),
-    });
-    const sweep = createSweep({
-        store,
-        capabilities: CAPABILITIES,
-        processorFor: (repository) => {
-            const serving = servingFor(repository);
-            return {
+    /** The delivery lane of a run serving `repository`. */
+    const deliveriesFor = (repository: RepositoryRef) =>
+        createDeliveries({
+            capabilities: CAPABILITIES,
+            lane: servingFor,
+            repository,
+            allowance: built.allowance,
+            clock,
+            log: (event) => events.push(event),
+        });
+    const sweeps = repositories.map((repository) => {
+        const serving = servingFor(repository);
+        return createSweep({
+            reads: storedReads(),
+            capabilities: CAPABILITIES,
+            repository,
+            processor: {
                 ...serving,
-                configuration: () => deliveries.configuration(repository, serving.configSource),
-            };
-        },
-        clock,
-        cadenceMs: HOUR,
-        writeCap: 20,
-        allowance: built.allowance,
-        log: (event) => events.push(event),
+                configuration: () =>
+                    deliveriesFor(repository).configuration(repository, serving.configSource),
+            },
+            clock,
+            writeCap: 20,
+            allowance: built.allowance,
+            log: (event) => events.push(event),
+        });
     });
-    for (const repository of repositories) {
-        store.ledger.schedule(sweepScheduleId(repository), START.toISOString(), SWEEP_EFFECT);
-    }
+    /** The cursor a repository's last firing reported, as its next one is handed it. */
+    const carried = (repository: RepositoryRef): number | null => {
+        const id = sweepScheduleId(repository);
+        const last = events
+            .filter((event) => event.event === "sweepFinished")
+            .filter((event) => event.scheduleId === id)
+            .at(-1);
+        return last?.resumeAfter ?? null;
+    };
+    /** Every repository fired once, in order, under the one allowance. */
+    const fireAll = async (): Promise<void> => {
+        for (const [index, repository] of repositories.entries()) {
+            await sweeps[index]!.fire({
+                dueAt: state.now.toISOString(),
+                resumeAfter: carried(repository),
+            });
+        }
+    };
     return {
         state,
         store,
-        sweep,
+        fireAll,
         built,
-        deliveries,
+        deliveriesFor,
         events,
         ...github,
     };
@@ -214,98 +228,51 @@ describe("request cost through the composed client and reader", () => {
         async ({ name, event, payload, item, repository, settings, paths }) => {
             const run = rehearsal(0);
             run.state.deliveryCapabilities = `  ${name}:\n    enabled: true\n${settings}`;
-            const deliveryId = asDeliveryGuid("00000000-0000-4000-8000-000000000001")!;
-            try {
-                run.store.inbox.acceptDelivery({
-                    deliveryId,
-                    eventName: event,
-                    payload: payload(),
-                    receivedAt: START.toISOString(),
-                });
-                await run.deliveries.drain();
-                expect(
-                    run.events.filter(({ event }) => event === "deliveryCompleted"),
-                ).toMatchObject([{ deliveryId, kind: "decision" }]);
-                expect(
-                    run.calls.map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, "")),
-                ).toEqual(paths);
-                const graphql = paths.filter((path) => path === "/graphql").length;
-                const core = paths.length - graphql;
-                expect(run.cost()).toEqual({ requests: core + graphql, core, graphql });
-                expect(run.built.allowance.spent()).toEqual({ core, graphql, mutations: 0 });
-                expect(
-                    run.store.ledger
-                        .decisionsOn(repository, item)
-                        .some(({ code }) => code === "wouldApply"),
-                ).toBe(true);
-            } finally {
-                run.store.close();
-            }
+            const deliveryId = "00000000-0000-4000-8000-000000000001";
+            await run.deliveriesFor(repository).decide({
+                deliveryId,
+                eventName: event,
+                payload: payload(),
+                receivedAt: START.toISOString(),
+            });
+            expect(run.events.filter(({ event }) => event === "deliveryCompleted")).toMatchObject([
+                { deliveryId, kind: "decision" },
+            ]);
+            expect(run.calls.map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, ""))).toEqual(
+                paths,
+            );
+            const graphql = paths.filter((path) => path === "/graphql").length;
+            const core = paths.length - graphql;
+            expect(run.cost()).toEqual({ requests: core + graphql, core, graphql });
+            expect(run.built.allowance.spent()).toEqual({ core, graphql, mutations: 0 });
+            expect(
+                run.store.ledger
+                    .decisionsOn(repository, item)
+                    .some(({ code }) => code === "wouldApply"),
+            ).toBe(true);
         },
     );
 
     it("measures disabled, newly enabled and warm inactivity on an existing repository", async () => {
         const run = rehearsal(1);
-        try {
-            await run.sweep.runDue();
-            expect(run.cost()).toEqual({ requests: 1, core: 1, graphql: 0 });
+        await run.fireAll();
+        expect(run.cost()).toEqual({ requests: 1, core: 1, graphql: 0 });
 
-            run.state.enabled = true;
-            run.state.now = new Date(START.getTime() + HOUR);
-            await run.sweep.runDue();
-            expect(run.cost(1)).toEqual({ requests: 10, core: 9, graphql: 1 });
+        run.state.enabled = true;
+        run.state.now = new Date(START.getTime() + HOUR);
+        await run.fireAll();
+        expect(run.cost(1)).toEqual({ requests: 10, core: 9, graphql: 1 });
 
-            run.state.now = new Date(START.getTime() + 2 * HOUR);
-            await run.sweep.runDue();
-            expect(run.cost(11)).toEqual({ requests: 2, core: 0, graphql: 0 });
-            expect(run.events.filter(({ event }) => event === "sweepFinished")).toMatchObject([
-                { decided: 0 },
-                { decided: 2, unread: 0, reused: 0, writes: 0 },
-                { decided: 2, unread: 0, reused: 2, writes: 0 },
-            ]);
-            expect(run.events.some(({ event }) => event === "sweepFailed")).toBe(false);
-        } finally {
-            run.store.close();
-        }
+        run.state.now = new Date(START.getTime() + 2 * HOUR);
+        await run.fireAll();
+        expect(run.cost(11)).toEqual({ requests: 2, core: 0, graphql: 0 });
+        expect(run.events.filter(({ event }) => event === "sweepFinished")).toMatchObject([
+            { decided: 0 },
+            { decided: 2, unread: 0, reused: 0, writes: 0 },
+            { decided: 2, unread: 0, reused: 2, writes: 0 },
+        ]);
+        expect(run.events.some(({ event }) => event === "sweepFailed")).toBe(false);
     });
-
-    it("carries a burst of events past the allowance into the next windows", async () => {
-        // Fifty core units a window, so a hundred new issues need three windows.
-        const run = rehearsal(0, 50);
-        run.state.deliveryCapabilities = "  triageQueue:\n    enabled: true\n";
-        const opened = capture("issues.opened.json").json() as { issue: { number: number } };
-        const named = (event: string) => run.events.filter((logged) => logged.event === event);
-        try {
-            for (let index = 0; index < 100; index += 1) {
-                opened.issue.number = 1_000 + index;
-                run.store.inbox.acceptDelivery({
-                    deliveryId: asDeliveryGuid(
-                        `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
-                    )!,
-                    eventName: "issues",
-                    payload: Buffer.from(JSON.stringify(opened)),
-                    receivedAt: START.toISOString(),
-                });
-            }
-            for (let window = 0; window < 3; window += 1) {
-                // A drain every minute; none of those passes may spend an attempt.
-                for (let minute = 0; minute < 60; minute += 1) {
-                    run.state.now = new Date(START.getTime() + window * HOUR + minute * 60_000);
-                    await run.deliveries.drain();
-                }
-                expect(named("deliveryAttemptFailed")).toHaveLength(window === 0 ? 51 : 52);
-                expect(run.built.allowance.spent().core).toBe(window === 2 ? 1 : 50);
-            }
-            const completed = run.events.flatMap((logged) =>
-                logged.event === "deliveryCompleted" ? [logged.deliveryId] : [],
-            );
-            expect(new Set(completed).size).toBe(100);
-            expect(completed).toHaveLength(100);
-            expect(named("deliveryDeadLettered")).toEqual([]);
-        } finally {
-            run.store.close();
-        }
-    }, 60_000);
 
     it("stops a fleet's sweep at the first secondary limit and reads again after it", async () => {
         // The HTTP client keeps the wall clock, so the hold's end is moved on that clock too.
@@ -314,7 +281,7 @@ describe("request cost through the composed client and reader", () => {
         run.state.enabled = true;
         run.state.limited = true;
         try {
-            await run.sweep.runDue();
+            await run.fireAll();
             const refused = run.calls.filter(({ status }) => status === 403);
             expect(refused).toHaveLength(1);
             expect(run.calls.at(-1)).toBe(refused[0]);
@@ -322,7 +289,7 @@ describe("request cost through the composed client and reader", () => {
             run.state.limited = false;
             run.state.now = new Date(START.getTime() + HOUR);
             vi.setSystemTime(run.state.now);
-            await run.sweep.runDue();
+            await run.fireAll();
             const decided = run.events
                 .filter((event) => event.event === "sweepFinished")
                 .slice(-20)
@@ -330,7 +297,6 @@ describe("request cost through the composed client and reader", () => {
             expect(decided).toHaveLength(20);
             expect(run.events.some(({ event }) => event === "sweepFailed")).toBe(false);
         } finally {
-            run.store.close();
             vi.useRealTimers();
         }
     }, 30_000);
@@ -338,30 +304,23 @@ describe("request cost through the composed client and reader", () => {
     it("bounds a hundred-repository onboarding burst and resumes across windows", async () => {
         const run = rehearsal(100, 400);
         run.state.enabled = true;
-        try {
-            for (let window = 0; window < 3; window += 1) {
-                run.state.now = new Date(START.getTime() + window * HOUR);
-                const from = run.calls.length;
-                await run.sweep.runDue();
-                expect(run.cost(from).core).toBeLessThanOrEqual(400);
-                expect(run.cost(from).graphql).toBeLessThanOrEqual(400);
-                expect(run.built.allowance.spent()).toEqual({
-                    core: run.cost(from).core,
-                    graphql: run.cost(from).graphql,
-                    mutations: 0,
-                });
-                if (window === 0) expect(run.cost(from).core).toBe(400);
-                const stopped = run.calls.length;
-                await run.sweep.runDue();
-                expect(run.calls).toHaveLength(stopped);
-            }
-            const completed = run.events
-                .filter((event) => event.event === "sweepFinished")
-                .filter(({ remaining, decided }) => remaining === 0 && decided > 0);
-            expect(new Set(completed.map(({ scheduleId }) => scheduleId)).size).toBe(100);
-            expect(run.events.some(({ event }) => event === "sweepFailed")).toBe(false);
-        } finally {
-            run.store.close();
+        for (let window = 0; window < 3; window += 1) {
+            run.state.now = new Date(START.getTime() + window * HOUR);
+            const from = run.calls.length;
+            await run.fireAll();
+            expect(run.cost(from).core).toBeLessThanOrEqual(400);
+            expect(run.cost(from).graphql).toBeLessThanOrEqual(400);
+            expect(run.built.allowance.spent()).toEqual({
+                core: run.cost(from).core,
+                graphql: run.cost(from).graphql,
+                mutations: 0,
+            });
+            if (window === 0) expect(run.cost(from).core).toBe(400);
         }
+        const completed = run.events
+            .filter((event) => event.event === "sweepFinished")
+            .filter(({ remaining, decided }) => remaining === 0 && decided > 0);
+        expect(new Set(completed.map(({ scheduleId }) => scheduleId)).size).toBe(100);
+        expect(run.events.some(({ event }) => event === "sweepFailed")).toBe(false);
     }, 30_000);
 });

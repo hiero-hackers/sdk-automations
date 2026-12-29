@@ -1,7 +1,7 @@
 /**
  * How one approved effect becomes a landed GitHub change, exactly once — stage C.
- * The lease around one effect, the loop that walks its plan, and the sweep's
- * recovery of one open send. `actions.ts` says what the loop does next,
+ * The loop that walks one effect's plan, and the sweep's recovery of one
+ * open send. `actions.ts` says what the loop does next,
  * `gates.ts` whether it still may, and `call.ts` sends and proves one call.
  */
 
@@ -23,31 +23,21 @@ import { createGates, type EffectExternalsSource } from "./gates.js";
 
 export { recordedWarningsIn, type EffectExternalsSource } from "./gates.js";
 
-// ─── The chosen bounds ───────────────────────────────────────────────
-
-/**
- * How long an effect lease is honoured before a later worker may take it over.
- * Not a proof GitHub stopped processing a timed-out request; live takeover stays open (D41).
- */
-export const EFFECT_LEASE_STALE_MINUTES = 10;
-
 // ─── The seams ───────────────────────────────────────────────────────
 
 export interface ApplierOptions {
-    /** The whole store the applier touches: the facts, and the lease beside them (D164). */
+    /** The whole store the applier touches (D164). */
     readonly ledger: Ledger;
     readonly writer: WriteVerbs;
     readonly reader: ReadBack;
     readonly externals: EffectExternalsSource;
-    /** Which worker holds a lease; the ledger releases only this name's own. */
-    readonly worker: string;
     readonly clock: () => Date;
 }
 
 /** The write path, as the one box both lanes call uses it. */
 export interface Applier {
     /**
-     * Every approved effect of one decision, in order, each under its own lease.
+     * Every approved effect of one decision, in order.
      * Every call that reaches GitHub is charged to `allowance`, retries included; a local refusal is charged nothing. A webhook passes none (D192).
      */
     applyAll(
@@ -58,7 +48,7 @@ export interface Applier {
     ): Promise<readonly EffectOutcome[]>;
 }
 
-/** An effect a spent lane holds back: nothing claimed, nothing recorded, decided again next firing. */
+/** An effect a spent lane holds back: nothing recorded, decided again next firing. */
 const heldBack = ({ intent }: Effect, lane: Lane): EffectOutcome => ({
     effectId: intent.idempotencyKey,
     capability: intent.capability,
@@ -73,21 +63,10 @@ const heldBack = ({ intent }: Effect, lane: Lane): EffectOutcome => ({
 });
 
 export function createApplier(options: ApplierOptions): Applier {
-    const { ledger, writer, reader, externals, worker, clock } = options;
+    const { ledger, writer, reader, externals, clock } = options;
 
     const gates = createGates({ ledger, reader, externals, clock });
     const calls = createCalls({ ledger, writer, reader, clock });
-
-    /** Take the lease, or learn that a live worker holds it. */
-    const claim = (effectId: string): boolean => {
-        const at = clock();
-        return ledger.claim(
-            effectId,
-            worker,
-            at.toISOString(),
-            new Date(at.getTime() - EFFECT_LEASE_STALE_MINUTES * 60_000).toISOString(),
-        );
-    };
 
     /** The newest send of an effect — the identity and revision a closing fact repeats. */
     const sendOf = (effectId: string): Fact => {
@@ -223,7 +202,7 @@ export function createApplier(options: ApplierOptions): Applier {
         }
     };
 
-    /** One approved effect, under its own lease, released on every exit. */
+    /** One approved effect, from its plan to its outcome. */
     const apply = async (
         effect: Effect,
         config: RepositoryConfig,
@@ -256,18 +235,7 @@ export function createApplier(options: ApplierOptions): Applier {
         if (!plan.ok) {
             return outcomeOf({ outcome: "refused", code: plan.code, detail: plan.detail });
         }
-        if (!claim(pass.effectId)) {
-            return outcomeOf({
-                outcome: "unknown",
-                code: "leaseHeld",
-                detail: "a live worker holds this effect's lease",
-            });
-        }
-        try {
-            return outcomeOf(await drive(pass, intent, plan.calls));
-        } finally {
-            ledger.release(pass.effectId, worker);
-        }
+        return outcomeOf(await drive(pass, intent, plan.calls));
     };
 
     return {

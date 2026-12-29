@@ -1,7 +1,6 @@
 /**
- * The sweep driver: a due schedule row becomes one fact record per open item, and
- * each becomes one decision (sweep.md §2). This lane exists because nobody told us.
- * A firing is also the only thing that prunes: the three retention windows (D166).
+ * The sweep driver: one firing becomes one fact record per open item, and each
+ * becomes one decision (sweep.md §2). This lane exists because nobody told us.
  */
 
 import {
@@ -26,14 +25,13 @@ import {
     decodeSnapshot,
     encodeSnapshot,
     snapshotAnswers,
-    type ClaimedScheduleRow,
     type ItemSnapshot,
     type SnapshotFacts,
-    type Store,
+    type StoredReads,
 } from "../../store/index.js";
 import { REVIEW_SETTLE_MS, SNAPSHOT_MAX_AGE_MS } from "./budgets.js";
 import type { DecideItem, Decided } from "../decide/item.js";
-import { repositoryOfScheduleId, SWEEP_EFFECT, wantsSweeping } from "../decide/schedule.js";
+import { sweepScheduleId, wantsSweeping } from "../decide/schedule.js";
 import { detailOf, type Log } from "../log.js";
 
 // ─── The seams ───────────────────────────────────────────────────────
@@ -92,23 +90,20 @@ export interface SweepProcessor {
 }
 
 export interface SweepOptions {
-    readonly store: Store;
+    /** This repository's stored reads; a run that carries none hands an empty one (D193). */
+    readonly reads: StoredReads;
     readonly capabilities: readonly EngineCapability[];
-    /** One repository's processor; a due row's id names which (D169). */
-    readonly processorFor: (repository: RepositoryRef) => SweepProcessor;
+    readonly repository: RepositoryRef;
+    readonly processor: SweepProcessor;
     readonly clock: () => Date;
-    /** How long until the next firing. sweep.md §2 step 4; the default is hourly. */
-    readonly cadenceMs: number;
-    /** How many writes one TICK may send; the default is `SWEEP_WRITE_CALLS` (D192). */
+    /** How many writes one firing may send; the default is `SWEEP_WRITE_CALLS` (D192). */
     readonly writeCap: number;
-    /** One for the process: the share of GitHub's limits every firing spends from (D192). */
+    /** One for the run: the share of GitHub's limits the firing spends from (D192). */
     readonly allowance: Allowance;
     /** How long a stored read may be decided from; the default is `SNAPSHOT_MAX_AGE_MS` (D193). */
     readonly snapshotMaxAgeMs?: number;
     readonly log: Log;
 }
-
-const DAY_MS = 24 * 60 * 60_000;
 
 const NOTHING: Spent = { core: 0, graphql: 0, mutations: 0 };
 
@@ -119,21 +114,17 @@ const since = (before: Spent, after: Spent): Spent => ({
     mutations: after.mutations - before.mutations,
 });
 
-/** How long a done delivery and its report are kept — the deliveries API's own window (D166). */
-export const DONE_DELIVERY_RETENTION_DAYS = 30;
+/** One firing, as the composition root hands it over. */
+export interface Firing {
+    /** The one instant every decision of this firing carries. */
+    readonly dueAt: string;
+    /** The item number the last firing stopped reading at; null starts the list again (D170). */
+    readonly resumeAfter: number | null;
+}
 
-/** How long a decision row is kept (D166). */
-export const DECISION_RETENTION_DAYS = 30;
-
-/** How long a settled effect's facts are kept (D166). */
-export const SETTLED_EFFECT_RETENTION_DAYS = 90;
-
-/** What the composition root holds: one tick, run whenever the clock says. */
+/** What the composition root holds: one firing, run when the workflow's clock says. */
 export interface Sweep {
-    /** Fire every due sweep row; overlapping calls share the pass already running. */
-    runDue(): Promise<void>;
-    /** The pass in flight, if any. What a shutdown joins, to free the schedule claim. */
-    settled(): Promise<void>;
+    fire(firing: Firing): Promise<void>;
 }
 
 // ─── The driver ──────────────────────────────────────────────────────
@@ -157,32 +148,29 @@ interface Swept {
     readonly reused: number;
     /** What this repository spent of the allowance, per lane (D192). */
     readonly spent: Spent;
-    /** This repository was left untouched for the next tick because the allowance was spent. */
+    /** This repository was left untouched for the next firing because the allowance was spent. */
     readonly deferred: boolean;
-    /** This firing stopped before the end of its list; the next tick continues from the cursor. */
-    readonly partial: boolean;
 }
 
 /**
  * A firing that read nothing — an unusable list, a suspension, or a repository that wants none.
  * The cursor is handed back as it stood: nothing was read, so nothing moved it.
  */
-const nothingRead = (row: ClaimedScheduleRow, spent: Spent = NOTHING): Swept => ({
+const nothingRead = (firing: Firing, spent: Spent = NOTHING): Swept => ({
     items: 0,
     decided: 0,
     unread: 0,
     writes: 0,
     heldBack: 0,
     remaining: 0,
-    resumeAfter: row.resumeAfter,
+    resumeAfter: firing.resumeAfter,
     reused: 0,
     spent,
     deferred: false,
-    partial: false,
 });
 
-const deferred = (row: ClaimedScheduleRow, spent: Spent = NOTHING): Swept => ({
-    ...nothingRead(row, spent),
+const deferred = (firing: Firing, spent: Spent = NOTHING): Swept => ({
+    ...nothingRead(firing, spent),
     deferred: true,
 });
 
@@ -220,27 +208,20 @@ function storedOf(
     ) as SnapshotFacts;
 }
 
-/** Why a claimed row is handed straight back: no driver here, or no repository in its id. */
-function undrivable(row: ClaimedScheduleRow): string {
-    return row.effect === SWEEP_EFFECT
-        ? `schedule "${row.scheduleId}" names no repository`
-        : `schedule "${row.scheduleId}" carries the unknown effect "${row.effect}"`;
-}
-
 export function createSweep(options: SweepOptions): Sweep {
     const {
-        store,
+        reads,
         capabilities,
-        processorFor,
+        repository,
+        processor,
         clock,
-        cadenceMs,
         writeCap,
         allowance,
         snapshotMaxAgeMs = SNAPSHOT_MAX_AGE_MS,
         log,
     } = options;
 
-    const nextDue = (): string => new Date(clock().getTime() + cadenceMs).toISOString();
+    const scheduleId = sweepScheduleId(repository);
 
     /** Has a pool this firing reads from reached its cap? The mutation lane is not one. */
     const readsStalled = (): boolean => {
@@ -271,9 +252,8 @@ export function createSweep(options: SweepOptions): Sweep {
         listed.updatedAt.getTime() < readAt - REVIEW_SETTLE_MS &&
         Date.parse(snapshot.readAt) > readAt - snapshotMaxAgeMs;
 
-    /** Every listed item this firing may decide without reading it, and the rows nobody could read. */
+    /** Every listed item this firing may decide without reading it, and the reads nobody could decode. */
     const standingReads = (
-        repository: RepositoryRef,
         items: readonly SweptItem[],
         groups: NeededGroups,
         readAt: number,
@@ -281,7 +261,7 @@ export function createSweep(options: SweepOptions): Sweep {
         const held = new Map<number, SnapshotFacts>();
         let unreadable = 0;
         for (const listed of items) {
-            const snapshot = store.ledger.snapshotOf(repository, listed.item);
+            const snapshot = reads.snapshotOf(listed.item);
             if (snapshot === null || !stillStands(snapshot, listed, readAt)) continue;
             const stored = decodeSnapshot(snapshot.facts);
             if (stored === null) {
@@ -300,10 +280,8 @@ export function createSweep(options: SweepOptions): Sweep {
      * One list call covers both kinds because GitHub's issue list carries pull requests too.
      */
     const readRecords = async (
-        row: ClaimedScheduleRow,
-        repository: RepositoryRef,
+        firing: Firing,
         config: RepositoryConfig,
-        processor: SweepProcessor,
         before: Spent,
     ): Promise<Swept> => {
         const spent = (): Spent => since(before, allowance.charged());
@@ -311,25 +289,18 @@ export function createSweep(options: SweepOptions): Sweep {
         const reader = processor.facts(config, groups);
         const listed = await reader.openItems();
         if (!listed.ok) {
-            log({ event: "sweepUnreadable", scheduleId: row.scheduleId, detail: listed.detail });
-            return nothingRead(row, spent());
+            log({ event: "sweepUnreadable", scheduleId, detail: listed.detail });
+            return nothingRead(firing, spent());
         }
-        // The list is the whole of what is open, so a row for anything else is past (D193).
+        // The list is the whole of what is open, so a read of anything else is past (D193).
 
         const readAt = clock();
-        store.ledger.dropSnapshotsNotIn(
-            repository,
-            listed.items.map(({ item }) => item.number),
-        );
-        const standing = standingReads(repository, listed.items, groups, readAt.getTime());
+        reads.dropSnapshotsNotIn(listed.items.map(({ item }) => item.number));
+        const standing = standingReads(listed.items, groups, readAt.getTime());
         if (standing.unreadable > 0) {
-            log({
-                event: "snapshotUnreadable",
-                scheduleId: row.scheduleId,
-                rows: standing.unreadable,
-            });
+            log({ event: "snapshotUnreadable", scheduleId, rows: standing.unreadable });
         }
-        const eligible = afterCursor(listed.items, row.resumeAfter);
+        const eligible = afterCursor(listed.items, firing.resumeAfter);
         // Joined against every listed issue, not this firing's window: reading one more
         // item's clocks is a request, and requests are what the allowance counts (D192).
 
@@ -410,10 +381,10 @@ export function createSweep(options: SweepOptions): Sweep {
                 reused += 1;
                 continue;
             }
-            // Written back as this firing read it; a reused row keeps its own `read_at`,
+            // Written back as this firing read it; a reused read keeps its own `readAt`,
             // so reuse can never carry a read past `SNAPSHOT_MAX_AGE` (D193).
 
-            store.ledger.putSnapshot(repository, {
+            reads.putSnapshot({
                 item: listedItem.item,
                 updatedAt: listedItem.updatedAt.toISOString(),
                 readAt: readAt.toISOString(),
@@ -423,9 +394,9 @@ export function createSweep(options: SweepOptions): Sweep {
         const reading = spent();
         const remaining = eligible.length - read;
         const resumeAfter =
-            remaining === 0 ? null : (eligible[read - 1]?.item.number ?? row.resumeAfter);
+            remaining === 0 ? null : (eligible[read - 1]?.item.number ?? firing.resumeAfter);
 
-        // One mutation lane for the tick: what it holds back is decided again next time.
+        // One mutation lane for the firing: what it holds back is decided again next time.
 
         let decided = 0;
         let unread = 0;
@@ -433,9 +404,9 @@ export function createSweep(options: SweepOptions): Sweep {
         for (const record of records) {
             if (groups[record.kind].some((group) => factGroupUnread(record, group))) unread += 1;
             const answer = await processor.decideItem(
-                { kind: "facts", scheduleId: row.scheduleId, facts: record },
+                { kind: "facts", scheduleId, facts: record },
                 config,
-                row.dueAt,
+                firing.dueAt,
                 allowance,
             );
             heldBack += heldBackIn(answer);
@@ -444,7 +415,7 @@ export function createSweep(options: SweepOptions): Sweep {
         if (resumeAfter !== null) {
             log({
                 event: "sweepPartial",
-                scheduleId: row.scheduleId,
+                scheduleId,
                 read,
                 remaining,
                 resumeAfter,
@@ -463,134 +434,40 @@ export function createSweep(options: SweepOptions): Sweep {
             reused,
             spent: total,
             deferred: false,
-            partial: resumeAfter !== null,
         };
-    };
-
-    /** The three retention windows, run once per firing and contained on their own (D166). */
-    const pruneRetained = (): void => {
-        try {
-            const now = clock().getTime();
-            const before = (days: number): string => new Date(now - days * DAY_MS).toISOString();
-            const deliveries = store.inbox.pruneCompletedDeliveries(
-                before(DONE_DELIVERY_RETENTION_DAYS),
-            );
-            const effects = store.ledger.prune(before(SETTLED_EFFECT_RETENTION_DAYS));
-            const decisions = store.ledger.pruneDecisions(before(DECISION_RETENTION_DAYS));
-            if (deliveries > 0 || effects > 0 || decisions > 0) {
-                log({ event: "sweepPruned", deliveries, effects, decisions });
-            }
-        } catch (error) {
-            log({ event: "sweepFailed", detail: detailOf(error) });
-        }
     };
 
     /**
      * What this firing read — nothing, where a suspension or the file says so (D171).
-     * Contained: the reading is the only half of a firing that may fail, and the re-arm below has to happen anyway.
+     * Contained: a reading that failed still ends in the firing's last line.
      */
-    const readingOf = async (
-        row: ClaimedScheduleRow,
-        repository: RepositoryRef,
-        processor: SweepProcessor,
-    ): Promise<Swept> => {
-        if (allowance.exhausted() !== null) return deferred(row);
+    const readingOf = async (firing: Firing): Promise<Swept> => {
+        if (allowance.exhausted() !== null) return deferred(firing);
         const before = allowance.charged();
         const spent = (): Spent => since(before, allowance.charged());
         try {
             const config = await processor.configuration();
-            if (allowance.exhausted() !== null) return deferred(row, spent());
+            if (allowance.exhausted() !== null) return deferred(firing, spent());
             // Neither an unreadable file nor a repository that wants no sweeping is a
-            // reason to read twenty items: re-arm and ask again.
+            // reason to read twenty items.
 
             if (config !== null && wantsSweeping(config, capabilities)) {
-                return await readRecords(row, repository, config, processor, before);
+                return await readRecords(firing, config, before);
             }
         } catch (error) {
             log({ event: "sweepFailed", detail: detailOf(error) });
         }
-        return nothingRead(row, spent());
+        return nothingRead(firing, spent());
     };
 
-    /**
-     * One firing, from claim to re-arm.
-     * The re-arm happens whatever the reading came to: a row left `running` is one only a stale-claim redrive could free.
-     */
-    const fire = async (row: ClaimedScheduleRow, repository: RepositoryRef): Promise<void> => {
-        const startedAt = clock().toISOString();
-        log({ event: "sweepClaimed", scheduleId: row.scheduleId, dueAt: row.dueAt });
-        const swept = await readingOf(row, repository, processorFor(repository));
-        pruneRetained();
-        const { partial, ...result } = swept;
-        // One re-arm rule: a firing that did not finish its list is due at once (D192).
-
-        const nextDueAt = swept.deferred || partial ? clock().toISOString() : nextDue();
-        if (
-            !store.ledger.scheduleAgain(
-                row.scheduleId,
-                row.claimToken,
-                nextDueAt,
-                result.resumeAfter,
-                // A deferred firing read nothing, so the row keeps its place in the order.
-
-                swept.deferred ? null : startedAt,
-            )
-        ) {
-            // A redrive took the claim over while this firing ran; whoever holds it now
-            // owns the next due date, and the reading just done was thrown away.
-
-            log({ event: "sweepFailed", detail: `the claim on "${row.scheduleId}" was lost` });
-            return;
-        }
-        log({ event: "sweepFinished", scheduleId: row.scheduleId, ...result, nextDueAt });
-    };
-
-    /**
-     * Every row this tick claimed, fired or handed back.
-     * Nothing here may reject: a rejection would reach `settled()`, where a shutdown awaiting it has nowhere to put it.
-     */
-    const fireDue = async (): Promise<void> => {
-        try {
-            const now = clock().toISOString();
-            const due: readonly ClaimedScheduleRow[] = store.ledger.claimDue(now);
-            // The pools are GitHub's window; only the mutation lane is this tick's (D192).
+    return {
+        async fire(firing) {
+            // The pools are GitHub's window; only the mutation lane is this firing's (D192).
 
             allowance.armMutations(writeCap);
-            for (const row of due) {
-                const repository = repositoryOfScheduleId(row.scheduleId);
-                if (row.effect === SWEEP_EFFECT && repository !== null) {
-                    await fire(row, repository);
-                    continue;
-                }
-                // `claimDue` claims every due row, so this is a future effect's row with no
-                // driver here, or a sweep row whose id lost its name. Hand the claim back.
-
-                log({ event: "sweepFailed", detail: undrivable(row) });
-                store.ledger.scheduleAgain(
-                    row.scheduleId,
-                    row.claimToken,
-                    nextDue(),
-                    row.resumeAfter,
-                    null,
-                );
-            }
-        } catch (error) {
-            log({ event: "sweepFailed", detail: detailOf(error) });
-        }
-    };
-
-    let firing: Promise<void> | null = null;
-    return {
-        runDue(): Promise<void> {
-            firing ??= (async () => {
-                try {
-                    await fireDue();
-                } finally {
-                    firing = null;
-                }
-            })();
-            return firing;
+            log({ event: "sweepClaimed", scheduleId, dueAt: firing.dueAt });
+            const swept = await readingOf(firing);
+            log({ event: "sweepFinished", scheduleId, ...swept });
         },
-        settled: () => firing ?? Promise.resolve(),
     };
 }

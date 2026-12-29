@@ -16,10 +16,8 @@ That is the whole setup. **No tokens, credentials, or GitHub App configuration a
 tracked code** — every test runs offline, including the ones that walk a real captured webhook
 payload end to end.
 
-Node 24 or newer — every package's `engines` floor. `node:sqlite` (which the store depends on) only
-needs 23.4 unflagged, but Node 23 was never an LTS release and is past its own end of life, so the
-floor tracks the oldest runtime CI actually tests: both 24 and 26, because that API is still
-experimental and can change between majors.
+Node 24 or newer — every package's `engines` floor, and the runtime the Action runs on. The floor
+tracks the oldest runtime CI actually tests: both 24 and 26.
 
 Useful while working:
 
@@ -142,10 +140,6 @@ is a rule rather than a habit.
 - **"Exhaustive" names its dimensions.** D52 survived an earlier exhaustive sweep because action class
   was held fixed. Property tests run on fixed seeds so a reproduced counterexample is distinguishable
   from a load-dependent timeout, and a fault test asserts that the fault it asked for actually fired.
-- **The store keeps both of its suites.** Sequential histories against a reference model, and
-  separately connected worker threads contending for real rows: neither substitutes for the other, and
-  a SQLite claim cannot cancel an in-flight GitHub request, so the effect path owes its own oracle
-  (D41).
 - **Journal rows are pinned as bytes.** Every operation spells its call one way in
   `packages/runtime/test/shell/effects.test.ts`, because a resend reads those bytes back and an
   operator greps them. A new operation adds a row pin.

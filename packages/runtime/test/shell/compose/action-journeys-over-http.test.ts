@@ -61,31 +61,27 @@ async function journey(capability: EngineCapability, name: string): Promise<Row[
     if (!parsed.ok) throw new Error(parsed.errors.join("; "));
     config = configFor(capability.declaration.name);
     const store = runStore();
-    try {
-        const outcome = await runAction(parsed.run, {
-            payload: held.bytes(),
-            store,
-            clock: () => START,
-            log: () => undefined,
-            capabilities: [capability],
-        });
-        expect(outcome.exitCode, `${capability.declaration.name} × ${name} exit`).toBe(0);
-        expect(
-            outcome.events.find((event) => event.event === "deliveryCompleted"),
-            `${capability.declaration.name} × ${name} completed`,
-        ).toMatchObject({ kind: "decision" });
-        expect(outcome.items).toContainEqual(item);
-        return store.ledger
-            .decisionsOn(repository, item)
-            .map(({ capability: by, verdict, code }) => ({ capability: by, verdict, code }))
-            .sort((a, b) =>
-                `${a.capability}${a.verdict}${a.code}`.localeCompare(
-                    `${b.capability}${b.verdict}${b.code}`,
-                ),
-            );
-    } finally {
-        store.close();
-    }
+    const outcome = await runAction(parsed.run, {
+        payload: held.bytes(),
+        store,
+        clock: () => START,
+        log: () => undefined,
+        capabilities: [capability],
+    });
+    expect(outcome.exitCode, `${capability.declaration.name} × ${name} exit`).toBe(0);
+    expect(
+        outcome.events.find((event) => event.event === "deliveryCompleted"),
+        `${capability.declaration.name} × ${name} completed`,
+    ).toMatchObject({ kind: "decision" });
+    expect(outcome.items).toContainEqual(item);
+    return store.ledger
+        .decisionsOn(repository, item)
+        .map(({ capability: by, verdict, code }) => ({ capability: by, verdict, code }))
+        .sort((a, b) =>
+            `${a.capability}${a.verdict}${a.code}`.localeCompare(
+                `${b.capability}${b.verdict}${b.code}`,
+            ),
+        );
 }
 
 const names = CAPABILITIES.map((held) => held.declaration.name);

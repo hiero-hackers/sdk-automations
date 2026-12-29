@@ -49,6 +49,9 @@ export interface LiveGitHub {
     pullRequestRuns(repository: RepositoryRef, workflow: string | null): Promise<PullRequestRuns>;
 }
 
+/** A run has no brake of its own: a maintainer disarms writes or disables the workflow. */
+const KILL_SWITCH_ACTIVE = false;
+
 /** The record's own fields, plus the seams a record cannot carry. */
 export interface LiveOptions {
     /** The token the run was handed, with what it grants and when it lapses. */
@@ -56,10 +59,7 @@ export interface LiveOptions {
     /** Who that token writes as, so the read-back knows the run's own comments. */
     readonly identity: AppIdentity;
     readonly writes: boolean;
-    readonly killSwitchActive: boolean;
     readonly clock: () => Date;
-    /** Comments the run may create per hour; `null` takes the client's own ceiling. */
-    readonly contentCreationHourly: number | null;
     /** The GitHub API origin; absent is api.github.com. */
     readonly apiOrigin?: string;
     /** Handed down because the adapter may not import the capabilities package. */
@@ -73,9 +73,7 @@ export function liveGitHub({
     token,
     identity,
     writes,
-    killSwitchActive,
     clock,
-    contentCreationHourly,
     apiOrigin,
     knownCapabilities,
     ownWrites,
@@ -84,7 +82,6 @@ export function liveGitHub({
     const tokenSource = staticTokenSource(token);
     const http = createGitHubHttpClient({
         tokenSource,
-        ...(contentCreationHourly === null ? {} : { contentCreationHourly }),
         ...(apiOrigin === undefined ? {} : { apiOrigin }),
     });
     /** The whole of GitHub's pools, for the run. The clock rolls a window nobody can report (D196). */
@@ -119,7 +116,7 @@ export function liveGitHub({
             }
             const cause = causeFingerprintOf(payload);
             return {
-                killSwitchActive,
+                killSwitchActive: KILL_SWITCH_ACTIVE,
                 installationGrants: grants.grants,
                 latestHumanChangeAt: orderingEvidenceSource({
                     http,
@@ -161,7 +158,7 @@ export function liveGitHub({
                     // Stryker disable next-line all: as above.
                     throw new Error(`live externals unavailable: ${outcome.failure.kind}`);
                 }
-                return { killSwitchActive, ...outcome.facts };
+                return { killSwitchActive: KILL_SWITCH_ACTIVE, ...outcome.facts };
             },
             writePath: writes
                 ? {

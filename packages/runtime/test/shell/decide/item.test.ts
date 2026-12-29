@@ -6,7 +6,7 @@
  * make "one lifecycle" a sentence rather than a fact.
  */
 
-import { beforeEach, afterEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     parseConfigDocument,
     toEngine,
@@ -18,7 +18,7 @@ import {
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core";
 import { triageQueue } from "@hiero-hackers/automation-capabilities";
-import { capture, useTempDir } from "@hiero-hackers/automation-testkit";
+import { capture } from "@hiero-hackers/automation-testkit";
 import { Store } from "../../../src/store/index.js";
 import { spending } from "../spending.js";
 import type { Applier } from "../../../src/shell/apply/apply.js";
@@ -89,15 +89,10 @@ function configIn(mode: string, blockMode?: string): RepositoryConfig {
     return result.config;
 }
 
-const temp = useTempDir("shell-decide-item-");
 let store: Store;
 beforeEach(() => {
-    store = new Store(temp.file("store.sqlite"));
+    store = new Store();
 });
-afterEach(() => {
-    store.close();
-});
-
 interface Wiring {
     readonly externals?: ExternalsForDelivery;
     readonly applier?: Applier;
@@ -309,8 +304,6 @@ describe("the write path", () => {
  * delivery's rows and a swept item's differ only in what they name as the cause.
  */
 describe("the decision rows one pass writes", () => {
-    const FOREVER = "2999-01-01T00:00:00.000Z";
-
     /** One outcome per approved effect, so a row has an effect id to carry. */
     const applying: Applier = {
         applyAll: (effects: readonly Effect[]) =>
@@ -366,9 +359,9 @@ describe("the decision rows one pass writes", () => {
         ]);
     });
 
-    /** `pruneDecisions` counts what it deleted, which is the only read of the whole table. */
     it("writes nothing for a record whose findings name no item", async () => {
         const unreadable = { ...delivered, payload: { action: "opened" } } as const;
+        const written = vi.spyOn(store.ledger, "decide");
 
         const decided = await decider()(unreadable, configIn("dry-run"), AT);
 
@@ -383,6 +376,6 @@ describe("the decision rows one pass writes", () => {
                 ],
             },
         });
-        expect(store.ledger.pruneDecisions(FOREVER)).toBe(0);
+        expect(written).not.toHaveBeenCalled();
     });
 });

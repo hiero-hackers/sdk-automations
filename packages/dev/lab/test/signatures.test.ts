@@ -1,12 +1,11 @@
 /**
- * The verifier guards the most attacker-reachable line of the system, so its
- * tests are adversarial: every malformed shape must be a quiet `false`, and
- * the accept path must depend on every byte of body, secret, and header.
+ * The verifier guards the capture receiver's one open door, so its tests are
+ * adversarial: every malformed shape must be a quiet `false`, and the accept
+ * path must depend on every byte of body, secret, and header.
  */
 
 import { describe, expect, it } from "vitest";
-import * as fc from "fast-check";
-import { SIGNATURE_HEADER, signBody, verifyBody } from "../../src/github/index.js";
+import { SIGNATURE_HEADER, signBody, verifyBody } from "../src/signatures.js";
 
 const SECRET = "test-webhook-secret";
 const BODY = '{"action":"opened","number":7}';
@@ -30,12 +29,7 @@ describe("round trip", () => {
 });
 
 describe("every rejection is false, never a throw", () => {
-    /**
-     * Headers are built LAZILY, inside each test. A first draft computed
-     * them at describe-time, and a mutant that broke `signBody` then crashed
-     * COLLECTION — vitest reports "no tests", which Stryker counts as
-     * survived rather than killed. A mutant must die on an assertion.
-     */
+    /** Headers are built lazily, inside each test, so a broken signer fails an assertion. */
     const CASES: readonly (readonly [string, () => string | undefined])[] = [
         ["absent header", () => undefined],
         ["empty header", () => ""],
@@ -75,12 +69,18 @@ describe("every rejection is false, never a throw", () => {
         expect(verifyBody(SECRET, "b", a)).toBe(false);
     });
 
-    it("arbitrary header text never throws and never verifies", () => {
-        fc.assert(
-            fc.property(fc.string(), (header) => {
-                expect(verifyBody(SECRET, BODY, header)).toBe(false);
-            }),
-            { numRuns: 300 },
-        );
+    it("header text of any shape never throws and never verifies", () => {
+        const valid = signBody(SECRET, BODY);
+        const shapes = [
+            "x",
+            "sha256=",
+            "x".repeat(valid.length),
+            "é".repeat(valid.length),
+            "\u0000".repeat(valid.length),
+            `${valid} `,
+            ` ${valid}`,
+            valid.toUpperCase(),
+        ];
+        for (const header of shapes) expect(verifyBody(SECRET, BODY, header)).toBe(false);
     });
 });

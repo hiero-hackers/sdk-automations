@@ -9,13 +9,11 @@
  * only the final world would pass for a path that sent twice and got lucky,
  * so the assertions are on the calls made as well as the world reached.
  *
- * The store is real, on a temp file, because the ledger is the mechanism
- * under test. Two suites reopen it from disk mid-test: that is the closest
- * this package can honestly get to a killed worker, and it is what proves the
- * facts survive the process that wrote them.
+ * The store is real, because the ledger is the mechanism under test. A run that
+ * died is a second applier over the same ledger; the run after it starts empty.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
     writeRequestFor,
     type CommentFact,
@@ -28,15 +26,14 @@ import {
     type LandedWrite,
     type StoredWarning,
 } from "../../../src/store/index.js";
-import { useTempDir } from "@hiero-hackers/automation-testkit";
 import {
     createApplier,
-    EFFECT_LEASE_STALE_MINUTES,
     type Applier,
     type EffectExternalsSource,
 } from "../../../src/shell/apply/apply.js";
 import type { EffectOutcome } from "../../../src/shell/effects.js";
 import { serializeCall } from "../../../src/shell/apply/operations/index.js";
+import { standing } from "../../../src/shell/observe/standing.js";
 import { stubbedExternals } from "../stubbed-externals.js";
 import { spending } from "../spending.js";
 import {
@@ -67,25 +64,14 @@ import {
     type FakeGitHub,
 } from "./effect-harness.js";
 
-const WORKER = "worker-1";
-const FUTURE = new Date(BASE.getTime() + 60 * 60_000).toISOString();
-
-const temp = useTempDir("shell-apply-");
-let storePath: string;
 let store: Store;
 
 beforeEach(() => {
-    storePath = temp.file("store.sqlite");
-    store = new Store(storePath);
+    store = new Store();
 });
-afterEach(() => {
-    store.close();
-});
-
 interface ApplierOverrides {
     readonly externals?: EffectExternalsSource;
     readonly clock?: () => Date;
-    readonly worker?: string;
     readonly store?: Store;
 }
 
@@ -96,12 +82,18 @@ function applierOver(github: FakeGitHub, overrides: ApplierOverrides = {}): Appl
         writer: github.writer,
         reader: github.reader,
         externals: overrides.externals ?? (() => stubbedExternals()),
-        worker: overrides.worker ?? WORKER,
         clock: overrides.clock ?? (() => BASE),
     });
 }
 
 const keyOf = (effect: ReturnType<typeof labelEffect>): string => effect.intent.idempotencyKey;
+
+/** Every effect on the two items these cases write to whose newest send nothing has closed. */
+function openSends(): string[] {
+    return [ITEM, PULL]
+        .flatMap((item) => store.ledger.effectsOn(REPOSITORY, item))
+        .filter((effectId) => standing(store, effectId).startsWith("open "));
+}
 
 /** One `sent` fact, as the applier appends one — the open send a crashed worker leaves. */
 function sent(effectId: string, payload: string, over: Partial<Fact> = {}): void {
@@ -146,15 +138,6 @@ function warn(effectId: string, item: ItemRef, snapshot: Omit<StoredWarning, "ef
         payload: JSON.stringify(snapshot),
     });
 }
-
-/** Whether the effect's lease is free — the probe claim only inserts if it is. */
-const leaseIsFree = (effectId: string): boolean =>
-    store.ledger.claim(
-        effectId,
-        "probe",
-        BASE.toISOString(),
-        new Date(BASE.getTime() - EFFECT_LEASE_STALE_MINUTES * 60_000).toISOString(),
-    );
 
 const one = (outcomes: readonly EffectOutcome[]): EffectOutcome => {
     expect(outcomes).toHaveLength(1);
@@ -299,7 +282,7 @@ describe("an effect nothing has started", () => {
 
         expect(outcome).toMatchObject({ outcome: "refused", code: "configurationChanged" });
         expect(callsOf(github, "addLabel")).toHaveLength(1);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
         expect(store.ledger.stateOf(keyOf(effect), 2)).toMatchObject({
             kind: "settled",
             how: "refused",
@@ -356,9 +339,7 @@ describe("a crash at each window between deciding and acknowledging", () => {
 
         expect(store.ledger.stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
         expect(github.calls).toEqual([]);
-        expect(leaseIsFree(keyOf(effect))).toBe(true);
 
-        store.ledger.release(keyOf(effect), "probe");
         github.faults.itemReadThrows = false;
         const outcome = one(await applierOver(github).applyAll([effect], configFor()));
 
@@ -430,7 +411,7 @@ describe("a crash at each window between deciding and acknowledging", () => {
             code: "postconditionUnconfirmed",
             detail: "GitHub accepted the addLabel but the read-back answered notHeld",
         });
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
     });
 
     it("leaves the row open when GitHub itself could not say what happened", async () => {
@@ -445,7 +426,7 @@ describe("a crash at each window between deciding and acknowledging", () => {
             code: "writeUnknown",
             detail: "the connection dropped",
         });
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
     });
 
     it("closes an open row it cannot read, rather than resending from guesswork", async () => {
@@ -457,7 +438,7 @@ describe("a crash at each window between deciding and acknowledging", () => {
 
         expect(outcome).toMatchObject({ outcome: "refused", code: "rowUnreadable" });
         expect(github.calls).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     it("leaves the row open when the read-back cannot tell either way", async () => {
@@ -471,23 +452,16 @@ describe("a crash at each window between deciding and acknowledging", () => {
         const outcome = one(await applierOver(github).applyAll([effect], configFor()));
 
         expect(outcome).toMatchObject({ outcome: "unknown", code: "writeUnknown" });
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
         expect(appComments(github)).toEqual([]);
     });
 });
 
-// ─── Case 2: a worker that died, from a store reopened off disk ──────
+// ─── Case 2: a run that died, seen by the run that replaces it ───────
 
-/**
- * The store harness in `test/store/` forks a real worker, and it does not
- * transplant: it transpiles `store.ts` and its three dependencies by hand and
- * rewrites one import specifier, and the applier reaches core's whole barrel
- * plus this package. Reopening the same file is the honest substitute — a
- * second `Store` over the bytes the first one committed, which is what a
- * restarted process gets.
- */
-describe("a worker that died holding an effect, seen by the process that replaces it", () => {
-    it("finishes from the journal the dead worker left on disk", async () => {
+/** The next run's ledger is empty, so GitHub is all it has to go on (D257). */
+describe("a run that died after sending, seen by the run that replaces it", () => {
+    it("finds the comment the dead run posted, and sends nothing", async () => {
         const github = fakeGitHub();
         github.faults.crashOn = { verb: "createComment", when: "afterSend" };
         const effect = commentEffect({ body: "hello" });
@@ -495,28 +469,19 @@ describe("a worker that died holding an effect, seen by the process that replace
         await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow(
             "crash after createComment",
         );
-        store.close();
 
-        const restarted = new Store(storePath);
-        try {
-            github.faults.crashOn = null;
-            const outcome = one(
-                await applierOver(github, { store: restarted, worker: "worker-2" }).applyAll(
-                    [effect],
-                    configFor(),
-                ),
-            );
+        const next = new Store();
+        github.faults.crashOn = null;
+        const outcome = one(
+            await applierOver(github, { store: next }).applyAll([effect], configFor()),
+        );
 
-            expect(outcome).toMatchObject({ outcome: "applied" });
-            expect(callsOf(github, "createComment")).toHaveLength(1);
-            expect(restarted.ledger.stateOf(keyOf(effect), 1)).toMatchObject({
-                kind: "settled",
-                how: "landed",
-            });
-        } finally {
-            restarted.close();
-        }
-        store = new Store(storePath);
+        expect(outcome).toMatchObject({ outcome: "already" });
+        expect(callsOf(github, "createComment")).toHaveLength(1);
+        expect(next.ledger.stateOf(keyOf(effect), 1)).toMatchObject({
+            kind: "settled",
+            how: "landed",
+        });
     });
 });
 
@@ -551,7 +516,7 @@ describe("the next pass over a send nobody closed", () => {
         );
         github.faults.crashOn = null;
         github.calls.length = 0;
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
         return effect;
     };
 
@@ -563,8 +528,7 @@ describe("the next pass over a send nobody closed", () => {
 
         expect(outcome).toMatchObject({ outcome: "applied" });
         expect(github.calls).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
-        expect(leaseIsFree(keyOf(effect))).toBe(true);
+        expect(openSends()).toEqual([]);
     });
 
     it("resends a call GitHub confirms it never had, exactly once", async () => {
@@ -576,7 +540,7 @@ describe("the next pass over a send nobody closed", () => {
         expect(outcome).toMatchObject({ outcome: "applied" });
         expect(callsOf(github, "addLabel")).toEqual([`addLabel ${READY_LABEL}`]);
         expect(github.world.labels).toEqual([READY_LABEL]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     it("closes a landed call even when the configuration changed", async () => {
@@ -586,7 +550,7 @@ describe("the next pass over a send nobody closed", () => {
         await applierOver(github).applyAll([effect], configFor("active", "rev-2"));
 
         expect(github.calls).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     it("keeps an unknown call open when the configuration changed", async () => {
@@ -600,7 +564,7 @@ describe("the next pass over a send nobody closed", () => {
 
         expect(outcome).toMatchObject({ outcome: "unknown", code: "writeUnknown" });
         expect(github.calls).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
     });
 
     it.each([
@@ -615,7 +579,7 @@ describe("the next pass over a send nobody closed", () => {
 
         expect(outcome).toMatchObject({ outcome: "refused", code });
         expect(github.calls).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     /**
@@ -652,7 +616,7 @@ describe("the next pass over a send nobody closed", () => {
             detail: "a kill switch is active",
         });
         expect(github.calls).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     it("closes the row for good when the token no longer grants the write", async () => {
@@ -666,7 +630,7 @@ describe("the next pass over a send nobody closed", () => {
         );
 
         expect(outcome).toMatchObject({ outcome: "refused", code: "permissionMissing" });
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     it("leaves the row open when the standing gate itself could not be read", async () => {
@@ -684,7 +648,7 @@ describe("the next pass over a send nobody closed", () => {
         // Not a refusal: nothing said no, so the row is not closed.
         expect(outcome.outcome).not.toBe("refused");
         expect(github.calls).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
     });
 
     /** The hourly content ceiling reaches the applier as a retryLater: the comment is owed. */
@@ -703,12 +667,12 @@ describe("the next pass over a send nobody closed", () => {
             detail: "this hour's content-creation ceiling is reached",
         });
         expect(appComments(github)).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
 
         await applierOver(github).applyAll([effect], configFor());
 
         expect(appComments(github)).toHaveLength(1);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     /** Case 10: a rate limit leaves the row open, and one pass clears it. */
@@ -720,13 +684,13 @@ describe("the next pass over a send nobody closed", () => {
         const first = one(await applierOver(github).applyAll([effect], configFor()));
         expect(first).toMatchObject({ outcome: "retryLater", code: "writeRetryLater" });
         expect(github.world.labels).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
 
         await applierOver(github).applyAll([effect], configFor());
 
         expect(callsOf(github, "addLabel")).toHaveLength(2);
         expect(github.world.labels).toEqual([READY_LABEL]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 });
 
@@ -744,7 +708,6 @@ describe("re-gating at apply time", () => {
         expect(outcome).toMatchObject({ outcome: "refused", code: "itemClosed" });
         expect(github.calls).toEqual([]);
         expect(store.ledger.stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
-        expect(leaseIsFree(keyOf(effect))).toBe(true);
     });
 
     it("refuses when the claim the capability made no longer matches the item", async () => {
@@ -762,29 +725,25 @@ describe("re-gating at apply time", () => {
         const pr = { kind: "pullRequest", number: 9 } as const;
         const open = fakeGitHub();
         const merged = fakeGitHub({ closed: true, merged: true });
-        const secondStore = new Store(temp.file("merged.sqlite"));
+        const secondStore = new Store();
 
-        try {
-            const applied = one(
-                await applierOver(open).applyAll(
-                    [labelEffect({ item: pr, meaning: "needsReview" })],
-                    configFor(),
-                ),
-            );
-            const refused = one(
-                await applierOver(merged, { store: secondStore }).applyAll(
-                    [labelEffect({ item: pr, meaning: "needsReview" })],
-                    configFor(),
-                ),
-            );
+        const applied = one(
+            await applierOver(open).applyAll(
+                [labelEffect({ item: pr, meaning: "needsReview" })],
+                configFor(),
+            ),
+        );
+        const refused = one(
+            await applierOver(merged, { store: secondStore }).applyAll(
+                [labelEffect({ item: pr, meaning: "needsReview" })],
+                configFor(),
+            ),
+        );
 
-            expect(applied).toMatchObject({ outcome: "applied" });
-            expect(refused).toMatchObject({ outcome: "refused", code: "itemClosed" });
-            expect(refused.detail).toContain("merged");
-            expect(merged.calls).toEqual([]);
-        } finally {
-            secondStore.close();
-        }
+        expect(applied).toMatchObject({ outcome: "applied" });
+        expect(refused).toMatchObject({ outcome: "refused", code: "itemClosed" });
+        expect(refused.detail).toContain("merged");
+        expect(merged.calls).toEqual([]);
     });
 
     it("refuses a kill switch flipped between deciding and applying", async () => {
@@ -872,20 +831,16 @@ describe("re-gating at apply time", () => {
         expect(stale.calls).toHaveLength(1);
 
         const fresh = fakeGitHub();
-        const freshStore = new Store(temp.file("fresh.sqlite"));
-        try {
-            const freshOutcome = one(
-                await applierOver(fresh, { externals: perPass, store: freshStore }).applyAll(
-                    [labelEffect({ meaning: "ready" })],
-                    configFor(),
-                ),
-            );
+        const freshStore = new Store();
+        const freshOutcome = one(
+            await applierOver(fresh, { externals: perPass, store: freshStore }).applyAll(
+                [labelEffect({ meaning: "ready" })],
+                configFor(),
+            ),
+        );
 
-            expect(freshOutcome).toMatchObject({ outcome: "refused", code: "newerHumanChange" });
-            expect(fresh.calls).toEqual([]);
-        } finally {
-            freshStore.close();
-        }
+        expect(freshOutcome).toMatchObject({ outcome: "refused", code: "newerHumanChange" });
+        expect(fresh.calls).toEqual([]);
     });
 
     it.each([{ action: "opened" }, undefined])(
@@ -1100,7 +1055,7 @@ describe("a label move that displaces the position the item held", () => {
         expect(outcome).toMatchObject({ outcome: "refused", code: "killSwitch" });
         expect(callsOf(github, "removeLabel")).toEqual([]);
         expect(github.world.labels).toEqual([TRIAGE_LABEL, READY_LABEL]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     it("stops the plan where GitHub refused it, and closes that call", async () => {
@@ -1115,7 +1070,7 @@ describe("a label move that displaces the position the item held", () => {
             detail: "the item changed underneath",
         });
         expect(github.calls).toEqual([`addLabel ${READY_LABEL}`]);
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
         expect(store.ledger.stateOf(keyOf(swap), 3)).toEqual({
             kind: "settled",
             how: "refused",
@@ -1225,7 +1180,7 @@ describe("a recorded send from a deployment before the schema bump", () => {
         expect(github.calls).toEqual([`createComment ${V1_BODY}`]);
         // The send stays open: an unconfirmable call is `unknown` (D161).
         expect(outcome).toMatchObject({ outcome: "unknown" });
-        expect(store.ledger.open(FUTURE)).toHaveLength(1);
+        expect(openSends()).toHaveLength(1);
     });
 });
 
@@ -1446,7 +1401,7 @@ describe("a claim and a release the commenter asked for", () => {
             await applierOver(github).applyAll([effect], configFor());
 
             expect(github.calls).toEqual([]);
-            expect(store.ledger.open(FUTURE)).toHaveLength(0);
+            expect(openSends()).toHaveLength(0);
         },
     );
 });
@@ -1487,7 +1442,7 @@ describe("issue conversation moderation", () => {
         await applierOver(github).applyAll([effect], configFor());
 
         expect(github.calls).toEqual([]);
-        expect(store.ledger.open(FUTURE)).toHaveLength(0);
+        expect(openSends()).toHaveLength(0);
     });
 });
 
@@ -1525,7 +1480,7 @@ describe("a write no confirmed endpoint carries yet", () => {
             { kind: "unsent", seq: 2, code: "writeUnsupported", detail: SAID },
         ]);
         expect(store.ledger.stateOf(keyOf(effect), 2)).toEqual({ kind: "resumable", nextSeq: 2 });
-        expect(store.ledger.open(FUTURE)).toEqual([]);
+        expect(openSends()).toEqual([]);
     });
 
     /**
@@ -1567,101 +1522,7 @@ describe("a write no confirmed endpoint carries yet", () => {
 
         // Every send was given back, so no pass leaves one open.
         expect(store.ledger.stateOf(keyOf(effect), 2)).toEqual({ kind: "resumable", nextSeq: 2 });
-        expect(store.ledger.open(FUTURE)).toEqual([]);
-    });
-});
-
-// ─── Case 12: the lease ──────────────────────────────────────────────
-
-describe("the effect lease", () => {
-    const effect = labelEffect({ meaning: "ready" });
-
-    it("is never taken from a live worker inside the window", async () => {
-        const github = fakeGitHub();
-        const heldAt = new Date(BASE.getTime() - (EFFECT_LEASE_STALE_MINUTES - 1) * 60_000);
-        expect(
-            store.ledger.claim(
-                keyOf(effect),
-                "other-worker",
-                heldAt.toISOString(),
-                heldAt.toISOString(),
-            ),
-        ).toBe(true);
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({
-            outcome: "unknown",
-            code: "leaseHeld",
-            detail: "a live worker holds this effect's lease",
-        });
-        expect(github.calls).toEqual([]);
-        expect(store.ledger.stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
-    });
-
-    it("is taken over once the holder is a full window stale", async () => {
-        const github = fakeGitHub();
-        const heldAt = new Date(BASE.getTime() - (EFFECT_LEASE_STALE_MINUTES + 1) * 60_000);
-        store.ledger.claim(
-            keyOf(effect),
-            "other-worker",
-            heldAt.toISOString(),
-            heldAt.toISOString(),
-        );
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        expect(github.calls).toHaveLength(1);
-    });
-
-    it.each([
-        [
-            "a refusal",
-            (github: FakeGitHub) => {
-                github.world.closed = true;
-            },
-        ],
-        [
-            "a write GitHub refused",
-            (github: FakeGitHub) => {
-                github.faults.scripted.push({ outcome: "forbidden", detail: "denied" });
-            },
-        ],
-        ["a clean apply", () => undefined],
-    ])("is released after %s", async (_label, arrange) => {
-        const github = fakeGitHub();
-        arrange(github);
-
-        await applierOver(github).applyAll([effect], configFor());
-
-        expect(leaseIsFree(keyOf(effect))).toBe(true);
-    });
-
-    it("is released even when a seam threw and the pass never finished", async () => {
-        const github = fakeGitHub();
-        github.faults.crashOn = { verb: "addLabel", when: "beforeSend" };
-
-        await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow();
-
-        expect(leaseIsFree(keyOf(effect))).toBe(true);
-    });
-
-    it("does not release a lease this pass never held", async () => {
-        const github = fakeGitHub();
-        const heldAt = new Date(BASE.getTime() - (EFFECT_LEASE_STALE_MINUTES - 1) * 60_000);
-        store.ledger.claim(
-            keyOf(effect),
-            "other-worker",
-            heldAt.toISOString(),
-            heldAt.toISOString(),
-        );
-
-        await applierOver(github).applyAll([effect], configFor());
-
-        // Still the other worker's: a refused claim must not hand its lease
-        // away, which a `release` outside the claim's own branch would do.
-        expect(store.ledger.release(keyOf(effect), "other-worker")).toBe(true);
+        expect(openSends()).toEqual([]);
     });
 });
 
@@ -1672,9 +1533,9 @@ describe("the effect lease", () => {
  * belongs to the tick, but the counting is the client's: only it knows whether
  * a call actually left the process.
  *
- * The pass that sends nothing is the one to watch. A gate refusal and a lease
- * another worker holds cost a firing nothing, so a repository the rules refuse
- * item by item cannot starve the one item they would have let through.
+ * The pass that sends nothing is the one to watch. A gate refusal costs a
+ * firing nothing, so a repository the rules refuse item by item cannot starve
+ * the one item they would have let through.
  */
 describe("the mutation lane a caller hands down", () => {
     const effect = labelEffect({ meaning: "ready" });
@@ -1724,7 +1585,7 @@ describe("the mutation lane a caller hands down", () => {
         expect(allowance.spent().mutations).toBe(1);
     });
 
-    it("refuses an effect at zero, taking no lease and recording nothing", async () => {
+    it("refuses an effect at zero, recording nothing", async () => {
         const github = fakeGitHub();
         const allowance = spending({ mutations: 0 });
 
@@ -1741,7 +1602,6 @@ describe("the mutation lane a caller hands down", () => {
         });
         expect(github.calls).toEqual([]);
         expect(store.ledger.factsOf(keyOf(effect))).toEqual([]);
-        expect(leaseIsFree(keyOf(effect))).toBe(true);
     });
 
     it("refuses an effect when a pool of the allowance is spent, and names it", async () => {

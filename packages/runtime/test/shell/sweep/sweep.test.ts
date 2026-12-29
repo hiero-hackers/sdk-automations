@@ -1,10 +1,10 @@
 /**
- * The sweep, from a due schedule row to one decision per open item.
+ * The sweep, from one firing to one decision per open item.
  *
  * Two halves. The first drives the driver against a SCRIPTED reader, because
  * what the driver owns is order and honesty — pull requests before issues, the
- * inverse links built from their reads, one decision per record, the next
- * firing armed whatever happened — and a scripted reader is the only way to
+ * inverse links built from their reads, one decision per record, a last line
+ * whatever happened — and a scripted reader is the only way to
  * place a failed group exactly where a case is about it.
  *
  * The second wires the REAL reader over recorded GitHub responses into the REAL
@@ -19,14 +19,12 @@
  * barrel is how it crosses, the way the composition root does.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
-    asDeliveryGuid,
     parseConfigDocument,
     UNREAD,
     type Allowance,
     type ConfigSource,
-    type DeliveryGuid,
     type EngineCapability,
     type IssueFacts,
     type ItemRef,
@@ -35,30 +33,27 @@ import {
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core";
 import { CAPABILITIES, inactivity } from "@hiero-hackers/automation-capabilities";
-import { useTempDir } from "@hiero-hackers/automation-testkit";
 import { createFactsReader, orderingEvidenceSource } from "../../../src/adapter/index.js";
 import {
     createDeliveries,
     createItemDecider,
     createSweep,
     serializeCall,
-    SWEEP_EFFECT,
-    repositoryOfScheduleId,
     SWEEP_WRITE_CALLS,
     sweepScheduleId,
     type Decided,
     type EffectOutcome,
+    type Firing,
     type ItemInput,
     type ShellEvent,
     type SweepFacts,
     type SweepFactsSource,
-    type SweepOptions,
     type SweepProcessor,
     type SweptItem,
     type SweptItems,
 } from "../../../src/shell/index.js";
 import { stubbedExternals } from "../stubbed-externals.js";
-import { Store, type Fact } from "../../../src/store/index.js";
+import { Store, storedReads, type StoredReads } from "../../../src/store/index.js";
 import { spending, type Spending } from "../spending.js";
 import {
     httpHarness,
@@ -105,19 +100,15 @@ function configFrom(text: string, capabilities: readonly EngineCapability[]): Re
     return result.config;
 }
 
-const temp = useTempDir("runtime-sweep-");
 let store: Store;
+/** The stored reads every sweep in a case shares, as one run's firings would. */
+let reads: StoredReads;
 let logged: ShellEvent[];
 
 beforeEach(() => {
-    store = new Store(temp.file("store.sqlite"));
+    store = new Store();
+    reads = storedReads();
     logged = [];
-});
-
-afterEach(() => {
-    try {
-        store.close();
-    } catch {}
 });
 
 const log = (event: ShellEvent): void => {
@@ -127,18 +118,22 @@ const log = (event: ShellEvent): void => {
 const events = (name: ShellEvent["event"]): ShellEvent[] =>
     logged.filter((event) => event.event === name);
 
-/** The row the delivery lane would have declared, armed at `dueAt`. */
-function armed(dueAt = DUE_AT): void {
-    store.ledger.schedule(SCHEDULE, dueAt, SWEEP_EFFECT);
-}
+/** A firing from the top of the list, at an instant no clock in this file reads. */
+const FIRING: Firing = { dueAt: DUE_AT, resumeAfter: null };
+
+/** The cursor the last firing reported, which is what the next one is handed (D248). */
+const carried = (): number | null => {
+    const last = events("sweepFinished").at(-1);
+    return last?.event === "sweepFinished" ? last.resumeAfter : null;
+};
 
 /** The half of a processor a case scripts; its reader is supplied beside it. */
 type Deciding = Omit<SweepProcessor, "facts">;
 
-/** Every schedule row in this file is one repository's, so one processor answers for all. */
-const sweeping =
-    (processor: Deciding, facts: SweepFactsSource): SweepOptions["processorFor"] =>
-    () => ({ ...processor, facts });
+const sweeping = (processor: Deciding, facts: SweepFactsSource): SweepProcessor => ({
+    ...processor,
+    facts,
+});
 
 // ─── The scripted halves ─────────────────────────────────────────────
 
@@ -299,49 +294,25 @@ function driven(script: Script = {}, config = configFrom(CONFIG_TEXT, CAPABILITI
     const { processor, decided } = scriptedProcessor(config);
     const groups: NeededGroups[] = [];
     const sweep = createSweep({
-        store,
+        reads,
         capabilities: CAPABILITIES,
-        processorFor: sweeping(processor, (given, needed) => {
+        repository: REPOSITORY,
+        processor: sweeping(processor, (given, needed) => {
             groups.push(needed);
             return reader.facts(given);
         }),
         clock: () => NOW,
-        cadenceMs: DAY_MS,
         writeCap: SWEEP_WRITE_CALLS,
         allowance: spending(),
         log,
     });
-    return { reader, decided, groups, run: () => sweep.runDue() };
+    return { reader, decided, groups, run: () => sweep.fire(FIRING) };
 }
 
 // ─── The driver ──────────────────────────────────────────────────────
 
-/** A row's id is the only place its repository is written down, so it must read back. */
-describe("the repository a sweep row names", () => {
-    it.each([
-        { owner: "hiero-hackers", repo: "sdk-automations" },
-        { owner: "o", repo: "r" },
-        { owner: "Mixed-Case", repo: "dots.and-dashes" },
-    ])("survives the round trip for $owner/$repo", (repository) => {
-        expect(repositoryOfScheduleId(sweepScheduleId(repository))).toEqual(repository);
-    });
-
-    it.each([
-        ["another effect's row", "retention:nightly"],
-        ["no prefix", "hiero-hackers/sdk-automations"],
-        ["no repository", "sweep:"],
-        ["no name", "sweep:hiero-hackers"],
-        ["an empty name", "sweep:hiero-hackers/"],
-        ["an empty owner", "sweep:/sdk-automations"],
-        ["a third segment", "sweep:hiero-hackers/sdk-automations/main"],
-    ])("reads %s as no repository at all", (_shape, scheduleId) => {
-        expect(repositoryOfScheduleId(scheduleId)).toBeNull();
-    });
-});
-
-describe("a due sweep row", () => {
+describe("one firing", () => {
     it("builds one record per open item and hands each to the box once", async () => {
-        armed();
         const { decided, run } = driven();
 
         await run();
@@ -357,7 +328,6 @@ describe("a due sweep row", () => {
     });
 
     it("tells the reader which groups this repository's enabled capabilities need", async () => {
-        armed();
         const { groups, run } = driven();
 
         await run();
@@ -373,7 +343,6 @@ describe("a due sweep row", () => {
     });
 
     it("gives each issue the pull requests that close it, from the sweep's own reads", async () => {
-        armed();
         const { decided, run } = driven();
 
         // The pull request is read after the issue, so the links are completed once
@@ -384,7 +353,6 @@ describe("a due sweep row", () => {
     });
 
     it("gives an issue nothing closes an empty list, which is a read answer", async () => {
-        armed();
         const { decided, run } = driven({ closes: [] });
 
         await run();
@@ -393,7 +361,6 @@ describe("a due sweep row", () => {
     });
 
     it("leaves every issue's links unread when one pull request's links were not read, and its own too", async () => {
-        armed();
         const { decided, run } = driven({ closes: "unread" });
 
         await run();
@@ -401,36 +368,38 @@ describe("a due sweep row", () => {
         expect(decided.map(({ input }) => input.facts.links)).toEqual([UNREAD, UNREAD]);
     });
 
-    it("arms the next firing a cadence out, and releases the claim", async () => {
-        armed();
-
+    it("says when it started and what it read, in two lines", async () => {
         await driven().run();
 
-        expect(store.ledger.claimDue(NOW.toISOString())).toEqual([]);
-        const next = store.ledger.claimDue(new Date(NOW.getTime() + DAY_MS).toISOString());
-        expect(next).toMatchObject([
-            { scheduleId: SCHEDULE, dueAt: new Date(NOW.getTime() + DAY_MS).toISOString() },
+        expect(events("sweepClaimed")).toEqual([
+            {
+                event: "sweepClaimed",
+                scheduleId: "sweep:hiero-hackers/sdk-automations",
+                dueAt: DUE_AT,
+            },
         ]);
         // The scripted pull request never reads `review`, a group its kind needs.
-        expect(events("sweepFinished")).toMatchObject([
-            { scheduleId: SCHEDULE, items: 2, decided: 2, unread: 1 },
+        expect(events("sweepFinished")).toEqual([
+            {
+                event: "sweepFinished",
+                scheduleId: SCHEDULE,
+                items: 2,
+                decided: 2,
+                unread: 1,
+                writes: 0,
+                heldBack: 0,
+                remaining: 0,
+                resumeAfter: null,
+                reused: 0,
+                spent: { core: 0, graphql: 0, mutations: 0 },
+                deferred: false,
+            },
         ]);
-    });
-
-    it("claims nothing before it is due", async () => {
-        armed("2026-09-10T00:00:00.000Z");
-        const { decided, run } = driven();
-
-        await run();
-
-        expect(decided).toEqual([]);
-        expect(logged).toEqual([]);
     });
 });
 
 describe("a firing that reads nothing", () => {
-    it("says the list was unreadable, and still arms the next one", async () => {
-        armed();
+    it("says the list was unreadable, and still says it finished", async () => {
         const { decided, run } = driven({
             items: { ok: false, detail: "GitHub refused the read" },
         });
@@ -445,7 +414,6 @@ describe("a firing that reads nothing", () => {
     });
 
     it("reads no item when the configuration could not be read, and reports that read", async () => {
-        armed();
         const reader = scriptedReader();
         const { processor, decided } = scriptedProcessor(null);
         const allowance = spending();
@@ -454,17 +422,17 @@ describe("a firing that reads nothing", () => {
             return processor.configuration();
         };
         const sweep = createSweep({
-            store,
+            reads,
             capabilities: CAPABILITIES,
-            processorFor: sweeping({ ...processor, configuration }, reader.facts),
+            repository: REPOSITORY,
+            processor: sweeping({ ...processor, configuration }, reader.facts),
             clock: () => NOW,
-            cadenceMs: DAY_MS,
             writeCap: SWEEP_WRITE_CALLS,
             allowance,
             log,
         });
 
-        await sweep.runDue();
+        await sweep.fire(FIRING);
 
         expect(decided).toEqual([]);
         expect(events("sweepFinished")).toMatchObject([
@@ -473,7 +441,6 @@ describe("a firing that reads nothing", () => {
     });
 
     it("reads no item when the repository enables no clock-driven capability", async () => {
-        armed();
         const { decided, run } = driven(
             {},
             configFrom("schemaVersion: 2\nmode: dry-run\n", CAPABILITIES),
@@ -485,200 +452,55 @@ describe("a firing that reads nothing", () => {
         expect(events("sweepFinished")).toMatchObject([{ items: 0 }]);
     });
 
-    it("contains a decision that threw, and arms the next firing anyway", async () => {
-        armed();
+    it("contains a decision that threw, and still says it finished", async () => {
         const reader = scriptedReader();
         const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES), () => {
             throw new Error("the store is closed");
         });
         const sweep = createSweep({
-            store,
+            reads,
             capabilities: CAPABILITIES,
-            processorFor: sweeping(processor, reader.facts),
+            repository: REPOSITORY,
+            processor: sweeping(processor, reader.facts),
             clock: () => NOW,
-            cadenceMs: DAY_MS,
             writeCap: SWEEP_WRITE_CALLS,
             allowance: spending(),
             log,
         });
 
-        await sweep.runDue();
+        await sweep.fire(FIRING);
 
         expect(events("sweepFailed")).toMatchObject([
             { detail: expect.stringContaining("closed") },
         ]);
-        expect(store.ledger.claimDue(new Date(NOW.getTime() + DAY_MS).toISOString())).toHaveLength(
-            1,
-        );
+        expect(events("sweepFinished")).toMatchObject([{ items: 0, decided: 0 }]);
     });
-});
 
-describe("the claim", () => {
-    it("says so when a redrive took the row over mid-firing", async () => {
-        armed();
+    it("says so once when a stored read could not be asked for", async () => {
         const reader = scriptedReader();
         const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
         const sweep = createSweep({
-            store,
-            capabilities: CAPABILITIES,
-            // The redrive happens while the list is being read, which is the
-            // only window a takeover can open in.
-            processorFor: sweeping(processor, (config) => {
-                store.ledger.requeueStuck(NOW.toISOString());
-                return reader.facts(config);
-            }),
-            clock: () => NOW,
-            cadenceMs: DAY_MS,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            log,
-        });
-
-        await sweep.runDue();
-
-        expect(events("sweepFailed")).toMatchObject([
-            { detail: `the claim on "${SCHEDULE}" was lost` },
-        ]);
-        expect(events("sweepFinished")).toEqual([]);
-    });
-
-    it("says so when the store itself could not be asked", async () => {
-        armed();
-        const { run } = driven();
-        store.close();
-
-        await run();
-
-        expect(events("sweepFailed")).toMatchObject([
-            { detail: expect.stringContaining("database is not open") },
-        ]);
-        expect(events("sweepClaimed")).toEqual([]);
-    });
-
-    it("hands back a due row carrying an effect this shell cannot fire", async () => {
-        store.ledger.schedule("retention:nightly", DUE_AT, "prune");
-        const { decided, run } = driven();
-
-        await run();
-
-        expect(decided).toEqual([]);
-        expect(events("sweepFailed")).toMatchObject([
-            { detail: expect.stringContaining('unknown effect "prune"') },
-        ]);
-        expect(store.ledger.claimDue(new Date(NOW.getTime() + DAY_MS).toISOString())).toMatchObject(
-            [{ scheduleId: "retention:nightly" }],
-        );
-    });
-
-    /**
-     * One process serves the installation (D169), so a tick may find a due row
-     * for each repository in it. Each is read through its OWN facts source and
-     * decided by its own box: the id is where the repository comes from.
-     */
-    it("fires every due row through its own repository's reader and box", async () => {
-        const OTHER = { owner: "hiero-hackers", repo: "other-sdk" } as const;
-        armed();
-        store.ledger.schedule(sweepScheduleId(OTHER), DUE_AT, SWEEP_EFFECT);
-        const config = configFrom(CONFIG_TEXT, CAPABILITIES);
-        const decided: Handed[] = [];
-        const record = handedIn(decided);
-        const read: string[] = [];
-        const sweep = createSweep({
-            store,
-            capabilities: CAPABILITIES,
-            processorFor: (repository) => ({
-                configuration: () => Promise.resolve(config),
-                decideItem: (input, under, at, budget) => {
-                    record(input, under, at, budget);
-                    return Promise.resolve(decidedAs(under, []));
+            reads: {
+                ...reads,
+                snapshotOf: () => {
+                    throw new Error("the reads are gone");
                 },
-                facts: () => ({
-                    openItems: () => {
-                        read.push(`${repository.owner}/${repository.repo}`);
-                        return Promise.resolve({ ok: true, items: [listedItem(ISSUE)] });
-                    },
-                    linksFor: () => Promise.resolve(new Map()),
-                    issueFacts: (listed, links) =>
-                        Promise.resolve({
-                            kind: "issue",
-                            repository,
-                            item: listed.item,
-                            observedAt: NOW,
-                            trigger: { kind: "sweep" },
-                            author: listed.author,
-                            actor: null,
-                            locked: false,
-                            arrival: null,
-                            skills: [],
-                            position: POSITION,
-                            alerts: { carried: [], arrived: [] },
-                            assignees: CLOCK,
-                            links: links === UNREAD ? UNREAD : { openPullRequests: links },
-                            command: UNREAD,
-                        }),
-                    pullRequestFacts: () => Promise.reject(new Error("none is listed")),
-                }),
-            }),
-            clock: () => NOW,
-            cadenceMs: DAY_MS,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            log,
-        });
-
-        await sweep.runDue();
-
-        // One reader each, and the record each decided names its own repository.
-        expect(new Set(read)).toEqual(
-            new Set([`${REPOSITORY.owner}/${REPOSITORY.repo}`, `${OTHER.owner}/${OTHER.repo}`]),
-        );
-        expect(new Set(decided.map(({ input }) => input.scheduleId))).toEqual(
-            new Set([SCHEDULE, sweepScheduleId(OTHER)]),
-        );
-        expect(decided.map(({ input }) => input.facts.repository)).toEqual(
-            decided.map(({ input }) => repositoryOfScheduleId(input.scheduleId)),
-        );
-    });
-
-    it("hands back a sweep row whose id names no repository", async () => {
-        store.ledger.schedule("sweep:nonsense", DUE_AT, SWEEP_EFFECT);
-        const { decided, run } = driven();
-
-        await run();
-
-        expect(decided).toEqual([]);
-        expect(events("sweepFailed")).toMatchObject([
-            { detail: 'schedule "sweep:nonsense" names no repository' },
-        ]);
-        expect(store.ledger.claimDue(new Date(NOW.getTime() + DAY_MS).toISOString())).toMatchObject(
-            [{ scheduleId: "sweep:nonsense" }],
-        );
-    });
-
-    it("shares one pass between overlapping ticks, and a shutdown joins it", async () => {
-        armed();
-        const sweep = createSweep({
-            store,
+            },
             capabilities: CAPABILITIES,
-            processorFor: sweeping(
-                scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES)).processor,
-                scriptedReader().facts,
-            ),
+            repository: REPOSITORY,
+            processor: sweeping(processor, reader.facts),
             clock: () => NOW,
-            cadenceMs: DAY_MS,
             writeCap: SWEEP_WRITE_CALLS,
             allowance: spending(),
             log,
         });
 
-        const first = sweep.runDue();
-        const second = sweep.runDue();
-        expect(second).toBe(first);
-        await sweep.settled();
+        await sweep.fire(FIRING);
 
-        await first;
-        await expect(sweep.settled()).resolves.toBeUndefined();
-        expect(events("sweepClaimed")).toHaveLength(1);
+        expect(events("sweepFailed")).toMatchObject([
+            { detail: expect.stringContaining("the reads are gone") },
+        ]);
+        expect(events("sweepFinished")).toMatchObject([{ items: 0, decided: 0 }]);
     });
 });
 
@@ -742,24 +564,23 @@ function writing(config: RepositoryConfig): Writing {
 
 describe("the writes one firing may send", () => {
     it("sends up to the cap, carries the rest, and decides them again next firing", async () => {
-        armed();
         const items = [12, 13, 14].map((number) => listedItem({ kind: "issue", number }));
         const reader = scriptedReader({ items: { ok: true, items } });
         const { processor, handed, written } = writing(configFrom(CONFIG_TEXT, CAPABILITIES));
         const allowance = spending();
         let now = NOW;
         const sweep = createSweep({
-            store,
+            reads,
             capabilities: CAPABILITIES,
-            processorFor: sweeping(processor, reader.facts),
+            repository: REPOSITORY,
+            processor: sweeping(processor, reader.facts),
             clock: () => now,
-            cadenceMs: DAY_MS,
             writeCap: 2,
             allowance,
             log,
         });
 
-        await sweep.runDue();
+        await sweep.fire(FIRING);
 
         expect(written).toEqual([12, 13]);
         expect(events("sweepFinished")).toMatchObject([
@@ -769,7 +590,7 @@ describe("the writes one firing may send", () => {
         expect(new Set(handed.map((call) => call.allowance)).size).toBe(1);
 
         now = new Date(NOW.getTime() + DAY_MS);
-        await sweep.runDue();
+        await sweep.fire(FIRING);
 
         // Nothing was journalled for the item held back, so its act stands.
         expect(written).toEqual([12, 13, 14]);
@@ -777,13 +598,13 @@ describe("the writes one firing may send", () => {
     });
 
     it("counts no write for a record that never reached a write path", async () => {
-        armed();
         const reader = scriptedReader();
         const allowance = spending();
         const sweep = createSweep({
-            store,
+            reads,
             capabilities: CAPABILITIES,
-            processorFor: sweeping(
+            repository: REPOSITORY,
+            processor: sweeping(
                 {
                     configuration: () => Promise.resolve(configFrom(CONFIG_TEXT, CAPABILITIES)),
                     // The shipped composition wires no applier, so active mode ends here.
@@ -796,13 +617,12 @@ describe("the writes one firing may send", () => {
                 reader.facts,
             ),
             clock: () => NOW,
-            cadenceMs: DAY_MS,
             writeCap: 2,
             allowance,
             log,
         });
 
-        await sweep.runDue();
+        await sweep.fire(FIRING);
 
         expect(events("sweepFinished")).toMatchObject([{ decided: 2, writes: 0, heldBack: 0 }]);
     });
@@ -837,7 +657,7 @@ interface Budgeted {
     readonly window: { rollsAfter: number | null };
     /** What the next firing's list answers; a case may make it unreadable. */
     readonly listing: { items: SweptItems };
-    /** Fire once, `days` cadences after the row was armed. */
+    /** Fire once, `days` days on, resumed where the last firing stopped. */
     fire(days: number): Promise<void>;
 }
 
@@ -877,11 +697,11 @@ function budgeted(coreCap: number, items: readonly SweptItem[] = FIVE): Budgeted
     };
     let now = NOW;
     const sweep = createSweep({
-        store,
+        reads,
         capabilities: CAPABILITIES,
-        processorFor: sweeping(processor, counted),
+        repository: REPOSITORY,
+        processor: sweeping(processor, counted),
         clock: () => now,
-        cadenceMs: DAY_MS,
         writeCap: SWEEP_WRITE_CALLS,
         allowance,
         log,
@@ -898,62 +718,79 @@ function budgeted(coreCap: number, items: readonly SweptItem[] = FIVE): Budgeted
             // A day apart: GitHub's own window has rolled between these firings (D192).
 
             allowance.openWindow();
-            return sweep.runDue();
+            return sweep.fire({ dueAt: DUE_AT, resumeAfter: carried() });
         },
     };
 }
 
-/** The cursor the row carries, read the way a firing reads it: by claiming it. */
-const cursorAfter = (days: number): number | null | undefined =>
-    store.ledger.claimDue(new Date(NOW.getTime() + days * DAY_MS).toISOString())[0]?.resumeAfter;
-
 describe("the requests one firing may spend", () => {
-    it("shares one allowance across one hundred repositories", async () => {
-        const repositories = Array.from({ length: 100 }, (_, index) => ({
-            owner: "hiero-hackers",
-            repo: `sdk-${String(index).padStart(3, "0")}`,
-        }));
-        for (const repository of repositories) {
-            store.ledger.schedule(sweepScheduleId(repository), DUE_AT, SWEEP_EFFECT);
-        }
-        const config = configFrom(CONFIG_TEXT, CAPABILITIES);
-        const allowance = spending({ core: 10 });
+    it("leaves the repository untouched when the allowance was spent before it fired", async () => {
+        const allowance = spending({ core: 1 });
+        allowance.charge("core");
+        const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
         let configured = 0;
         const sweep = createSweep({
-            store,
+            reads,
             capabilities: CAPABILITIES,
-            processorFor: () => ({
-                configuration: () => {
-                    configured += 1;
-                    allowance.charge("core");
-                    return Promise.resolve(config);
-                },
-                decideItem: () => Promise.reject(new Error("an empty repository decides nothing")),
-                facts: () => ({
-                    openItems: () => {
-                        allowance.charge("core");
-                        return Promise.resolve({ ok: true, items: [] });
+            repository: REPOSITORY,
+            processor: sweeping(
+                {
+                    ...processor,
+                    configuration: () => {
+                        configured += 1;
+                        return processor.configuration();
                     },
-                    linksFor: () => Promise.resolve(new Map()),
-                    issueFacts: () => Promise.reject(new Error("an empty repository has no issue")),
-                    pullRequestFacts: () =>
-                        Promise.reject(new Error("an empty repository has no pull request")),
-                }),
-            }),
+                },
+                scriptedReader().facts,
+            ),
             clock: () => NOW,
-            cadenceMs: DAY_MS,
             writeCap: SWEEP_WRITE_CALLS,
             allowance,
             log,
         });
 
-        await sweep.runDue();
+        await sweep.fire({ dueAt: DUE_AT, resumeAfter: 12 });
 
-        expect(allowance.spent().core).toBe(10);
-        expect(configured).toBe(5);
-        // Every repository the allowance did not reach is due again at once (D192).
+        expect(configured).toBe(0);
+        // The cursor it was handed is the one it hands on.
+        expect(events("sweepFinished")).toMatchObject([
+            { items: 0, deferred: true, resumeAfter: 12, spent: CORE(0) },
+        ]);
+    });
 
-        expect(store.ledger.claimDue(NOW.toISOString())).toHaveLength(95);
+    it("stops after the configuration when reading it spent the allowance", async () => {
+        const allowance = spending({ core: 1 });
+        const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
+        let listed = 0;
+        const sweep = createSweep({
+            reads,
+            capabilities: CAPABILITIES,
+            repository: REPOSITORY,
+            processor: sweeping(
+                {
+                    ...processor,
+                    configuration: () => {
+                        allowance.charge("core");
+                        return processor.configuration();
+                    },
+                },
+                (config) => {
+                    listed += 1;
+                    return scriptedReader().facts(config);
+                },
+            ),
+            clock: () => NOW,
+            writeCap: SWEEP_WRITE_CALLS,
+            allowance,
+            log,
+        });
+
+        await sweep.fire({ dueAt: DUE_AT, resumeAfter: 12 });
+
+        expect(listed).toBe(0);
+        expect(events("sweepFinished")).toMatchObject([
+            { items: 0, deferred: true, resumeAfter: 12, spent: CORE(1) },
+        ]);
     });
 
     /**
@@ -962,7 +799,6 @@ describe("the requests one firing may spend", () => {
      * still answers item two's links, from a pull request it never built a record for.
      */
     it("answers an issue's links though the firing stopped before the pull request", async () => {
-        armed();
         const mixed = [11, 12, 13, 14, 15].map((number) =>
             listedItem({ kind: number === 13 ? "pullRequest" : "issue", number }),
         );
@@ -978,7 +814,6 @@ describe("the requests one firing may spend", () => {
     });
 
     it("stops at the budget in number order, says what remains, and keeps the cursor", async () => {
-        armed();
         // The list and two items: the third would be read past the budget.
         const firing = budgeted(LIST_COST + 2 * ITEM_COST);
 
@@ -999,11 +834,10 @@ describe("the requests one firing may spend", () => {
         expect(events("sweepFinished")).toMatchObject([
             { items: 5, decided: 2, remaining: 3, resumeAfter: 12, spent: CORE(5) },
         ]);
-        expect(cursorAfter(1)).toBe(12);
+        expect(carried()).toBe(12);
     });
 
     it("reports every request of a firing GitHub's window rolled under", async () => {
-        armed();
         const firing = budgeted(100);
         firing.allowance.charge("graphql", 7);
         firing.window.rollsAfter = 13;
@@ -1016,7 +850,6 @@ describe("the requests one firing may spend", () => {
     });
 
     it("does not keep or skip an item whose reads crossed the cap", async () => {
-        armed();
         const firing = budgeted(LIST_COST + ITEM_COST + 1);
 
         await firing.fire(0);
@@ -1032,7 +865,6 @@ describe("the requests one firing may spend", () => {
     });
 
     it("keeps an existing cursor when the first resumed item crosses the cap", async () => {
-        armed();
         const firing = budgeted(LIST_COST + ITEM_COST);
 
         await firing.fire(0);
@@ -1054,7 +886,6 @@ describe("the requests one firing may spend", () => {
     });
 
     it("reads the next two from the cursor on the next firing", async () => {
-        armed();
         const firing = budgeted(5);
 
         await firing.fire(0);
@@ -1067,11 +898,10 @@ describe("the requests one firing may spend", () => {
             resumeAfter: 14,
             requests: 5,
         });
-        expect(cursorAfter(2)).toBe(14);
+        expect(carried()).toBe(14);
     });
 
     it("clears the cursor on the firing that finishes the list, and starts over", async () => {
-        armed();
         const firing = budgeted(5);
 
         await firing.fire(0);
@@ -1088,11 +918,10 @@ describe("the requests one firing may spend", () => {
             resumeAfter: null,
             spent: CORE(LIST_COST + ITEM_COST),
         });
-        expect(cursorAfter(3)).toBeNull();
+        expect(carried()).toBeNull();
     });
 
     it("reads the whole list in one firing when the budget reaches it", async () => {
-        armed();
         const firing = budgeted(LIST_COST + 5 * ITEM_COST);
 
         await firing.fire(0);
@@ -1102,11 +931,10 @@ describe("the requests one firing may spend", () => {
         expect(events("sweepFinished")).toMatchObject([
             { decided: 5, remaining: 0, resumeAfter: null, spent: CORE(11) },
         ]);
-        expect(cursorAfter(1)).toBeNull();
+        expect(carried()).toBeNull();
     });
 
     it("reads no item when the list alone spends the budget", async () => {
-        armed();
         const firing = budgeted(LIST_COST);
 
         await firing.fire(0);
@@ -1117,11 +945,10 @@ describe("the requests one firing may spend", () => {
         expect(events("sweepFinished")).toMatchObject([
             { items: 5, decided: 0, remaining: 5, resumeAfter: null, spent: CORE(LIST_COST) },
         ]);
-        expect(cursorAfter(1)).toBeNull();
+        expect(carried()).toBeNull();
     });
 
     it("leaves the cursor where it stood when the list could not be read", async () => {
-        armed();
         const firing = budgeted(5);
 
         await firing.fire(0);
@@ -1136,330 +963,7 @@ describe("the requests one firing may spend", () => {
             resumeAfter: 12,
             spent: CORE(LIST_COST),
         });
-        expect(cursorAfter(2)).toBe(12);
-    });
-});
-
-describe("the one re-arm rule", () => {
-    /** A firing that did not finish its list is due at once, deferred or cut short (D192). */
-    it("gives a cut-short firing and an untouched repository the same next due date", async () => {
-        armed();
-        const other = { owner: "o", repo: "untouched" };
-        store.ledger.schedule(sweepScheduleId(other), DUE_AT, SWEEP_EFFECT);
-        // The list and two of five items; the allowance is spent for the window.
-        const firing = budgeted(LIST_COST + 2 * ITEM_COST);
-
-        await firing.fire(0);
-
-        expect(events("sweepFinished")).toMatchObject([
-            { scheduleId: SCHEDULE, deferred: false, resumeAfter: 12, reused: 0 },
-            { deferred: true, resumeAfter: null, reused: 0 },
-        ]);
-        const dueNow = store.ledger.claimDue(NOW.toISOString());
-        expect(dueNow.map((row) => row.scheduleId).sort()).toEqual(
-            [SCHEDULE, sweepScheduleId(other)].sort(),
-        );
-    });
-
-    it("gives a firing that read nothing the cadence, so a broken file cannot spin", async () => {
-        armed();
-        const { run } = driven({ items: { ok: false, detail: "GitHub refused the read" } });
-
-        await run();
-
-        expect(events("sweepFinished")).toMatchObject([
-            { deferred: false, nextDueAt: new Date(NOW.getTime() + DAY_MS).toISOString() },
-        ]);
-        expect(store.ledger.claimDue(NOW.toISOString())).toEqual([]);
-    });
-
-    it("fires the repository that waited longest first", async () => {
-        const repositories = ["a", "b", "c"].map((repo) => ({ owner: "o", repo }));
-        for (const repository of repositories) {
-            store.ledger.schedule(sweepScheduleId(repository), DUE_AT, SWEEP_EFFECT);
-        }
-        const config = configFrom(CONFIG_TEXT, CAPABILITIES);
-        // The list and one item: every firing is cut short, so every row stays due.
-        const allowance = spending({ core: LIST_COST + ITEM_COST });
-        const read: string[] = [];
-        let now = NOW;
-        const sweep = createSweep({
-            store,
-            capabilities: CAPABILITIES,
-            processorFor: (repository) => {
-                const reader = scriptedReader({ items: { ok: true, items: FIVE } }).facts(config);
-                return {
-                    configuration: () => Promise.resolve(config),
-                    decideItem: (_input, under) => Promise.resolve(decidedAs(under, [])),
-                    facts: () => ({
-                        openItems: () => {
-                            allowance.charge("core", LIST_COST);
-                            read.push(repository.repo);
-                            return reader.openItems();
-                        },
-                        linksFor: (numbers) => reader.linksFor(numbers),
-                        issueFacts: (listed, links) => {
-                            allowance.charge("core", ITEM_COST);
-                            return reader.issueFacts(listed, links);
-                        },
-                        pullRequestFacts: () => Promise.reject(new Error("none is listed")),
-                    }),
-                };
-            },
-            clock: () => now,
-            cadenceMs: DAY_MS,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance,
-            log,
-        });
-
-        /** One tick, in a fresh window: exactly one repository fits the allowance. */
-        const tick = async (minutes: number): Promise<void> => {
-            now = new Date(NOW.getTime() + minutes * 60_000);
-            allowance.openWindow();
-            await sweep.runDue();
-        };
-
-        await tick(0);
-        await tick(1);
-        await tick(2);
-
-        // Each tick reads the one that has gone longest without reading; a deferred
-        // row keeps its place, so the two it waited behind do not overtake it (D192).
-        expect(read).toEqual(["a", "b", "c"]);
-    });
-});
-
-describe("the mutation lane shared by repositories", () => {
-    it("arms it again each tick, so a deferred repository writes on the next one", async () => {
-        const repositories = ["one", "two", "three"].map((repo) => ({ owner: "o", repo }));
-        for (const repository of repositories) {
-            store.ledger.schedule(sweepScheduleId(repository), DUE_AT, SWEEP_EFFECT);
-        }
-        const config = configFrom(CONFIG_TEXT, CAPABILITIES);
-        const written: string[] = [];
-        const handles = new Set<Allowance>();
-        const allowance = spending();
-        const sweep = createSweep({
-            store,
-            capabilities: CAPABILITIES,
-            processorFor: (repository) => ({
-                configuration: () => Promise.resolve(config),
-                decideItem: (_input, under, _at, handed) => {
-                    expect(handed).toBeDefined();
-                    handles.add(handed!);
-                    (handed as Spending).charge("mutations");
-                    written.push(repository.repo);
-                    return Promise.resolve(decidedAs(under, [effectOn(ISSUE, "applied")]));
-                },
-                facts: () => ({
-                    openItems: () => Promise.resolve({ ok: true, items: [listedItem(ISSUE)] }),
-                    linksFor: () => Promise.resolve(new Map()),
-                    issueFacts: (listed, links) =>
-                        Promise.resolve({
-                            kind: "issue",
-                            repository,
-                            item: listed.item,
-                            observedAt: NOW,
-                            trigger: { kind: "sweep" },
-                            author: listed.author,
-                            actor: null,
-                            locked: false,
-                            arrival: null,
-                            skills: [],
-                            position: POSITION,
-                            alerts: { carried: [], arrived: [] },
-                            assignees: CLOCK,
-                            links: links === UNREAD ? UNREAD : { openPullRequests: links },
-                            command: UNREAD,
-                        }),
-                    pullRequestFacts: () => Promise.reject(new Error("none is listed")),
-                }),
-            }),
-            clock: () => NOW,
-            cadenceMs: DAY_MS,
-            writeCap: 1,
-            allowance,
-            log,
-        });
-
-        await sweep.runDue();
-        await sweep.runDue();
-        await sweep.runDue();
-
-        expect(new Set(written)).toEqual(new Set(["one", "two", "three"]));
-        // One handle for the process; what each tick renews is the lane on it (D192).
-
-        expect(handles).toEqual(new Set([allowance]));
-        expect(allowance.spent().mutations).toBe(1);
-    });
-});
-
-// ─── Retention ───────────────────────────────────────────────────────
-
-const OLD_DELIVERY = asDeliveryGuid("00000000-0000-0000-0000-0000000000d1")!;
-const NEW_DELIVERY = asDeliveryGuid("00000000-0000-0000-0000-0000000000d2")!;
-
-/** One delivery carried to `done` at `completedAt`, which is the only state retention reaches. */
-function completed(deliveryId: DeliveryGuid, completedAt: string): void {
-    store.inbox.acceptDelivery({
-        deliveryId,
-        eventName: "issues",
-        payload: Buffer.from(deliveryId),
-        receivedAt: completedAt,
-    });
-    const claim = store.inbox.claimNextDelivery(
-        "worker-a",
-        completedAt,
-        "2026-01-01T00:00:00.000Z",
-    );
-    expect(claim, "the delivery to complete was claimed").not.toBeUndefined();
-    expect(
-        store.inbox.completeDelivery({
-            deliveryId: claim!.deliveryId,
-            eventName: claim!.eventName,
-            payloadDigest: claim!.payloadDigest,
-            claimToken: claim!.claimToken,
-            completedAt,
-        }),
-    ).toEqual({ outcome: "completed" });
-}
-
-/** The columns a fact needs that no retention case is about. */
-const FACT = {
-    seq: 1,
-    revision: "rev-sweep-1",
-    capability: "inactivity",
-    repository: REPOSITORY,
-    item: ISSUE,
-    verb: "postComment",
-    login: null,
-    code: null,
-    detail: null,
-} as const;
-
-/** The columns a decision needs that no retention case is about. */
-const DECISION = {
-    source: "sweep",
-    sourceId: SCHEDULE,
-    repository: REPOSITORY,
-    item: ISSUE,
-    capability: "inactivity",
-    verdict: "apply",
-    code: null,
-    detail: null,
-    effectId: null,
-} as const;
-
-describe("what one firing prunes", () => {
-    /** Either side of the thirty-day windows, and well past the ninety-day one (D166). */
-    const PAST_30 = "2026-07-01T00:00:00.000Z";
-    const WITHIN_30 = "2026-09-01T00:00:00.000Z";
-    const PAST_90 = "2026-05-01T00:00:00.000Z";
-
-    it("takes a done delivery past the window, and keeps one inside it", async () => {
-        armed();
-        completed(OLD_DELIVERY, PAST_30);
-        completed(NEW_DELIVERY, WITHIN_30);
-
-        await driven().run();
-
-        // One left, and its completion instant says which: the newer one.
-        expect(store.inbox.counts()).toMatchObject({ done: 1, oldestDone: WITHIN_30 });
-        expect(events("sweepPruned")).toMatchObject([{ deliveries: 1, effects: 0, decisions: 0 }]);
-    });
-
-    it("takes a settled effect past the window, and keeps an open send however old", async () => {
-        armed();
-        const facts: Fact[] = [
-            { ...FACT, effectId: "settled", kind: "sent", at: PAST_90, payload: "{}" },
-            { ...FACT, effectId: "settled", kind: "landed", at: PAST_90, payload: null },
-            { ...FACT, effectId: "open", kind: "sent", at: PAST_90, payload: "{}" },
-        ];
-        for (const fact of facts) store.ledger.record(fact);
-
-        await driven().run();
-
-        expect(store.ledger.factsOf("settled")).toEqual([]);
-        expect(store.ledger.factsOf("open")).toHaveLength(1);
-        expect(events("sweepPruned")).toMatchObject([{ deliveries: 0, effects: 2, decisions: 0 }]);
-    });
-
-    it("keeps a warned effect whose earliest action is still ahead", async () => {
-        armed();
-        store.ledger.record({
-            ...FACT,
-            effectId: "promised",
-            seq: 0,
-            verb: null,
-            kind: "warned",
-            at: PAST_90,
-            payload: JSON.stringify({ earliestActionAt: "2026-09-20T00:00:00.000Z" }),
-        });
-
-        await driven().run();
-
-        expect(store.ledger.warningFor("promised")).not.toBeNull();
-        expect(events("sweepPruned")).toEqual([]);
-    });
-
-    it("takes decision rows past the window", async () => {
-        armed();
-        store.ledger.decide({ ...DECISION, passId: "pass-old", at: PAST_30 });
-        store.ledger.decide({ ...DECISION, passId: "pass-new", at: WITHIN_30 });
-
-        await driven().run();
-
-        expect(store.ledger.decisionsOn(REPOSITORY, ISSUE).map((row) => row.passId)).toEqual([
-            "pass-new",
-        ]);
-        expect(events("sweepPruned")).toMatchObject([{ deliveries: 0, effects: 0, decisions: 1 }]);
-    });
-
-    it("says nothing about retention when a firing took nothing away", async () => {
-        armed();
-        completed(NEW_DELIVERY, WITHIN_30);
-
-        await driven().run();
-
-        expect(events("sweepPruned")).toEqual([]);
-        expect(events("sweepFinished")).toHaveLength(1);
-    });
-
-    it("prunes nothing outside a firing", async () => {
-        completed(OLD_DELIVERY, PAST_30);
-
-        await driven().run();
-
-        expect(store.inbox.counts()).toMatchObject({ done: 1, oldestDone: PAST_30 });
-        expect(logged).toEqual([]);
-    });
-
-    it("says so when the store closed under the prune", async () => {
-        armed();
-        const reader = scriptedReader();
-        const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
-        const sweep = createSweep({
-            store,
-            capabilities: CAPABILITIES,
-            // Closed as the list is read; the prune is the next thing to touch the file.
-            processorFor: sweeping(processor, (config) => {
-                store.close();
-                return reader.facts(config);
-            }),
-            clock: () => NOW,
-            cadenceMs: DAY_MS,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            log,
-        });
-
-        await sweep.runDue();
-
-        // Three times: the reading's own line, the prune's, then the re-arm's. Fewer
-        // would mean one throw took the rest of the firing with it.
-        expect(events("sweepFailed")).toHaveLength(3);
-        expect(events("sweepFinished")).toEqual([]);
+        expect(carried()).toBe(12);
     });
 });
 
@@ -1477,7 +981,7 @@ const SETTLED = "2026-09-01T00:00:00.000Z";
 interface Snapshotting {
     /** What the next firing's list answers; a case may drop an item from it. */
     readonly listing: { items: SweptItems };
-    /** Fire at `at`; the row comes round every ten seconds, so a case may fire whenever. */
+    /** Fire at `at`. */
     fire(at: string): Promise<void>;
 }
 
@@ -1490,11 +994,11 @@ function snapshotting(items: readonly SweptItem[], snapshotMaxAgeMs?: number): S
     const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
     let now = NOW;
     const sweep = createSweep({
-        store,
+        reads,
         capabilities: CAPABILITIES,
-        processorFor: sweeping(processor, (config) => scriptedReader(listing).facts(config)),
+        repository: REPOSITORY,
+        processor: sweeping(processor, (config) => scriptedReader(listing).facts(config)),
         clock: () => now,
-        cadenceMs: 10_000,
         writeCap: SWEEP_WRITE_CALLS,
         allowance: spending(),
         ...(snapshotMaxAgeMs === undefined ? {} : { snapshotMaxAgeMs }),
@@ -1504,16 +1008,15 @@ function snapshotting(items: readonly SweptItem[], snapshotMaxAgeMs?: number): S
         listing,
         fire: (at) => {
             now = new Date(at);
-            return sweep.runDue();
+            return sweep.fire(FIRING);
         },
     };
 }
 
-const readOf = (number: number) => store.ledger.snapshotOf(REPOSITORY, { kind: "issue", number });
+const readOf = (number: number) => reads.snapshotOf({ kind: "issue", number });
 
 describe("what a firing decides from a stored read", () => {
     it("answers an unchanged item without reading it, and says how many", async () => {
-        armed();
         const { fire } = snapshotting([changedAt(11, SETTLED), changedAt(12, SETTLED)]);
 
         await fire("2026-09-09T12:00:00.000Z");
@@ -1526,7 +1029,6 @@ describe("what a firing decides from a stored read", () => {
     });
 
     it("reads the one item the list says has changed", async () => {
-        armed();
         const { listing, fire } = snapshotting([changedAt(11, SETTLED), changedAt(12, SETTLED)]);
 
         await fire("2026-09-09T12:00:00.000Z");
@@ -1542,7 +1044,6 @@ describe("what a firing decides from a stored read", () => {
 
     /** A review reaches `updated_at` up to thirty seconds late, so a fresh change is read (D193). */
     it("reads an item whose change is still settling, and reuses it once it has settled", async () => {
-        armed();
         const { fire } = snapshotting([changedAt(11, "2026-09-09T11:59:50.000Z")]);
 
         await fire("2026-09-09T12:00:00.000Z");
@@ -1557,7 +1058,6 @@ describe("what a firing decides from a stored read", () => {
     });
 
     it("reads an item again once its stored read is a day old", async () => {
-        armed();
         const { fire } = snapshotting([changedAt(11, SETTLED)]);
 
         await fire("2026-09-09T12:00:00.000Z");
@@ -1568,7 +1068,6 @@ describe("what a firing decides from a stored read", () => {
 
     /** Reuse writes nothing back, so a read can never carry itself past the age. */
     it("stops at the age the operator set, counted from the read itself", async () => {
-        armed();
         const { fire } = snapshotting([changedAt(11, SETTLED)], 2 * 60 * 60_000);
 
         await fire("2026-09-09T12:00:00.000Z");
@@ -1583,7 +1082,6 @@ describe("what a firing decides from a stored read", () => {
     });
 
     it("drops the read of an item the list no longer carries", async () => {
-        armed();
         const { listing, fire } = snapshotting([changedAt(11, SETTLED), changedAt(12, SETTLED)]);
 
         await fire("2026-09-09T12:00:00.000Z");
@@ -1597,7 +1095,6 @@ describe("what a firing decides from a stored read", () => {
 
     /** An unusable list says nothing about which items are still open, so no row is dropped. */
     it("keeps every read when the list could not be read", async () => {
-        armed();
         const { listing, fire } = snapshotting([changedAt(11, SETTLED)]);
 
         await fire("2026-09-09T12:00:00.000Z");
@@ -1608,12 +1105,11 @@ describe("what a firing decides from a stored read", () => {
     });
 
     it("reads an item whose stored read it cannot decode, says so once, and rewrites it", async () => {
-        armed();
         const { fire } = snapshotting([changedAt(11, SETTLED), changedAt(12, SETTLED)]);
 
         await fire("2026-09-09T12:00:00.000Z");
         for (const number of [11, 12]) {
-            store.ledger.putSnapshot(REPOSITORY, {
+            reads.putSnapshot({
                 item: { kind: "issue", number },
                 updatedAt: SETTLED,
                 readAt: "2026-09-09T12:00:00.000Z",
@@ -1708,7 +1204,6 @@ const REVIEWED = {
 
 describe("the reader and the driver together", () => {
     it("carries a recorded repository into decide(), groups read and unread as they are", async () => {
-        armed();
         const capabilities: readonly EngineCapability[] = [inactivity];
         const configSource: ConfigSource = {
             load: () =>
@@ -1736,11 +1231,9 @@ describe("the reader and the driver together", () => {
             clock: () => NOW,
         });
         const lane = createDeliveries({
-            store,
             capabilities,
             lane: () => ({ configSource, decideItem }),
             repository: REPOSITORY,
-            worker: "sweep-1",
             clock: () => NOW,
             log,
         });
@@ -1748,9 +1241,10 @@ describe("the reader and the driver together", () => {
         const handed: Handed[] = [];
         const record = handedIn(handed);
         const sweep = createSweep({
-            store,
+            reads,
             capabilities,
-            processorFor: sweeping(
+            repository: REPOSITORY,
+            processor: sweeping(
                 {
                     configuration: () => lane.configuration(REPOSITORY),
                     decideItem: async (input, config, at, allowance) => {
@@ -1770,13 +1264,12 @@ describe("the reader and the driver together", () => {
                     }),
             ),
             clock: () => NOW,
-            cadenceMs: DAY_MS,
             writeCap: SWEEP_WRITE_CALLS,
             allowance: spending(),
             log,
         });
 
-        await sweep.runDue();
+        await sweep.fire(FIRING);
 
         const codesOf = (answer: Decided): string[] =>
             answer.kind === "decided" ? answer.report.findings.map((finding) => finding.code) : [];
@@ -1831,7 +1324,7 @@ describe("a second firing over an unchanged list", () => {
     const WHOLE = { ...RECORDED, ...REVIEWED };
 
     /** The real reader over recorded GitHub, driving a scripted box. */
-    function live(open: Store, clock: () => Date) {
+    function live(held: StoredReads, clock: () => Date) {
         const http = httpHarness([routed(WHOLE)], {
             outcomes: [
                 {
@@ -1845,9 +1338,10 @@ describe("a second firing over an unchanged list", () => {
         });
         const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
         const sweep = createSweep({
-            store: open,
+            reads: held,
             capabilities: CAPABILITIES,
-            processorFor: sweeping(processor, (config, groups) =>
+            repository: REPOSITORY,
+            processor: sweeping(processor, (config, groups) =>
                 createFactsReader({
                     http: http.client,
                     repository: REPOSITORY,
@@ -1857,7 +1351,6 @@ describe("a second firing over an unchanged list", () => {
                 }),
             ),
             clock,
-            cadenceMs: 60 * 60_000,
             writeCap: SWEEP_WRITE_CALLS,
             allowance: spending(),
             log,
@@ -1869,14 +1362,13 @@ describe("a second firing over an unchanged list", () => {
     }
 
     it("sends the list alone, and answers every item from its own last read", async () => {
-        armed();
         let now = NOW;
-        const { sweep, sent } = live(store, () => now);
+        const { sweep, sent } = live(reads, () => now);
 
-        await sweep.runDue();
+        await sweep.fire(FIRING);
         const cold = sent().length;
         now = new Date(NOW.getTime() + 60 * 60_000);
-        await sweep.runDue();
+        await sweep.fire(FIRING);
 
         // Cold: the list, the batch for the whole list, then five reads for the pull
         // request and two for the issue (D194, sweep.md §3).
@@ -1899,21 +1391,24 @@ describe("a second firing over an unchanged list", () => {
         ]);
     });
 
-    /** The store outlives the process, which the in-process cache never did (F3). */
-    it("is warm again after a restart, over the same store file", async () => {
-        armed();
-        await live(store, () => NOW).sweep.runDue();
+    /** The seam is what a later run would carry: the same reads, a sweep built anew. */
+    it("is warm again in a second sweep handed the same reads", async () => {
+        await live(reads, () => NOW).sweep.fire(FIRING);
 
-        const restarted = new Store(temp.file("store.sqlite"));
-        try {
-            const second = live(restarted, () => new Date(NOW.getTime() + 60 * 60_000));
-            await second.sweep.runDue();
+        const second = live(reads, () => new Date(NOW.getTime() + 60 * 60_000));
+        await second.sweep.fire(FIRING);
 
-            expect(second.sent()).toEqual([`${REPO}/issues`]);
-            expect(events("sweepFinished").at(-1)).toMatchObject({ decided: 2, reused: 2 });
-        } finally {
-            restarted.close();
-        }
+        expect(second.sent()).toEqual([`${REPO}/issues`]);
+        expect(events("sweepFinished").at(-1)).toMatchObject({ decided: 2, reused: 2 });
+    });
+
+    it("is cold in a second sweep handed none", async () => {
+        await live(reads, () => NOW).sweep.fire(FIRING);
+
+        const second = live(storedReads(), () => new Date(NOW.getTime() + 60 * 60_000));
+        await second.sweep.fire(FIRING);
+
+        expect(events("sweepFinished").at(-1)).toMatchObject({ decided: 2, reused: 0 });
     });
 });
 
@@ -2004,7 +1499,6 @@ describe("an item the platform released within the minute", () => {
 
     /** One firing over `into`, and the codes the issue's decision came to. */
     async function sweptCodes(into: Store): Promise<string[]> {
-        into.ledger.schedule(SCHEDULE, DUE_AT, SWEEP_EFFECT);
         const capabilities: readonly EngineCapability[] = [inactivity];
         const http = httpHarness([routed(RECORDED)]);
         const decideItem = createItemDecider({
@@ -2023,7 +1517,6 @@ describe("an item the platform released within the minute", () => {
             clock: () => NOW,
         });
         const lane = createDeliveries({
-            store: into,
             capabilities,
             lane: () => ({
                 configSource: {
@@ -2036,15 +1529,15 @@ describe("an item the platform released within the minute", () => {
                 decideItem,
             }),
             repository: REPOSITORY,
-            worker: "sweep-1",
             clock: () => NOW,
             log,
         });
         const answers: Decided[] = [];
         const sweep = createSweep({
-            store: into,
+            reads: storedReads(),
             capabilities,
-            processorFor: sweeping(
+            repository: REPOSITORY,
+            processor: sweeping(
                 {
                     configuration: () => lane.configuration(REPOSITORY),
                     decideItem: async (input, config, at, allowance) => {
@@ -2063,13 +1556,12 @@ describe("an item the platform released within the minute", () => {
                     }),
             ),
             clock: () => NOW,
-            cadenceMs: DAY_MS,
             writeCap: SWEEP_WRITE_CALLS,
             allowance: spending(),
             log,
         });
 
-        await sweep.runDue();
+        await sweep.fire(FIRING);
         const [answer] = answers;
         expect(answer?.kind, "the swept issue was decided").toBe("decided");
         return answer?.kind === "decided"
@@ -2078,23 +1570,18 @@ describe("an item the platform released within the minute", () => {
     }
 
     it("reads its own release off the ledger, and the same event without one as a human's", async () => {
-        const journalled = new Store(temp.file("journalled.sqlite"));
-        const unjournalled = new Store(temp.file("unjournalled.sqlite"));
-        try {
-            journalTheRelease(journalled);
+        const journalled = new Store();
+        const unjournalled = new Store();
+        journalTheRelease(journalled);
 
-            // Recorded rather than acted because the mode is dry-run; what matters is
-            // that the ladder got PAST the ordering rule.
-            expect(await sweptCodes(journalled)).toEqual([
-                "capabilityExplained",
-                "modeRecordsOnly",
-                "wouldApply",
-            ]);
-            // The same timeline with no fact behind it: the App's release is a human's.
-            expect(await sweptCodes(unjournalled)).toEqual(["newerHumanChange"]);
-        } finally {
-            journalled.close();
-            unjournalled.close();
-        }
+        // Recorded rather than acted because the mode is dry-run; what matters is
+        // that the ladder got PAST the ordering rule.
+        expect(await sweptCodes(journalled)).toEqual([
+            "capabilityExplained",
+            "modeRecordsOnly",
+            "wouldApply",
+        ]);
+        // The same timeline with no fact behind it: the App's release is a human's.
+        expect(await sweptCodes(unjournalled)).toEqual(["newerHumanChange"]);
     });
 });

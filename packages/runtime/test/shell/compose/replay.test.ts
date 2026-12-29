@@ -109,18 +109,14 @@ function replay(recorded: History) {
         began = Date.now();
         const before = shownBy(world);
         const store = runStore();
-        try {
-            const outcome = await runAction(sweepRun(recorded.repository.full_name), {
-                payload: Buffer.from("{}"),
-                store,
-                clock,
-                log: () => undefined,
-                capabilities: CAPABILITIES,
-            });
-            expect(outcome.exitCode).toBe(0);
-        } finally {
-            store.close();
-        }
+        const outcome = await runAction(sweepRun(recorded.repository.full_name), {
+            payload: Buffer.from("{}"),
+            store,
+            clock,
+            log: () => undefined,
+            capabilities: CAPABILITIES,
+        });
+        expect(outcome.exitCode).toBe(0);
         return changes(before, shownBy(world));
     };
     return { world, sweep };

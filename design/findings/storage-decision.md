@@ -47,9 +47,8 @@ A blind retry that skips the resolver duplicated the managed comment on the firs
   later adds `DELIVERY_REPORT` for a different proved boundary: committing a
   canonical decision report with delivery completion.
 
-  The live schema — five tables since D110 — is drawn in
-  [`../architecture.md`](../architecture.md) §6 and defined in `packages/runtime/src/store/schema.ts`,
-  whose version fingerprint rejects any drift.
+  The Action carries none of it: a run's ledger is plain data in memory and ends with the run
+  (D257, D263). [`../architecture.md`](../architecture.md) §6 draws what is left.
 
 
   The tables have no foreign keys. Most hot paths remain one `INSERT` or

@@ -38,17 +38,22 @@ import {
     intentFactoryFor,
     meaningsOfLabels,
     normalizeDelivery,
-    problems,
     projectIssue,
     screenIntent,
     verdictFinding,
     applyIssueTransition,
     type EngineCapability,
     type Externals,
+    type Finding,
     type IssueMeaning,
+    type Report,
     type WorkItemState,
 } from "../src/index.js";
 import { triageConfig } from "./config/builders.js";
+
+/** The findings a maintainer must act on. */
+const problems = (report: Report): readonly Finding[] =>
+    report.findings.filter((found) => found.severity === "problem");
 
 const payload = capture("issues.opened.json").json();
 

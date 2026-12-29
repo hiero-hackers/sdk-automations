@@ -3,7 +3,7 @@
  * row; a copy, an undated comment or a bare marker make none; the first record binds.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
     deriveManagedMarker,
     type CommentFact,
@@ -48,12 +48,8 @@ const readerOf = (comments: readonly CommentFact[]): ReadBack =>
 
 let store: Store;
 beforeEach(() => {
-    store = new Store(":memory:");
+    store = new Store();
 });
-afterEach(() => {
-    store.close();
-});
-
 const hydrate = (comments: readonly CommentFact[]) =>
     hydrateWarnings({
         ledger: store.ledger,
@@ -97,8 +93,7 @@ describe("warnings read back from an item's comments", () => {
             warnedAt: "2026-10-05T10:00:00.000Z",
             earliestActionAt: "2026-10-12T10:00:00.000Z",
         });
-        store.close();
-        store = new Store(":memory:");
+        store = new Store();
         await hydrate([warning({ updatedAt: "2026-09-30T10:00:00Z" })]);
         expect(store.ledger.warningFor(record.effectId)?.warnedAt).toBe("2026-10-01T10:00:00.000Z");
     });

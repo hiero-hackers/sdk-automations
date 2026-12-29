@@ -93,17 +93,13 @@ function sweeping(seeds: readonly WorldSeed[], script: Partial<GitHubScript> = {
         at = new Date(new Date(UPDATED).getTime() + day * DAY_MS);
         began = Date.now();
         const store = runStore();
-        try {
-            return await runAction(armedRun("schedule"), {
-                payload: Buffer.from("{}"),
-                store,
-                clock,
-                log: () => undefined,
-                capabilities: only("inactivity"),
-            });
-        } finally {
-            store.close();
-        }
+        return await runAction(armedRun("schedule"), {
+            payload: Buffer.from("{}"),
+            store,
+            clock,
+            log: () => undefined,
+            capabilities: only("inactivity"),
+        });
     };
     const posts = (): number =>
         github.calls.filter(({ method, path }) => method === "POST" && path.endsWith("/comments"))
@@ -281,18 +277,14 @@ describe("a label name GitHub holds its own way", () => {
         });
         scriptedGitHub({ now: clock, config: () => triageMappedTo(label), world });
         const store = runStore();
-        try {
-            const outcome = await runAction(armedRun("issues"), {
-                payload: delivery.bytes(),
-                store,
-                clock,
-                log: () => undefined,
-                capabilities: only("triageQueue"),
-            });
-            return { outcome, world, labels: world.items.get(number)?.labels };
-        } finally {
-            store.close();
-        }
+        const outcome = await runAction(armedRun("issues"), {
+            payload: delivery.bytes(),
+            store,
+            clock,
+            log: () => undefined,
+            capabilities: only("triageQueue"),
+        });
+        return { outcome, world, labels: world.items.get(number)?.labels };
     }
 
     it("defines and applies one with an emoji, spaces and a slash", async () => {

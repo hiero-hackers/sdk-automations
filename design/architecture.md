@@ -12,7 +12,7 @@ flowchart TD
     subgraph runtime ["runtime — the runnable path"]
         shell["shell — transport, applier, sweep"]
         adapter["adapter — GitHub reads and writes"]
-        store["store — SQLite, one file"]
+        store["store — the run's ledger, in memory"]
     end
     capabilities["capabilities — the capability folders"]
     core["core — pure logic, no I/O"]
@@ -49,9 +49,9 @@ Three directions hold inside those packages. The shell's directories are the box
 | Directory | What it owns |
 |---|---|
 | `compose/` | one run's inputs, the live seams, and the start |
-| `inbound/` | the delivery lane: one event accepted, claimed and completed |
+| `inbound/` | the delivery lane: the run's one event, prepared and decided |
 | `sweep/` | the sweep lane: one firing's budgets and the driver |
-| `decide/` | the one box both lanes call — the schedule row, decide one item, apply, write the rows |
+| `decide/` | the one box both lanes call — whether to sweep, decide one item, apply, write the rows |
 | `apply/` | the applier as a loop over a five-row table, one module per operation below it |
 | `observe/` | the run's summary, and the explanation it prints |
 | `log.ts`, `effects.ts` | the vocabulary every directory above may name |
@@ -108,7 +108,7 @@ refuted by `packages/capabilities/test/boundary.test.ts`, P3 by `engine-matrix.t
 | Producer | Wakes on | Reads |
 |---|---|---|
 | webhook (`issues`, `issue_comment`, `pull_request`) | GitHub telling us something | the projection, `readiness`, `actor`, `author` |
-| sweep | a due schedule row — nobody told us anything | every group the endpoint-permission matrix has confirmed, one record per open item |
+| sweep | the workflow's schedule — nobody told us anything | every group the endpoint-permission matrix has confirmed, one record per open item |
 
 The registry in `packages/core/src/capability/producers.ts`, read off the group modules in
 `capability/groups/`, is the promise: a capability declaring a
@@ -125,14 +125,11 @@ the sweep's own reads and their confirmation status: [`guides/sweep.md`](guides/
 sequenceDiagram
     participant GH as GitHub
     participant R as the run
-    participant S as store
     participant P as processor
     participant E as core decide()
-    note over GH,S: one workflow run per event
+    note over GH,R: one workflow run per event
     GH->>R: the event's name, its payload file and the run's id
-    R->>S: acceptDelivery — exact bytes, state 'pending'
-    R->>P: drain
-    P->>S: claimNextDelivery — 256-bit claim token, 15-minute stale takeover
+    R->>P: decide — the run's one delivery, exact bytes
     P->>P: loadConfig, then parseConfigDocument (text + sha256 revision)
     alt rejected config, or active mode with no write path composed
         P->>P: record 'configRejected' or 'modeUnsupported' — before decide()
@@ -140,11 +137,11 @@ sequenceDiagram
         P->>E: decide(facts, config, capabilities, externals)
         E-->>P: report → record 'decision', and the approved effects go to the applier
     end
-    P->>S: completeDelivery — 'done', one transaction
-    note over P,S: any failure before commit releases the claim
+    P->>R: 'deliveryCompleted', naming the record's kind
+    note over R,P: any failure leaves 'deliveryAttemptFailed', and the run exits 1
 ```
 
-Every rejection fails closed and still completes, so a redelivery decides nothing a second time.
+Every rejection fails closed and still completes: the fixed file arrives as its own future event.
 `disabled` is deliberately not intercepted: it runs through `decide()` and the `modeDisabled` gate
 refuses each intent, which is why it sits with `observe` and `dry-run` rather than with `active`. The
 sweep reaches `decide()` through this same path — mode gate, applier and journal are all this
@@ -168,24 +165,22 @@ instead. On first sight the platform approves its OWN warning comment and the ac
 records the warning when it lands; a later occasion is judged against that record — grace elapsed, no
 qualifying activity — and the notice follows the act ([`guides/grace.md`](guides/grace.md)).
 
-## 6. Store — five tables, five questions
+## 6. Store — two lists, two questions
 
-One file, two modules over one connection: `inbox.ts` is the delivery queue, whose rows move state
-in place; `ledger.ts` is appended and folded, and holds the leases and the schedule beside the facts
-(D164). It never reads the clock and owns no policy: every timestamp, retention window and lease
-duration is the caller's, and a timestamp that is not exactly `Date.toISOString()` throws rather than
-misorder silently (`packages/runtime/src/store/guards.ts`). The payload is opaque bytes here.
+One module: `ledger.ts` appends to two lists in memory and folds one of them (D263). It never reads
+the clock and owns no policy: every timestamp is the caller's, and a timestamp that is not exactly
+`Date.toISOString()` throws rather than misorder silently
+(`packages/runtime/src/store/guards.ts`). Nothing in it outlives the run (D257).
 
-| Table | The question it answers |
+| List | The question it answers |
 |---|---|
-| `seen_delivery` | is this delivery durable, claimed, done, or dead-lettered? |
-| `effect_fact` | what has been sent, landed, refused or promised for this effect? |
-| `decision` | what did each pass decide about this item, and why? |
-| `effect_claim` | who holds this effect's lease right now? |
-| `schedule` | what clock-triggered work is due now? |
+| facts | what has been sent, landed, refused or promised for this effect? |
+| decisions | what did each pass decide about this item, and why? |
 
-*Source: `packages/runtime/src/store/schema.ts` — schema version 1, one migration, no history before
-launch (D165); drift rejected by the fingerprint D110 established.*
+The sweep's stored reads sit beside it, behind `StoredReads` in
+`packages/runtime/src/store/snapshots.ts`. The Action hands the sweep an empty one (D193, D263).
+
+*Source: `packages/runtime/src/store/ledger.ts`.*
 
 ## 7. What is not built
 

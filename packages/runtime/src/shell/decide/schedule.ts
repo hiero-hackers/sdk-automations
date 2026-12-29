@@ -1,26 +1,14 @@
-/** When a repository wants sweeping, and what its schedule row is called (sweep.md §2). */
+/** When a repository wants sweeping, and what its sweep is called in a decision row (sweep.md §2). */
 
 import type {
     EngineCapability,
     RepositoryConfig,
     RepositoryRef,
 } from "@hiero-hackers/automation-core";
-import type { Store } from "../../store/index.js";
 
-/** The `effect` column every sweep row carries. */
-export const SWEEP_EFFECT = "sweep";
-
-/** The one spelling of a repository's sweep row. */
+/** The one spelling of a repository's sweep, as every decision it makes names its source. */
 export function sweepScheduleId(repository: RepositoryRef): string {
-    return `${SWEEP_EFFECT}:${repository.owner}/${repository.repo}`;
-}
-
-/** The inverse: which repository a due row is about, or `null` when its id spells none. */
-export function repositoryOfScheduleId(scheduleId: string): RepositoryRef | null {
-    const prefix = `${SWEEP_EFFECT}:`;
-    if (!scheduleId.startsWith(prefix)) return null;
-    const [owner, repo, ...rest] = scheduleId.slice(prefix.length).split("/");
-    return owner && repo && rest.length === 0 ? { owner, repo } : null;
+    return `sweep:${repository.owner}/${repository.repo}`;
 }
 
 /** Does this repository enable a capability that runs on a clock? */
@@ -47,28 +35,4 @@ export function hearsPullRequests(
                 (trigger) => trigger.kind === "event" && trigger.event === "pull_request",
             ),
     );
-}
-
-/** Everything the declaration below needs; the delivery lane holds all of it. */
-export interface SweepDeclaration {
-    readonly store: Store;
-    readonly repository: RepositoryRef;
-    readonly config: RepositoryConfig;
-    readonly capabilities: readonly EngineCapability[];
-    readonly now: Date;
-}
-
-/**
- * Declare the repository's sweep row if it wants one — idempotently, on every delivery.
- * Due NOW rather than a cadence from now: the cadence belongs to the driver.
- */
-export function declareSweep({
-    store,
-    repository,
-    config,
-    capabilities,
-    now,
-}: SweepDeclaration): void {
-    if (!wantsSweeping(config, capabilities)) return;
-    store.ledger.schedule(sweepScheduleId(repository), now.toISOString(), SWEEP_EFFECT);
 }

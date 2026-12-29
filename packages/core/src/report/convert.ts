@@ -3,7 +3,6 @@
  * own return shape; the classification lives in ONE table, not in each surface.
  */
 
-import type { ConfigResult } from "../config/index.js";
 import type { SafetyRefusalCode, SafetyVerdict } from "../safety/index.js";
 import type { StructuredExplanation } from "../catalogue.js";
 import type { IntentScreen } from "../intents/index.js";
@@ -42,7 +41,6 @@ const REFUSAL_SEVERITY: { readonly [K in SafetyRefusalCode]: Severity } = {
     graceBelowFloor: "problem",
 };
 
-/** A safety verdict as a finding. */
 export function verdictFinding(verdict: SafetyVerdict, subject: Subject): Finding {
     if (verdict.outcome === "apply") {
         return finding("info", "applied", "The write was permitted.", subject);
@@ -68,24 +66,4 @@ export function explanationFinding(explanation: StructuredExplanation, subject: 
 /** A capability holding back an act under a rule the repository chose: nothing happened, as intended. */
 export function exemptionFinding(exemption: StructuredExplanation, subject: Subject): Finding {
     return finding("notice", "capabilityExempted", exemption.summary, subject, exemption.detail);
-}
-
-/** Configuration errors as findings, each carrying its code and the dotted path (D75). */
-export function configFindings(result: ConfigResult): readonly Finding[] {
-    if (result.ok) {
-        return [
-            finding(
-                "info",
-                "configValid",
-                `Configuration accepted; repository mode is ${result.config.mode}.`,
-                { kind: "configuration", path: null },
-            ),
-        ];
-    }
-    return result.errors.map((e) =>
-        finding("problem", e.code, e.message, {
-            kind: "configuration",
-            path: e.path,
-        }),
-    );
 }

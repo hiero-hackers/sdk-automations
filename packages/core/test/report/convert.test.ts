@@ -11,19 +11,12 @@
 
 import { describe, expect, it } from "vitest";
 import {
-    configFindings,
     explanationFinding,
-    groupBy,
-    problems,
     screenFinding,
     verdictFinding,
-    type Finding,
-    type Report,
     type Subject,
 } from "../../src/report/index.js";
-import { parseConfig } from "../../src/config/index.js";
 import type { SafetyVerdict } from "../../src/safety/index.js";
-import { admitting } from "../config/builders.js";
 
 const item: Subject = {
     kind: "item",
@@ -123,128 +116,7 @@ describe("screens and explanations", () => {
     });
 });
 
-describe("configuration findings", () => {
-    const known = admitting(["triageQueue"]);
-
-    it("a valid configuration reports its mode", () => {
-        const result = parseConfig(
-            {
-                schemaVersion: 2,
-                mode: "dry-run",
-                capabilities: {},
-                mappings: { labels: {} },
-                principals: {},
-            },
-            { revision: "rev-test", knownCapabilities: known },
-        );
-        const [f] = configFindings(result);
-        expect(f).toMatchObject({ severity: "info", code: "configValid" });
-        expect(f!.summary).toContain("dry-run");
-        // The acceptance is ABOUT the configuration, with no path: a check
-        // run filters on this subject to find it, and a whole-file verdict
-        // has no line to annotate. The rejection arm's subject is asserted
-        // below; this is the arm nothing was looking at.
-        expect(f!.subject).toEqual({ kind: "configuration", path: null });
-    });
-
-    /**
-     * Every configuration error carries its own code and the dotted path it
-     * came from (D75), so D38's report can group by kind, count, and annotate
-     * a line instead of pasting a paragraph.
-     */
-    it("each kind of configuration error reports its own code and path", () => {
-        const result = parseConfig(
-            { schemaVersion: 3, mode: "sideways", nope: 1 },
-            { revision: "rev-test", knownCapabilities: known },
-        );
-        const found = configFindings(result);
-        expect(found.length).toBeGreaterThan(1);
-        expect(new Set(found.map((f) => f.code))).toEqual(
-            new Set(["schemaVersionUnsupported", "modeInvalid", "unknownKey"]),
-        );
-        expect(found.every((f) => f.severity === "problem")).toBe(true);
-
-        // A path is what lets a check run annotate a line.
-        const bySubject = found.map((f) =>
-            f.subject.kind === "configuration" ? f.subject.path : null,
-        );
-        expect(bySubject).toContain("mode");
-        expect(bySubject).toContain("schemaVersion");
-        expect(bySubject).toContain("nope");
-    });
-
-    it("a report groups configuration errors by kind — the thing prose could not do", () => {
-        const result = parseConfig(
-            {
-                schemaVersion: 2,
-                mode: "active",
-                nope: 1,
-                alsoNope: 2,
-                mappings: { labels: { awaitingTriage: "x", ready: "x" } },
-            },
-            { revision: "rev-test", knownCapabilities: known },
-        );
-        const found = configFindings(result);
-        const byCode = new Map<string, number>();
-        for (const f of found) byCode.set(f.code, (byCode.get(f.code) ?? 0) + 1);
-        expect(byCode.get("unknownKey")).toBe(2);
-        expect(byCode.get("labelNotInjective")).toBe(1);
-    });
-});
-
-describe("a report is read by filtering, not by structure", () => {
-    /**
-     * Two notices, deliberately: a report where every finding lands in a
-     * bucket of its own cannot tell a grouping apart from a listing, and
-     * that is the shape this list had. `itemBlocked` beside
-     * `capabilityDisabled` is also the ordinary case — one delivery, two
-     * reasons nothing happened.
-     */
-    const findings: Finding[] = [
-        verdictFinding(refuse("capabilityDisabled"), item),
-        verdictFinding(refuse("permissionMissing"), item),
-        verdictFinding(refuse("itemBlocked"), item),
-        verdictFinding({ outcome: "apply" }, item),
-    ];
-    const report: Report = {
-        revision: "rev-1",
-        mode: "active",
-        repository: { owner: "o", repo: "r" },
-        findings,
-    };
-
-    it("the operator surface is one filter", () => {
-        expect(problems(report).map((f) => f.code)).toEqual(["permissionMissing"]);
-    });
-
-    it("grouping preserves the order decisions were made in", () => {
-        const grouped = groupBy(report, (f) => f.severity);
-        expect(grouped.map(([k]) => k)).toEqual(["notice", "problem", "info"]);
-    });
-
-    it("grouping collects every finding into exactly one bucket", () => {
-        const grouped = groupBy(report, (f) => f.severity);
-        expect(grouped.flatMap(([, fs]) => fs)).toHaveLength(findings.length);
-        // Both notices, in the order they were decided — a bucket that
-        // KEEPS one finding per key is a lookup, not a grouping.
-        expect(grouped.find(([k]) => k === "notice")![1].map((f) => f.code)).toEqual([
-            "capabilityDisabled",
-            "itemBlocked",
-        ]);
-    });
-
-    it("groups by subject too — the config report and operator surface differ only here", () => {
-        const grouped = groupBy(report, (f) => f.subject.kind);
-        expect(grouped).toHaveLength(1);
-        expect(grouped[0]![0]).toBe("item");
-    });
-
-    it("an empty report has no problems and no groups", () => {
-        const empty: Report = { ...report, findings: [] };
-        expect(problems(empty)).toEqual([]);
-        expect(groupBy(empty, (f) => f.severity)).toEqual([]);
-    });
-
+describe("what a finding carries", () => {
     it("a finding built without detail carries an empty list, never undefined", () => {
         const f = verdictFinding({ outcome: "apply" }, item);
         expect(f.detail).toEqual([]);

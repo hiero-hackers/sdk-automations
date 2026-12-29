@@ -14,19 +14,15 @@ import {
     type EngineCapability,
     type ItemRef,
 } from "@hiero-hackers/automation-core";
-import { Store } from "../../../store/index.js";
+import { Store, storedReads } from "../../../store/index.js";
 import { createApplier, recordedWarningsIn } from "../../apply/apply.js";
 import { createItemDecider, type DecideItem } from "../../decide/item.js";
-import { declareSweep, hearsPullRequests, sweepScheduleId } from "../../decide/schedule.js";
+import { hearsPullRequests, wantsSweeping } from "../../decide/schedule.js";
 import { hydrateWarnings } from "../../decide/warnings.js";
 import type { EffectOutcome } from "../../effects.js";
 import { createDeliveries } from "../../inbound/deliveries.js";
 import { contained, createLogger, type Log, type ShellEvent } from "../../log.js";
-import {
-    DEFAULT_SWEEP_CADENCE_MS,
-    SNAPSHOT_MAX_AGE_MS,
-    SWEEP_WRITE_CALLS,
-} from "../../sweep/budgets.js";
+import { SNAPSHOT_MAX_AGE_MS, SWEEP_WRITE_CALLS } from "../../sweep/budgets.js";
 import { createSweep } from "../../sweep/sweep.js";
 import { liveGitHub } from "../live.js";
 import type { RepositorySeams } from "../seams.js";
@@ -72,7 +68,6 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
     });
     const capabilities = options.capabilities ?? CAPABILITIES;
     const { store, payload } = options;
-    const worker = `action-${run.deliveryId}`;
     const sweeping = run.eventName === "schedule";
     let modeLowered = false;
     let configAbsent = false;
@@ -87,9 +82,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         },
         identity: run.identity,
         writes: run.armWrites,
-        killSwitchActive: false,
         clock,
-        contentCreationHourly: null,
         ...(run.apiOrigin === null ? {} : { apiOrigin: run.apiOrigin }),
         knownCapabilities: capabilities.map(({ declaration }) => declaration),
         ownWrites: (served) => (item) => store.ledger.landedOn(served, item),
@@ -101,7 +94,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         const applier =
             seams.writePath === null
                 ? undefined
-                : createApplier({ ledger: store.ledger, ...seams.writePath, worker, clock });
+                : createApplier({ ledger: store.ledger, ...seams.writePath, clock });
         /** The item under decision, so the warning seam below can read its comments. */
         let deciding: { readonly item: ItemRef; readonly revision: string } | null = null;
         const recorded = recordedWarningsIn(store.ledger);
@@ -149,12 +142,10 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
 
     const laneSeams = live.seamsFor(run.repository);
     const deliveries = createDeliveries({
-        store,
         capabilities,
         lane: () => ({ configSource: laneSeams.configSource, decideItem: deciderOver(laneSeams) }),
         repository: run.repository,
         allowance: live.allowance,
-        worker,
         clock,
         log,
         configured: (_, config) => {
@@ -163,14 +154,12 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
     });
 
     if (!sweeping) {
-        store.inbox.acceptDelivery({
+        await deliveries.decide({
             deliveryId: run.deliveryId,
             eventName: run.eventName,
             payload,
             receivedAt: clock().toISOString(),
         });
-        log({ event: "deliveryAccepted", deliveryId: run.deliveryId, eventName: run.eventName });
-        await deliveries.drain();
         // A payload naming another repository completes as a mismatch: the workflow is misplaced.
         const finished = events.some(
             (event) =>
@@ -208,27 +197,27 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         };
     }
     configAbsent = config.revision === ABSENT_CONFIG_REVISION;
-    declareSweep({ store, repository: run.repository, config, capabilities, now: clock() });
-    store.ledger.resumeScheduleAfter(sweepScheduleId(run.repository), options.resumeAfter ?? null);
     const sweep = createSweep({
-        store,
+        reads: storedReads(),
         capabilities,
-        processorFor: (repository) => {
-            const seams = live.seamsFor(repository);
-            return {
-                decideItem: deciderOver(seams),
-                facts: seams.facts,
-                configuration: () => deliveries.configuration(repository, seams.configSource),
-            };
+        repository: run.repository,
+        processor: {
+            decideItem: deciderOver(laneSeams),
+            facts: laneSeams.facts,
+            configuration: () => deliveries.configuration(run.repository, laneSeams.configSource),
         },
         clock,
-        cadenceMs: DEFAULT_SWEEP_CADENCE_MS,
         writeCap: SWEEP_WRITE_CALLS,
         allowance: live.allowance,
         snapshotMaxAgeMs: SNAPSHOT_MAX_AGE_MS,
         log,
     });
-    await sweep.runDue();
+    if (wantsSweeping(config, capabilities)) {
+        await sweep.fire({
+            dueAt: clock().toISOString(),
+            resumeAfter: options.resumeAfter ?? null,
+        });
+    }
     const fired = events.some((event) => event.event === "sweepClaimed");
     const failed = events.some((event) => event.event === "sweepFailed");
     // Asked after the sweep, so the items are read first from the one allowance.
@@ -248,7 +237,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
     };
 }
 
-/** The in-memory store one run decides through. */
+/** The store one run decides through. */
 export function runStore(): Store {
-    return new Store(":memory:");
+    return new Store();
 }

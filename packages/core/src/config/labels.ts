@@ -1,6 +1,6 @@
 /**
- * Reading the label mapping in the direction GitHub speaks it: which meaning a
- * label on the wire carries. An unmapped label answers `null`, never a guess.
+ * Reading the label mapping in the direction GitHub speaks it: which meanings the
+ * labels on the wire carry. An unmapped label carries none, never a guess.
  */
 
 import {
@@ -11,21 +11,9 @@ import {
     type Skill,
 } from "./schema.js";
 
-/** Sameness, in one place for the validator's collisions and this lookup (D55). */
+/** Sameness, in one place for the validator's collisions and these lookups (D55). */
 export function labelKey(label: string): string {
     return label.trim().toLowerCase();
-}
-
-/** The meaning a repository label carries, or `null` for an unmapped label. */
-export function meaningOfLabel(config: RepositoryConfig, label: string): MappableMeaning | null {
-    const wanted = labelKey(label);
-    for (const meaning of MAPPABLE_MEANINGS) {
-        const mapped = config.mappings.labels[meaning];
-        if (mapped !== undefined && labelKey(mapped) === wanted) {
-            return meaning;
-        }
-    }
-    return null;
 }
 
 /** The members of a closed family whose labels are carried, in the family's own order. */

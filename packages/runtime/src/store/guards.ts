@@ -1,6 +1,6 @@
-/** What every store statement checks its arguments for before it runs. */
+/** What the ledger checks a row for before it appends it. */
 
-/** Exactly `Date.toISOString()`: constant width makes lexicographic order chronological. */
+/** Exactly `Date.toISOString()`: an instant the ledger cannot parse would sort anywhere. */
 export function assertUtcInstant(value: string, param: string): void {
     const epochMs = Date.parse(value);
     if (

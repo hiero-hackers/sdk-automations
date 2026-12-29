@@ -8,12 +8,7 @@
 import { parseConfig } from "../../src/config/parse.js";
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
-import {
-    MAPPABLE_MEANINGS,
-    meaningOfLabel,
-    meaningsOfLabels,
-    skillsOfLabels,
-} from "../../src/config/index.js";
+import { MAPPABLE_MEANINGS, meaningsOfLabels, skillsOfLabels } from "../../src/config/index.js";
 import { configWith } from "./builders.js";
 
 const config = configWith({
@@ -24,7 +19,13 @@ const config = configWith({
     },
 });
 
-describe("meaningOfLabel", () => {
+/** The one meaning a single label carries, or `null`. */
+const meaningOfLabel = (
+    read: Parameters<typeof meaningsOfLabels>[0],
+    label: string,
+): string | null => meaningsOfLabels(read, [label])[0] ?? null;
+
+describe("one label's meaning", () => {
     it("finds a mapped label exactly as written", () => {
         expect(meaningOfLabel(config, "status: triage")).toBe("awaitingTriage");
     });

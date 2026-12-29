@@ -1,10 +1,9 @@
 /**
- * The webhook lane: claim a durable delivery, prepare it, hand the shared box one item,
- * then complete it. The reading key: a claimed delivery always
- * ends as exactly ONE of four records — `repositoryMismatch`, `configRejected`,
- * `modeUnsupported`, or a decision, with no fifth exit.
- * A pass whose read this lane's allowance refused completes none of them: it is
- * counted and retried, as a crash is. The try/catch in `attemptNext` is routing.
+ * The webhook lane: prepare the run's one delivery and hand the shared box one item.
+ * The reading key: a delivery always ends as exactly ONE of four records —
+ * `repositoryMismatch`, `configRejected`, `modeUnsupported`, or a decision, with no fifth exit.
+ * A pass that threw, or whose read this lane's allowance refused, ends as none of them:
+ * it leaves one failure line. The try/catch in `decide` is routing.
  */
 
 import {
@@ -21,34 +20,9 @@ import {
     type Refusal,
     type RepositoryRef,
 } from "@hiero-hackers/automation-core";
-import type {
-    ClaimedDelivery,
-    ReleaseDeliveryAfterFailureResult,
-    Store,
-} from "../../store/index.js";
 import type { DecideItem } from "../decide/item.js";
-import { declareSweep } from "../decide/schedule.js";
 import type { EffectOutcome } from "../effects.js";
 import { detailOf, type Log } from "../log.js";
-
-/**
- * A processing claim older than this is presumed dead and taken over.
- * Exported for the tick in `shell.ts`, which requeues on the same clock.
- */
-export const STALE_CLAIM_MINUTES = 15;
-
-/**
- * The retry bounds: five attempts in all, waiting 30s, 60s, 120s and 240s between.
- * The hourly ceiling bounds the doubling rather than being a number this reaches.
- */
-const MAX_DELIVERY_ATTEMPTS = 5;
-const RETRY_BASE_MS = 30_000;
-const RETRY_CEILING_MS = 60 * 60_000;
-
-/** The wait a delivery earns after `attempts` failures, doubling each time. */
-function retryDelayMs(attempts: number): number {
-    return Math.min(RETRY_BASE_MS * 2 ** attempts, RETRY_CEILING_MS);
-}
 
 /** What one repository's deliveries are read and decided through. */
 export interface DeliveryLane {
@@ -57,19 +31,23 @@ export interface DeliveryLane {
     readonly decideItem: DecideItem;
 }
 
-/** Dependencies and operator hooks for one durable delivery worker. */
+/** The one event a run holds, as the runner handed it over. */
+export interface Delivery {
+    readonly deliveryId: string;
+    readonly eventName: string;
+    readonly payload: Uint8Array;
+    readonly receivedAt: string;
+}
+
 export interface DeliveriesOptions {
-    readonly store: Store;
     readonly capabilities: readonly EngineCapability[];
-    /** One repository's lane; the payload names which, and every one is served (D169). */
     readonly lane: (repository: RepositoryRef) => DeliveryLane;
-    /** The one repository a credential-free process serves; absent, every named one is. */
-    readonly repository?: RepositoryRef;
-    /** This lane's share of GitHub's limits: a read it refuses retries the delivery (D192). */
+    /** The one repository the run serves: a payload naming another is a `repositoryMismatch`. */
+    readonly repository: RepositoryRef;
+    /** This lane's share of GitHub's limits: a read it refuses fails the delivery (D192). */
     readonly allowance?: Allowance;
-    readonly worker: string;
     readonly clock: () => Date;
-    /** Every line here names its delivery: this is the lane that retries. */
+    /** Every line here names its delivery. */
     readonly log: Log;
     /** Told each configuration this lane parsed for a repository, before it decides anything. */
     readonly configured?: (repository: RepositoryRef, config: RepositoryConfig) => void;
@@ -105,7 +83,7 @@ export type ShellRecord =
     | (RecordIdentity & {
           /** The payload names no repository, or one this endpoint does not serve. */
           readonly kind: "repositoryMismatch";
-          /** `owner/repo`, or `"any"` served and `"none"` named. */
+          /** `owner/repo`; `observed` is `"none"` where the payload names no repository. */
           readonly expected: string;
           readonly observed: string;
       });
@@ -123,8 +101,7 @@ function parsePayload(bytes: Uint8Array): unknown {
     }
 }
 
-/** What a process serving the whole installation expects, and what a nameless payload observed. */
-const ANY_REPOSITORY = "any";
+/** What a payload that names no repository observed. */
 const NO_REPOSITORY = "none";
 
 /** The one spelling every comparison and every record uses. */
@@ -137,10 +114,9 @@ function sameRepository(named: string, served: string): boolean {
     return named.toLowerCase() === served.toLowerCase();
 }
 
-/** What the worker exposes: one pass, or pump until the queue is empty. */
 export interface Deliveries {
-    processOnce(): Promise<boolean>;
-    drain(): Promise<void>;
+    /** Decide the run's one delivery. Contained: a failure is a line, never a throw. */
+    decide(delivery: Delivery): Promise<void>;
     /**
      * The current configuration as this lane reads it, or `null` when it cannot be read.
      * Exposed for the sweep, so a firing is gated on the same file: two readers could disagree about active mode, and that disagreement writes to GitHub.
@@ -149,45 +125,6 @@ export interface Deliveries {
         repository: RepositoryRef,
         source?: ConfigSource,
     ): Promise<RepositoryConfig | null>;
-}
-
-/**
- * What one claimed-and-carried delivery came to.
- * The failure case is a VALUE, because the drain has to keep going after it.
- */
-type PassOutcome =
-    | { readonly kind: "idle" }
-    | { readonly kind: "completed" }
-    | {
-          readonly kind: "failed";
-          readonly deliveryId: string;
-          readonly error: unknown;
-          readonly release: ReleaseDeliveryAfterFailureResult;
-      };
-
-/**
- * What the failure did to the delivery, as the fields its line carries.
- * `attempts` is `null` for exactly one disposition: a lost claim counts nothing.
- */
-function dispositionOf(release: ReleaseDeliveryAfterFailureResult): {
-    readonly disposition: ReleaseDeliveryAfterFailureResult["outcome"];
-    readonly attempts: number | null;
-    readonly maxAttempts: number;
-    readonly retryNotBefore: string | null;
-} {
-    const common = { disposition: release.outcome, maxAttempts: MAX_DELIVERY_ATTEMPTS };
-    switch (release.outcome) {
-        case "retryScheduled":
-            return {
-                ...common,
-                attempts: release.attempts,
-                retryNotBefore: release.retryNotBefore,
-            };
-        case "deadLettered":
-            return { ...common, attempts: release.attempts, retryNotBefore: null };
-        case "notOwned":
-            return { ...common, attempts: null, retryNotBefore: null };
-    }
 }
 
 /** The one line an undecided record leaves behind, since nothing else stores it (D173). */
@@ -210,15 +147,7 @@ function undecidedDetail(record: ShellRecord): string | undefined {
 }
 
 export function createDeliveries(options: DeliveriesOptions): Deliveries {
-    const { store, capabilities, lane, repository, allowance, worker, clock, log, configured } =
-        options;
-    let draining: Promise<void> | null = null;
-
-    const claimNext = (): ClaimedDelivery | undefined => {
-        const now = clock();
-        const staleBefore = new Date(now.getTime() - STALE_CLAIM_MINUTES * 60_000);
-        return store.inbox.claimNextDelivery(worker, now.toISOString(), staleBefore.toISOString());
-    };
+    const { capabilities, lane, repository, allowance, clock, log, configured } = options;
 
     /** Station 4: fetch the text, parse it. Every rejection is a value. */
     const loadConfig = async (
@@ -246,8 +175,7 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
                     },
                 };
             }
-            // Transient: the throw costs one attempt and schedules the next, so a config
-            // unreachable for good dead-letters instead of retrying without end.
+            // Transient: the throw fails this run, and the next event reads the file again.
 
             throw new Error(`configuration unavailable: ${loaded.detail}`);
         }
@@ -264,52 +192,42 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
     };
 
     const identityFor = (
-        claimed: ClaimedDelivery,
+        delivery: Delivery,
         configRevision: string,
         decidedAt: Date,
     ): RecordIdentity => ({
-        // The branded GUID becomes plain text here: records are JSON.
-
-        deliveryId: String(claimed.deliveryId),
-        event: claimed.eventName,
-        receivedAt: claimed.receivedAt,
+        deliveryId: delivery.deliveryId,
+        event: delivery.eventName,
+        receivedAt: delivery.receivedAt,
         decidedAt: decidedAt.toISOString(),
         configRevision,
     });
 
-    const served = repository === undefined ? ANY_REPOSITORY : repositorySpelledBy(repository);
+    const served = repositorySpelledBy(repository);
 
     /**
      * Build one delivery's canonical record, stations ③ to ⑤ in reading order.
-     * The repository comes FIRST, before the configuration is read: which one a payload names is a permanent property of the bytes and selects the seams the rest of the pass runs on, so a config outage cannot turn a refusal into four retries and a dead letter.
+     * The repository comes FIRST, before the configuration is read: which one a payload names is a permanent property of the bytes and selects the seams the rest of the pass runs on, so a config outage cannot turn a refusal into a failure.
      */
-    const recordFor = async (claimed: ClaimedDelivery): Promise<ShellRecord> => {
-        const payload = parsePayload(claimed.payload);
+    const recordFor = async (delivery: Delivery): Promise<ShellRecord> => {
+        const payload = parsePayload(delivery.payload);
         const spelled = repositoryNamedBy(payload);
         const observed = spelled === null ? NO_REPOSITORY : repositorySpelledBy(spelled);
-        // A nameless payload names no seams to run on, whoever is served; a configured
-        // process is held to the one repository it was given.
-
-        const unserved =
-            spelled === null || (repository !== undefined && !sameRepository(observed, served));
-        if (unserved) {
+        if (spelled === null || !sameRepository(observed, served)) {
             return {
                 kind: "repositoryMismatch",
-                ...identityFor(claimed, CONFIG_NOT_CONSULTED_REVISION, clock()),
+                ...identityFor(delivery, CONFIG_NOT_CONSULTED_REVISION, clock()),
                 expected: served,
                 observed,
             };
         }
-        // The served spelling wins where there is one: GitHub's names are case-blind,
-        // and every row about this pass carries one of them.
-
-        const named = repository ?? spelled;
-        const { configSource, decideItem } = lane(named);
+        // The served spelling, not the payload's: GitHub's names are case-blind.
+        const { configSource, decideItem } = lane(repository);
         const config = await loadConfig(configSource);
         // One instant is the record's `decidedAt` AND the rows' `at`, so the ledger
         // never disagrees with the record it holds.
 
-        const identity = identityFor(claimed, config.revision, clock());
+        const identity = identityFor(delivery, config.revision, clock());
 
         if (!config.result.ok) {
             // Fail closed and COMPLETE: the fixed file arrives as its own future delivery.
@@ -317,11 +235,7 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
             return { kind: "configRejected", ...identity, errors: config.result.errors };
         }
         const parsed = config.result.config;
-        // The one thing this lane does for the OTHER one: the sweep row is declared
-        // here, because this is where the file is read (sweep.md §2, step 1).
-
-        declareSweep({ store, repository: named, config: parsed, capabilities, now: clock() });
-        configured?.(named, parsed);
+        configured?.(repository, parsed);
         const decided = await decideItem(
             {
                 kind: "delivery",
@@ -338,133 +252,47 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
             : { kind: "decision", ...identity, report: decided.report, effects: decided.outcomes };
     };
 
-    /**
-     * Count one failed attempt, which either spaces the next or ends the delivery.
-     * The wait is the ladder's, or a refused pool's window: a lane at its cap refuses
-     * every read until the window rolls (D196), so an earlier attempt is spent for nothing (D225).
-     */
-    const recordFailure = (
-        claimed: ClaimedDelivery,
-        refusal: Refusal | null,
-    ): ReleaseDeliveryAfterFailureResult => {
-        const failedAt = clock();
-        const ladder = new Date(failedAt.getTime() + retryDelayMs(claimed.attempts)).toISOString();
-        return store.inbox.releaseDeliveryAfterFailure({
-            deliveryId: claimed.deliveryId,
-            claimToken: claimed.claimToken,
-            failedAt: failedAt.toISOString(),
-            retryNotBefore: refusal?.resetAt ?? ladder,
-            maxAttempts: MAX_DELIVERY_ATTEMPTS,
-        });
-    };
-
     /** What this lane's allowance turned away while the pass ran, or `null` (D192). */
     const refusedSince = (turnedAway: number): Refusal | null => {
         if (allowance === undefined || allowance.refusals() === turnedAway) return null;
         return allowance.lastRefusal();
     };
 
-    /**
-     * The one exit a claimed delivery takes when it was not completed: the attempt is
-     * counted, the next is spaced, and the delivery that STOPPED says so in a line of its own.
-     */
-    const notCompleted = (
-        claimed: ClaimedDelivery,
-        error: unknown,
-        refusal: Refusal | null,
-    ): PassOutcome => {
-        const deliveryId = String(claimed.deliveryId);
-        const release = recordFailure(claimed, refusal);
+    /** The one line a delivery that ended as no record leaves behind. */
+    const notCompleted = (delivery: Delivery, error: unknown, refusal: Refusal | null): void => {
         log({
             event: "deliveryAttemptFailed",
-            deliveryId,
-            ...dispositionOf(release),
+            deliveryId: delivery.deliveryId,
             ...(refusal === null ? {} : { pool: refusal.lane }),
             detail: detailOf(error),
         });
-        if (release.outcome === "deadLettered") {
-            log({ event: "deliveryDeadLettered", deliveryId, attempts: release.attempts });
-        }
-        return { kind: "failed", deliveryId, error, release };
-    };
-
-    /**
-     * Station 3 onward: claim, decide, then complete.
-     * A failure before completion is counted, not just released.
-     */
-    const attemptNext = async (): Promise<PassOutcome> => {
-        const claimed = claimNext();
-        if (claimed === undefined) return { kind: "idle" };
-        const deliveryId = String(claimed.deliveryId);
-        log({
-            event: "deliveryClaimed",
-            deliveryId,
-            eventName: claimed.eventName,
-            attempts: claimed.attempts,
-        });
-        const turnedAway = allowance?.refusals() ?? 0;
-        try {
-            const record = await recordFor(claimed);
-            // A record decided around a refused read is not this delivery's answer (D192).
-
-            const refusal = refusedSince(turnedAway);
-            if (refusal !== null) {
-                const spent = new Error(
-                    `the webhook lane's ${refusal.lane} allowance refused a read`,
-                );
-                return notCompleted(claimed, spent, refusal);
-            }
-            const completion = store.inbox.completeDelivery({
-                deliveryId: claimed.deliveryId,
-                eventName: claimed.eventName,
-                payloadDigest: claimed.payloadDigest,
-                claimToken: claimed.claimToken,
-                completedAt: clock().toISOString(),
-            });
-            if (completion.outcome !== "completed") {
-                throw new Error(`delivery was not completed: ${completion.outcome}`);
-            }
-            const detail = undecidedDetail(record);
-            log({
-                event: "deliveryCompleted",
-                deliveryId,
-                kind: record.kind,
-                ...(detail === undefined ? {} : { detail }),
-            });
-            return { kind: "completed" };
-        } catch (error) {
-            return notCompleted(claimed, error, refusedSince(turnedAway));
-        }
     };
 
     return {
-        /** One pass. A failed delivery still throws: the caller asked for it. */
-        async processOnce(): Promise<boolean> {
-            const outcome = await attemptNext();
-            if (outcome.kind === "failed") throw outcome.error;
-            return outcome.kind === "completed";
-        },
-        /**
-         * Process until the queue is empty, stepping OVER a failed delivery: it is backed
-         * off or dead-lettered by then. The one failure that ends the pass early is a lost claim — the attempt went uncounted, so a loop that cannot prove progress stops.
-         */
-        drain(): Promise<void> {
-            draining ??= (async () => {
-                try {
-                    for (;;) {
-                        const outcome = await attemptNext();
-                        if (outcome.kind === "idle") return;
-                        // Already logged where the store's answer was known; here it is only routing.
+        async decide(delivery: Delivery): Promise<void> {
+            const turnedAway = allowance?.refusals() ?? 0;
+            try {
+                const record = await recordFor(delivery);
+                // A record decided around a refused read is not this delivery's answer (D192).
 
-                        if (outcome.kind === "failed" && outcome.release.outcome === "notOwned") {
-                            return;
-                        }
-                    }
-                } finally {
-                    draining = null;
+                const refusal = refusedSince(turnedAway);
+                if (refusal !== null) {
+                    const spent = new Error(
+                        `the webhook lane's ${refusal.lane} allowance refused a read`,
+                    );
+                    notCompleted(delivery, spent, refusal);
+                    return;
                 }
-            })();
-            return draining;
+                const detail = undecidedDetail(record);
+                log({
+                    event: "deliveryCompleted",
+                    deliveryId: delivery.deliveryId,
+                    kind: record.kind,
+                    ...(detail === undefined ? {} : { detail }),
+                });
+            } catch (error) {
+                notCompleted(delivery, error, refusedSince(turnedAway));
+            }
         },
         /**
          * A read, never a decision: an unanswerable source and an unparsable file are both
