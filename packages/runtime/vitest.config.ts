@@ -9,21 +9,15 @@ export default defineConfig({
             reporter: ["text", "html"],
             include: ["src/**/*.ts"],
             // The composed barrel and the three it composes re-export and
-            // hold nothing. `src/shell/compose/main.ts` and the live fill it
-            // builds are exercised as a real process in
-            // test/shell/compose/main.test.ts, and v8 attributes nothing across a
-            // spawn — the barrels' reason exactly.
+            // hold nothing. The entry point runs as a real process in the
+            // action smoke, and v8 attributes nothing across a spawn.
             exclude: [
                 "src/index.ts",
                 "src/adapter/index.ts",
                 "src/shell/index.ts",
                 "src/store/index.ts",
-                "src/shell/compose/main.ts",
                 "src/shell/compose/action/main.ts",
                 "src/shell/compose/live.ts",
-                "src/shell/observe/explain-cli.ts",
-                "src/shell/observe/status-cli.ts",
-                "src/shell/observe/backup-cli.ts",
             ],
             // The strictest of the three floors the former packages carried,
             // and still just below the measured 99.31/99.68/98.82/99.31 —

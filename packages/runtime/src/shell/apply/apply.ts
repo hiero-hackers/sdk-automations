@@ -14,8 +14,7 @@ import type {
     RepositoryConfig,
     WriteVerbs,
 } from "@hiero-hackers/automation-core";
-import type { Fact, Ledger, OpenSend } from "../../store/index.js";
-import type { Log } from "../log.js";
+import type { Fact, Ledger } from "../../store/index.js";
 import { actionFor, type Action, type Pass, type PassResult } from "./actions.js";
 import type { Call, EffectOutcome } from "../effects.js";
 import { operationOf, parseJournaledCall, planFor } from "./operations/index.js";
@@ -32,12 +31,6 @@ export { recordedWarningsIn, type EffectExternalsSource } from "./gates.js";
  */
 export const EFFECT_LEASE_STALE_MINUTES = 10;
 
-/**
- * How many times one call may be declared before recovery gives up on it.
- * The ledger counts its sends durably, so this bounds the effect, not a process (D161).
- */
-export const EFFECT_ATTEMPT_CAP = 5;
-
 // ─── The seams ───────────────────────────────────────────────────────
 
 export interface ApplierOptions {
@@ -49,8 +42,6 @@ export interface ApplierOptions {
     /** Which worker holds a lease; the ledger releases only this name's own. */
     readonly worker: string;
     readonly clock: () => Date;
-    /** Recovery has no delivery to report into, so its lines leave here. */
-    readonly log: Log;
 }
 
 /** The write path, as the one box both lanes call uses it. */
@@ -65,8 +56,6 @@ export interface Applier {
         allowance?: Allowance,
         payload?: unknown,
     ): Promise<readonly EffectOutcome[]>;
-    /** One open send, resolved against GitHub — the sweep's unit of work. */
-    recover(open: OpenSend, config: RepositoryConfig): Promise<void>;
 }
 
 /** An effect a spent lane holds back: nothing claimed, nothing recorded, decided again next firing. */
@@ -84,9 +73,8 @@ const heldBack = ({ intent }: Effect, lane: Lane): EffectOutcome => ({
 });
 
 export function createApplier(options: ApplierOptions): Applier {
-    const { ledger, writer, reader, externals, worker, clock, log } = options;
+    const { ledger, writer, reader, externals, worker, clock } = options;
 
-    const now = (): string => clock().toISOString();
     const gates = createGates({ ledger, reader, externals, clock });
     const calls = createCalls({ ledger, writer, reader, clock });
 
@@ -294,80 +282,6 @@ export function createApplier(options: ApplierOptions): Applier {
                 );
             }
             return outcomes;
-        },
-
-        /**
-         * One open send the sweep found, resolved and reported.
-         * Log-only, and a send still open at the end says nothing: the sweep meets it again.
-         */
-        async recover(open, config) {
-            const journaled = open.payload === null ? null : parseJournaledCall(open.payload);
-            if (journaled === null) {
-                const sent = sendOf(open.effectId);
-                const detail =
-                    "the ledger's bytes could not be read; it is closed and nothing was resent";
-                // Only the send it closes can say which item and capability this was.
-
-                ledger.record({
-                    ...sent,
-                    kind: "refused",
-                    at: now(),
-                    code: "rowUnreadable",
-                    detail,
-                    payload: null,
-                });
-                log({
-                    event: "effectRefused",
-                    effectId: open.effectId,
-                    seq: open.seq,
-                    code: "rowUnreadable",
-                    detail,
-                });
-                return;
-            }
-            const pass: Pass = {
-                effectId: open.effectId,
-                capability: journaled.capability,
-                repository: open.repository,
-                item: journaled.item,
-                config,
-                records: null,
-                allowance: undefined,
-                payload: undefined,
-                gated: false,
-                changed: false,
-                sent: false,
-            };
-            if (open.attempts >= EFFECT_ATTEMPT_CAP) {
-                calls.appendFact(pass, "abandoned", open.seq, journaled.call, {
-                    code: "effectAbandoned",
-                    detail: `this call was sent ${String(open.attempts)} times and nothing more is sent`,
-                });
-                log({
-                    event: "effectAbandoned",
-                    effectId: open.effectId,
-                    seq: open.seq,
-                    attempts: open.attempts,
-                });
-                return;
-            }
-            if (!claim(open.effectId)) return;
-            try {
-                const resolved = await resolveOne(pass, open.seq, journaled.call, open.revision);
-                if (resolved.kind === "done") {
-                    log({ event: "effectApplied", effectId: open.effectId, seq: open.seq });
-                } else if (resolved.result.outcome === "refused") {
-                    log({
-                        event: "effectRefused",
-                        effectId: open.effectId,
-                        seq: open.seq,
-                        code: resolved.result.code,
-                        detail: resolved.result.detail,
-                    });
-                }
-            } finally {
-                ledger.release(open.effectId, worker);
-            }
         },
     };
 }

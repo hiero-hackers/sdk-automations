@@ -62,7 +62,7 @@ export const MAX_RESPONSE_BODY_BYTES = 8 * DEFAULT_ETAG_CACHE_ENTRY_BYTES;
 
 const DEFAULT_ACCEPT = "application/vnd.github+json";
 
-/** Attempts per request on a rejected token: the first, then one fresh mint. */
+/** Attempts per request on a rejected token: the first, then one more after the source drops it. */
 const TOKEN_REFRESH_ATTEMPTS = 2;
 
 /**

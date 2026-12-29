@@ -36,8 +36,8 @@ export interface ActionRun {
     readonly armWrites: boolean;
     /** The GitHub API origin the runner names; `null` is api.github.com. */
     readonly apiOrigin: string | null;
-    /** Whose comments are the run's own: the runner's unless the token belongs to another App; `slug` is the login without `[bot]`. */
-    readonly identity: { readonly appId: string; readonly botLogin: string; readonly slug: string };
+    /** Whose comments are the run's own: the runner's unless the token belongs to another App. */
+    readonly identity: { readonly appId: string; readonly botLogin: string };
     /** One GUID per run attempt, so a re-run is a new delivery and a redelivery is not. */
     readonly deliveryId: DeliveryGuid;
     readonly runUrl: string | null;
@@ -85,7 +85,6 @@ export const RUNNER_GRANTS: readonly PermissionGrant[] = [
 export const RUNNER_IDENTITY = {
     appId: "15368",
     botLogin: "github-actions[bot]",
-    slug: "github-actions",
 } as const;
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -128,7 +127,6 @@ export function parseActionEnvironment(env: Environment): ParsedRun {
     const apiUrl = env["GITHUB_API_URL"];
     const apiOrigin = apiUrl === undefined ? null : apiOriginOf(apiUrl);
     if (apiUrl !== undefined && apiOrigin === null) errors.push(ACTION_REFUSAL.apiUrl);
-    const slug = botLogin.replace(/\[bot\]$/, "");
     const sweepCursor = env["INPUT_SWEEP-CURSOR"] ?? "";
     if (errors.length > 0 || repository === null) return { ok: false, errors };
     const server = env["GITHUB_SERVER_URL"];
@@ -141,7 +139,7 @@ export function parseActionEnvironment(env: Environment): ParsedRun {
             token,
             armWrites: arm === "true",
             apiOrigin,
-            identity: { appId, botLogin, slug },
+            identity: { appId, botLogin },
             deliveryId: deliveryIdOf(runId, env["GITHUB_RUN_ATTEMPT"] ?? "1"),
             runUrl:
                 server === undefined

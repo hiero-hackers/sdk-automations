@@ -52,10 +52,6 @@ row with no date holds documented knowledge — something GitHub publishes and w
 
 | Fact | Where it lives | Probed by | Date | Goes stale when | First symptom |
 |---|---|---|---|---|---|
-| JWT span ≤ 600 s from `iat` | `ASSERTION_LIFETIME_SECONDS` | GitHub's docs | documented | the cap changes | every mint 401s at once — loud |
-| RS256, backdated `iat` | `jwt.ts` | GitHub's docs | documented | the signing scheme changes | every mint rejected — loud |
-| Installation token TTL is 1 h | `REFRESH_SKEW_SECONDS`, `MINT_FLOOR_SECONDS` | the mint row above | 2026-07-23 | GitHub shortens the TTL | **quiet if shortened below ~2 min**: the floor would serve genuinely dead tokens |
-| `permissions` is `{scope: level}` | `grantsFromPermissions` | mint response | 2026-07-23 | a level outside `read`/`write` enters the ceiling | **quiet**: the grant is dropped, and a capability refuses citing a permission the installation actually holds |
 | REST request version is `2026-03-10` | `GITHUB_API_VERSION` | GitHub's version docs | documented | the version approaches sunset | the response carries `deprecation`/`sunset`, then calls return 410 |
 | Contents API wraps a file as `{type, encoding, content, sha}` — base64 inline, `encoding: "none"` past 1 MB | the decode in `config.ts` | GitHub's contents docs | documented | the envelope or the 1 MB behaviour changes | **quiet-ish**: healthy configs read as defective (fail-closed records) or unrecognized (retries) |
 | Timeline entries name `event`, a typed `actor`, second-precision `created_at`; pages ascend | the six-kind filter in `externals.ts` | GitHub's timeline docs, the timeline row above | documented + 2026-07-23 | the shape or the kinds change | a missing actor or date is unknown; **quiet**: new kinds stay uncounted |

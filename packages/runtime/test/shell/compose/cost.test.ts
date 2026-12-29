@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateKeyPairSync } from "node:crypto";
-import { writeFileSync } from "node:fs";
 import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
-import { asDeliveryGuid, type RepositoryRef, type Allowance } from "@hiero-hackers/automation-core";
+import { asDeliveryGuid, type RepositoryRef } from "@hiero-hackers/automation-core";
 import { capture, useTempDir } from "@hiero-hackers/automation-testkit";
 import { liveGitHub } from "../../../src/shell/compose/live.js";
-import type { ShellOptions } from "../../../src/shell/compose/shell.js";
 import { createItemDecider } from "../../../src/shell/decide/item.js";
 import { createDeliveries } from "../../../src/shell/inbound/deliveries.js";
 import { SWEEP_EFFECT, sweepScheduleId } from "../../../src/shell/decide/schedule.js";
@@ -72,11 +69,12 @@ function assignComment(): Buffer {
     );
 }
 
-function rehearsal(repositoryCount: number, share = 0.4) {
+function rehearsal(repositoryCount: number, poolLimit?: number) {
     const state = { now: START, enabled: false, deliveryCapabilities: "", limited: false };
     const github = scriptedGitHub({
         now: () => state.now,
         config: () => configText(state),
+        ...(poolLimit === undefined ? {} : { poolLimit }),
         secondaryLimited: (route) =>
             state.limited && route !== "/contents/sdk-automations.yml" && route !== "/issues",
     });
@@ -86,33 +84,24 @@ function rehearsal(repositoryCount: number, share = 0.4) {
         repo: `repo-${String(index).padStart(3, "0")}`,
     }));
     const store = new Store(temp.file("store.sqlite"));
-    const privateKeyPath = temp.file("app.pem");
-    writeFileSync(
-        privateKeyPath,
-        generateKeyPairSync("rsa", {
-            modulusLength: 2048,
-            publicKeyEncoding: { type: "spki", format: "pem" },
-            privateKeyEncoding: { type: "pkcs8", format: "pem" },
-        }).privateKey,
-    );
     const clock = () => state.now;
     const built = liveGitHub({
-        auth: {
-            kind: "app",
-            credentials: { appId: "123456", installationId: "789", privateKeyPath },
+        token: {
+            value: "fixture-token",
+            grants: ["contents:read", "issues:write", "pull_requests:read"],
+            expiresAt: new Date("2099-01-01T00:00:00Z"),
         },
-        writes: null,
+        identity: { appId: "15368", botLogin: "github-actions[bot]" },
+        writes: false,
         killSwitchActive: false,
         clock,
-        share,
         contentCreationHourly: null,
         knownCapabilities: CAPABILITIES.map(({ declaration }) => declaration),
         ownWrites: () => () => [],
         log: (event) => events.push(event),
     });
-    const seamsFor: ShellOptions["seams"] = built.seamsFor;
-    const servingFor = (repository: RepositoryRef, allowance?: Allowance) => {
-        const seams = seamsFor(repository, allowance);
+    const servingFor = (repository: RepositoryRef) => {
+        const seams = built.seamsFor(repository);
         return {
             ...seams,
             decideItem: createItemDecider({
@@ -128,7 +117,7 @@ function rehearsal(repositoryCount: number, share = 0.4) {
         store,
         capabilities: CAPABILITIES,
         lane: servingFor,
-        allowance: built.deliveryAllowance,
+        allowance: built.allowance,
         worker: "cost-rehearsal",
         clock,
         log: (event) => events.push(event),
@@ -136,8 +125,8 @@ function rehearsal(repositoryCount: number, share = 0.4) {
     const sweep = createSweep({
         store,
         capabilities: CAPABILITIES,
-        processorFor: (repository, allowance) => {
-            const serving = servingFor(repository, allowance);
+        processorFor: (repository) => {
+            const serving = servingFor(repository);
             return {
                 ...serving,
                 configuration: () => deliveries.configuration(repository, serving.configSource),
@@ -146,7 +135,7 @@ function rehearsal(repositoryCount: number, share = 0.4) {
         clock,
         cadenceMs: HOUR,
         writeCap: 20,
-        allowance: built.sweepAllowance,
+        allowance: built.allowance,
         log: (event) => events.push(event),
     });
     for (const repository of repositories) {
@@ -163,7 +152,7 @@ function rehearsal(repositoryCount: number, share = 0.4) {
     };
 }
 
-describe("installation cost through the composed client and reader", () => {
+describe("request cost through the composed client and reader", () => {
     it.each([
         {
             name: "triageQueue",
@@ -221,7 +210,7 @@ describe("installation cost through the composed client and reader", () => {
             ],
         },
     ])(
-        "measures $name on a captured webhook without charging the sweep",
+        "measures $name on a captured event",
         async ({ name, event, payload, item, repository, settings, paths }) => {
             const run = rehearsal(0);
             run.state.deliveryCapabilities = `  ${name}:\n    enabled: true\n${settings}`;
@@ -243,16 +232,7 @@ describe("installation cost through the composed client and reader", () => {
                 const graphql = paths.filter((path) => path === "/graphql").length;
                 const core = paths.length - graphql;
                 expect(run.cost()).toEqual({ requests: core + graphql, core, graphql });
-                expect(run.built.deliveryAllowance.spent()).toEqual({
-                    core,
-                    graphql,
-                    mutations: 0,
-                });
-                expect(run.built.sweepAllowance.spent()).toEqual({
-                    core: 0,
-                    graphql: 0,
-                    mutations: 0,
-                });
+                expect(run.built.allowance.spent()).toEqual({ core, graphql, mutations: 0 });
                 expect(
                     run.store.ledger
                         .decisionsOn(repository, item)
@@ -263,48 +243,6 @@ describe("installation cost through the composed client and reader", () => {
             }
         },
     );
-
-    it("keeps webhook decisions running beside an exhausted sweep", async () => {
-        const run = rehearsal(20, 0.008);
-        run.state.enabled = true;
-        run.state.deliveryCapabilities = `  prDashboard:\n    enabled: true\n${DASHBOARD_CHECKS}`;
-        const payload = capture("pull_request.opened.json").bytes();
-        try {
-            for (const id of [
-                "00000000-0000-4000-8000-000000000001",
-                "00000000-0000-4000-8000-000000000002",
-            ]) {
-                run.store.inbox.acceptDelivery({
-                    deliveryId: asDeliveryGuid(id)!,
-                    eventName: "pull_request",
-                    payload,
-                    receivedAt: START.toISOString(),
-                });
-                await Promise.all([run.sweep.runDue(), run.deliveries.drain()]);
-                expect(run.built.sweepAllowance.spent().core).toBe(40);
-                expect(run.built.sweepAllowance.exhausted()).toBe("core");
-            }
-            expect(run.events.filter(({ event }) => event === "deliveryCompleted")).toMatchObject([
-                { kind: "decision" },
-                { kind: "decision" },
-            ]);
-            expect(run.built.deliveryAllowance.spent()).toEqual({
-                core: 5,
-                graphql: 2,
-                mutations: 0,
-            });
-            expect(run.cost().core).toBe(45);
-            expect(run.cost().graphql).toBe(run.built.sweepAllowance.spent().graphql + 2);
-            expect(run.built.sweepAllowance.spent().mutations).toBe(0);
-            expect(
-                run.events.some(
-                    ({ event }) => event === "sweepFailed" || event === "deliveryAttemptFailed",
-                ),
-            ).toBe(false);
-        } finally {
-            run.store.close();
-        }
-    }, 30_000);
 
     it("measures disabled, newly enabled and warm inactivity on an existing repository", async () => {
         const run = rehearsal(1);
@@ -331,9 +269,9 @@ describe("installation cost through the composed client and reader", () => {
         }
     });
 
-    it("carries a webhook burst past its lane's allowance into the next windows", async () => {
-        // A 1% lane: fifty core units a window, so a hundred new issues need three windows.
-        const run = rehearsal(0, 0.99);
+    it("carries a burst of events past the allowance into the next windows", async () => {
+        // Fifty core units a window, so a hundred new issues need three windows.
+        const run = rehearsal(0, 50);
         run.state.deliveryCapabilities = "  triageQueue:\n    enabled: true\n";
         const opened = capture("issues.opened.json").json() as { issue: { number: number } };
         const named = (event: string) => run.events.filter((logged) => logged.event === event);
@@ -350,13 +288,13 @@ describe("installation cost through the composed client and reader", () => {
                 });
             }
             for (let window = 0; window < 3; window += 1) {
-                // A running shell drains every minute; none of those passes may spend an attempt.
+                // A drain every minute; none of those passes may spend an attempt.
                 for (let minute = 0; minute < 60; minute += 1) {
                     run.state.now = new Date(START.getTime() + window * HOUR + minute * 60_000);
                     await run.deliveries.drain();
                 }
                 expect(named("deliveryAttemptFailed")).toHaveLength(window === 0 ? 51 : 52);
-                expect(run.built.deliveryAllowance.spent().core).toBe(window === 2 ? 1 : 50);
+                expect(run.built.allowance.spent().core).toBe(window === 2 ? 1 : 50);
             }
             const completed = run.events.flatMap((logged) =>
                 logged.event === "deliveryCompleted" ? [logged.deliveryId] : [],
@@ -364,7 +302,6 @@ describe("installation cost through the composed client and reader", () => {
             expect(new Set(completed).size).toBe(100);
             expect(completed).toHaveLength(100);
             expect(named("deliveryDeadLettered")).toEqual([]);
-            expect(run.built.sweepAllowance.spent()).toEqual({ core: 0, graphql: 0, mutations: 0 });
         } finally {
             run.store.close();
         }
@@ -399,7 +336,7 @@ describe("installation cost through the composed client and reader", () => {
     }, 30_000);
 
     it("bounds a hundred-repository onboarding burst and resumes across windows", async () => {
-        const run = rehearsal(100, 0.08);
+        const run = rehearsal(100, 400);
         run.state.enabled = true;
         try {
             for (let window = 0; window < 3; window += 1) {
@@ -408,13 +345,12 @@ describe("installation cost through the composed client and reader", () => {
                 await run.sweep.runDue();
                 expect(run.cost(from).core).toBeLessThanOrEqual(400);
                 expect(run.cost(from).graphql).toBeLessThanOrEqual(400);
-                expect(run.built.sweepAllowance.spent()).toEqual({
+                expect(run.built.allowance.spent()).toEqual({
                     core: run.cost(from).core,
                     graphql: run.cost(from).graphql,
                     mutations: 0,
                 });
                 if (window === 0) expect(run.cost(from).core).toBe(400);
-                expect(run.built.deliveryAllowance.spent()).toMatchObject({ core: 0, graphql: 0 });
                 const stopped = run.calls.length;
                 await run.sweep.runDue();
                 expect(run.calls).toHaveLength(stopped);

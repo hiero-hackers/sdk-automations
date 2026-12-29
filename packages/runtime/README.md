@@ -7,13 +7,12 @@ Inside it, the store and the adapter reach core alone, and only the shell's comp
 the adapter — so no credential exists anywhere else.
 
 The tree, and the three layering locks that hold those directions in place, are
-[`design/architecture.md`](../../design/architecture.md) §1. Running the endpoint — the environment,
-what arms writes and what arms the sweep, the switches, the commands — is
-[`docs/running.md`](../../docs/running.md).
+[`design/architecture.md`](../../design/architecture.md) §1. It runs as the Action:
+[`docs/installing.md`](../../docs/installing.md).
 
 The barrel re-exports the three, so a consumer names one package, and `test/` mirrors `src/`.
 
 ```bash
 pnpm --filter @hiero-hackers/automation-runtime test
-pnpm start
+pnpm smoke:action
 ```

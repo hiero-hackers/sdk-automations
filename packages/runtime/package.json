@@ -17,12 +17,8 @@
         "test": "tsc --noEmit && vitest run",
         "test:coverage": "tsc --noEmit && vitest run --coverage --testTimeout=15000",
         "test:watch": "vitest",
-        "start": "tsx src/shell/compose/main.ts",
         "action": "tsx src/shell/compose/action/main.ts",
-        "build:action": "esbuild src/shell/compose/action/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/action.js \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
-        "explain": "tsx src/shell/observe/explain-cli.ts",
-        "status": "tsx src/shell/observe/status-cli.ts",
-        "backup": "tsx src/shell/observe/backup-cli.ts"
+        "build:action": "esbuild src/shell/compose/action/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/action.js \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
     },
     "dependencies": {
         "@hiero-hackers/automation-capabilities": "workspace:*",

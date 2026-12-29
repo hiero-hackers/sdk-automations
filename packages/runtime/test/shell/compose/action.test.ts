@@ -172,7 +172,6 @@ describe("the identity the token writes as", () => {
         expect(other.ok && other.run.identity).toEqual({
             appId: "4377258",
             botLogin: "hiero-automations[bot]",
-            slug: "hiero-automations",
         });
     });
 
@@ -319,7 +318,7 @@ describe("one run", () => {
         });
         expect(outcome.exitCode).toBe(0);
         expect(outcome.modeLowered).toBe(true);
-        expect(kinds(outcome.events)).not.toContain("effectApplied");
+        expect(outcome.effects).toEqual([]);
         expect(store.ledger.decisionsOn(REPOSITORY, { kind: "issue", number: 37 })).not.toEqual([]);
         store.close();
     });
@@ -337,7 +336,7 @@ describe("one run", () => {
             log: () => undefined,
         });
         expect(outcome.modeLowered).toBe(true);
-        expect(kinds(outcome.events)).not.toContain("effectApplied");
+        expect(outcome.effects).toEqual([]);
         const codes = store.ledger
             .decisionsOn(REPOSITORY, { kind: "issue", number: 37 })
             .map((row) => row.code);
@@ -358,7 +357,7 @@ describe("one run", () => {
             log: () => undefined,
         });
         expect(outcome.modeLowered).toBe(false);
-        expect(kinds(outcome.events)).not.toContain("effectApplied");
+        expect(outcome.effects).toEqual([]);
         store.close();
     });
 
@@ -562,7 +561,7 @@ mappings:
         expect(outcome.modeLowered).toBe(false);
         expect(outcome.exitCode).toBe(0);
         expect(kinds(outcome.events)).toContain("deliveryCompleted");
-        expect(kinds(outcome.events)).not.toContain("effectApplied");
+        expect(outcome.effects).toEqual([]);
         store.close();
     });
 

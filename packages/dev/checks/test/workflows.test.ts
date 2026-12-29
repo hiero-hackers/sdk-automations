@@ -38,9 +38,6 @@ const WRITE_ALLOWLIST = new Set([
     ".github/workflows/conformance.yml:publish:pull-requests",
     // The release image is pushed and attested by its publishing job; the
     // tag push that triggers it is read-only everywhere else.
-    ".github/workflows/release.yml:image:packages",
-    ".github/workflows/release.yml:image:id-token",
-    ".github/workflows/release.yml:image:attestations",
     // The Action bundle is committed to `release/<tag>` through the contents API
     // and attested by the release job; nothing else in the workflow writes.
     ".github/workflows/release.yml:release:contents",

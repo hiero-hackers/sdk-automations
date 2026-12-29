@@ -121,7 +121,7 @@ function admitWrite(request: GitHubWriteRequest, url: URL, origin: string): Admi
 
 /**
  * The admitted methods, the pinned origin (GitHub's unless the client names another), the named
- * GraphQL operations, the confirmed write endpoints. It runs before a token is acquired, so a refusal costs no mint.
+ * GraphQL operations, the confirmed write endpoints. It runs before a token is acquired.
  */
 export function admit(request: GitHubRequest, origin: string = GITHUB_API_ORIGIN): AdmittedRequest {
     const write = isWrite(request);

@@ -17,8 +17,7 @@ point a run uses on a real repository.
 | `inactivity.yml` | Schedule-driven capabilities only, at their defaults, with the two optional mappings `inactivity` reads. |
 | `active.yml` | An active configuration. It writes only where writes are armed. |
 
-Unarmed, the Action decides `active.yml` as `dry-run` (`arm-writes: "false"`), and the hosted shell
-records `modeUnsupported` before `decide()` unless it was started with `APP_SLUG`.
+Unarmed, the Action decides `active.yml` as `dry-run` (`arm-writes: "false"`).
 
 ## Where the rejections live
 

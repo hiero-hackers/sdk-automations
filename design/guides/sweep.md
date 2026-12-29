@@ -68,17 +68,13 @@ request, and the commits read to one that changes `sdk-automations.yml` (D256). 
 design point (fifty repositories, twenty open
 items each) that is a thousand items an hour at the default cadence.
 
-That is the cold price, and it is paid once. A firing over a list nothing has touched sends the list
-pages and nothing else at all — not the item reads, not the aliased query — because every item is
-decided from its stored read (D193). The store outlives the process, so a restart is warm too, which
-the in-process ETag cache never was: it is bounded (a thousand entries, twenty megabytes), so a fleet
-past a few hundred open items a repository evicted every entry between firings and paid for each read
-again. The 304 stays what it is worth — free — for the list, the webhook lane and read-back; the
-sweep's cost no longer rests on it. What a firing may spend is one
-allowance for the process: `SWEEP_SHARE` of each pool's own `x-ratelimit-limit`, counted in GitHub's
-units and over GitHub's window — a 304 nothing, a GraphQL query its reported points, a write one
-request — with `SWEEP_WRITE_CALLS` as a per-tick lane on it and `CONTENT_CREATION_HOURLY` bounding
-comment creation across both lanes (D192).
+That is the cold price, and a run of the Action pays it on every sweep: its store lives in memory
+and is gone at exit, so only the cursor is carried to the next run (D248). Within one store, a
+firing over a list nothing has touched sends the list pages and nothing else, because every item is
+decided from its stored read (D193). What a run may spend is one allowance: the whole of each
+pool's own `x-ratelimit-limit`, counted in GitHub's units and over GitHub's window — a 304 nothing,
+a GraphQL query its reported points, a write one request — with `SWEEP_WRITE_CALLS` capping a
+firing's writes and `CONTENT_CREATION_HOURLY` bounding comment creation (D192).
 
 Measured (protocol 8.4, 2026-09-15, the sandbox's 171 open items): a cold firing charged 362
 core requests and one GraphQL point in 141 seconds; the warm firing two minutes later charged
@@ -108,17 +104,12 @@ is untouched.
 | assignment | `/assign` on an unclaimed issue, under `maxOpen` | 4 | 0 |
 
 The two dashboard commit checks share one commits read. A claim reads the issue's assignees and
-the commenter's open assignments, one page of the assignee-filtered issue list. A mixed-lane case
-runs two dashboard deliveries alongside 20 due repositories with a 40-unit sweep cap. The sweep
-stops at 40 while both deliveries finish using the webhook allowance. Together the deliveries spend
-five core units and two GraphQL points: the repeated REST reads return 304, but the GraphQL query
-is charged again.
+the commenter's open assignments, one page of the assignee-filtered issue list.
 
-A burst past the webhook lane's allowance carries over rather than being lost. A hundred new issues
-against a one-percent lane, fifty core units a window, finish in three windows: the first two spend
-exactly the cap and the third the one read left, and a refused delivery waits for the pool's reset
-rather than spending its five attempts before it (D225). None is dead-lettered or decided twice, and
-the sweep's allowance is untouched.
+A burst past the allowance carries over rather than being lost. A hundred new issues against fifty
+core units a window finish in three windows: the first two spend exactly the cap and the third the
+one read left, and a refused delivery waits for the pool's reset rather than spending its five
+attempts before it (D225). None is dead-lettered or decided twice.
 
 A secondary limit stops the process at its first answer. The client holds every request, on both
 pools, until GitHub's `retry-after` or its minute has passed, checking before every send, and

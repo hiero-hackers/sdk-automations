@@ -3,8 +3,8 @@
 ## Outcome
 
 Hiero SDK repositories run this engine as a GitHub Action: a repository adds a workflow file and
-`sdk-automations.yml`, and nothing is hosted. The Action is the vehicle. The hosted shell stays
-until the Action has run in two repositories, then is retired. Done is two repositories in
+`sdk-automations.yml`, and nothing is hosted. The Action is the only vehicle: the hosted shell is
+removed (D257). Done is two repositories in
 `active` for 30 days, every Python SDK bot migrated or declined in writing, and `v1.0.0` attested.
 
 The plan, phases A to J, lives beside the repository rather than in it: the folder
@@ -44,8 +44,8 @@ The plan, phases A to J, lives beside the repository rather than in it: the fold
 3. **Python SDK migration** (Phase G): each bot becomes a capability, dry-run beside the running
    bot for seven days, then one pull request that removes the bot and sets the capability active.
 4. **Second repository and v1.0** (Phase H): the JavaScript SDK first, then the tag.
-5. **Retire the hosted shell** (Phase I): the receiver, the jobs, the store's delivery tables, the
-   Dockerfile and `running.md`, in one pull request after H.
+5. **Finish retiring the hosted shell** (Phase I): the store still requeues a stuck claim and
+   lists open sends, which only its own tests call.
 
 Phase F, finishing the shipped capabilities, goes by demand.
 

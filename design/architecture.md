@@ -48,14 +48,13 @@ Three directions hold inside those packages. The shell's directories are the box
 
 | Directory | What it owns |
 |---|---|
-| `compose/` | the environment read into one record, the live seams, and the start |
-| `inbound/` | the webhook lane: the receiver, and the delivery it claims and completes |
+| `compose/` | one run's inputs, the live seams, and the start |
+| `inbound/` | the delivery lane: one event accepted, claimed and completed |
 | `sweep/` | the sweep lane: one firing's budgets and the driver |
 | `decide/` | the one box both lanes call — the schedule row, decide one item, apply, write the rows |
 | `apply/` | the applier as a loop over a five-row table, one module per operation below it |
-| `jobs/` | the tick's four named jobs, and the shutdown order |
-| `observe/` | the read-only commands |
-| `log.ts`, `paths.ts`, `effects.ts` | the vocabulary every directory above may name |
+| `observe/` | the run's summary, and the explanation it prints |
+| `log.ts`, `effects.ts` | the vocabulary every directory above may name |
 
 Core's are an AUDIENCE (D175):
 
@@ -125,19 +124,14 @@ the sweep's own reads and their confirmation status: [`guides/sweep.md`](guides/
 ```mermaid
 sequenceDiagram
     participant GH as GitHub
-    participant R as receiver
+    participant R as the run
     participant S as store
     participant P as processor
     participant E as core decide()
-    note over GH,S: synchronous — inside the HTTP request
-    GH->>R: POST bytes + delivery, event, signature headers
-    R->>R: verifyBody — HMAC-SHA256 of the raw bytes (fail → 401)
+    note over GH,S: one workflow run per event
+    GH->>R: the event's name, its payload file and the run's id
     R->>S: acceptDelivery — exact bytes, state 'pending'
-    S-->>R: accepted, duplicate, or conflict — INSERT ON CONFLICT is the dedup
-    R-->>GH: 202 (conflict → 409)
-    note over R,GH: P9 — the durable row exists before the ack, so a crash one millisecond later loses nothing
-    note over R,E: decoupled — after the response has flushed
-    R->>P: onAccepted fires drain (fire-and-forget)
+    R->>P: drain
     P->>S: claimNextDelivery — 256-bit claim token, 15-minute stale takeover
     P->>P: loadConfig, then parseConfigDocument (text + sha256 revision)
     alt rejected config, or active mode with no write path composed
@@ -153,12 +147,12 @@ sequenceDiagram
 Every rejection fails closed and still completes, so a redelivery decides nothing a second time.
 `disabled` is deliberately not intercepted: it runs through `decide()` and the `modeDisabled` gate
 refuses each intent, which is why it sits with `observe` and `dry-run` rather than with `active`. The
-sweep reaches `decide()` through this same path — mode gate, applier, journal and recovery are all
-this lane's.
+sweep reaches `decide()` through this same path — mode gate, applier and journal are all this
+lane's.
 
-*Sources: `packages/runtime/src/shell/inbound/receiver.ts`, `inbound/deliveries.ts`,
+*Sources: `packages/runtime/src/shell/compose/action/run.ts`, `inbound/deliveries.ts`,
 `decide/item.ts`, `sweep/sweep.ts` — pinned end to end by
-`packages/runtime/test/shell/compose/shell.test.ts`. The exhaustive rejection-code table is
+`packages/runtime/test/shell/compose/action.test.ts`. The exhaustive rejection-code table is
 [`contracts/config-schema.md`](contracts/config-schema.md); it is deliberately not copied here.*
 
 ## 5. Safety, and the path a destructive act takes
@@ -195,9 +189,8 @@ launch (D165); drift rejected by the fingerprint D110 established.*
 
 ## 7. What is not built
 
-Active mode runs only where writes are armed. The hosted shell arms them when composed with the
-App's identity as well as its credentials, and otherwise records `modeUnsupported`; the Action arms
-them with `arm-writes: "true"`, and otherwise decides `active` as `dry-run`. Every read and write
+Active mode runs only where writes are armed. The Action arms them with `arm-writes: "true"`, and
+otherwise decides `active` as `dry-run`. Every read and write
 with no cited row in [`findings/endpoint-permission-matrix.md`](findings/endpoint-permission-matrix.md)
 — two resolvers, four operations, three of the sweep's facts — is implemented and refuses at the
 send. Config schema migration is unbuilt: the live and local reads share today's schema

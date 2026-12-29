@@ -13,7 +13,6 @@
         "capture": "tsx src/capture.ts",
         "history": "tsx src/history.ts",
         "lab:probe": "tsx src/probes/run.ts",
-        "lab:rehearse": "tsx src/rehearsal/run.ts",
         "lab:action": "tsx src/action/run.ts"
     },
     "devDependencies": {

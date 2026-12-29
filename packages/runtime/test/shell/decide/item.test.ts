@@ -23,10 +23,8 @@ import { Store } from "../../../src/store/index.js";
 import { spending } from "../spending.js";
 import type { Applier } from "../../../src/shell/apply/apply.js";
 import { createItemDecider, type DecideItem } from "../../../src/shell/decide/item.js";
-import {
-    stubbedExternals,
-    type ExternalsForDelivery,
-} from "../../../src/shell/decide/externals.js";
+import type { ExternalsForDelivery } from "../../../src/shell/decide/externals.js";
+import { stubbedExternals } from "../stubbed-externals.js";
 import { sweepScheduleId } from "../../../src/shell/decide/schedule.js";
 
 const REPOSITORY = { owner: "scrubbed-1", repo: "scrubbed-2" } as const;
@@ -200,7 +198,6 @@ describe("the write path", () => {
                     })),
                 );
             },
-            recover: () => Promise.resolve(),
         };
         return { applier, passes };
     }
@@ -328,7 +325,6 @@ describe("the decision rows one pass writes", () => {
                     detail: null,
                 })),
             ),
-        recover: () => Promise.resolve(),
     };
 
     it("writes one row per item finding, sourced at the delivery that caused them", async () => {

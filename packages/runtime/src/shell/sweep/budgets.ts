@@ -6,9 +6,6 @@ export const DEFAULT_SWEEP_CADENCE_MS = 60 * 60_000;
 /** How many writes one tick may send before it carries the rest to the next (D167, D192). */
 export const SWEEP_WRITE_CALLS = 20;
 
-/** The share of each of GitHub's own pools one installation's sweep may spend (D192, D193). */
-export const SWEEP_SHARE = 0.4;
-
 /** How long a change settles before the item is decided from a read (`2026-09-15T15-18-19-663Z`). */
 export const REVIEW_SETTLE_MS = 60_000;
 

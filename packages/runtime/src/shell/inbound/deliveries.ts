@@ -1,8 +1,8 @@
 /**
  * The webhook lane: claim a durable delivery, prepare it, hand the shared box one item,
  * then complete it. The reading key: a claimed delivery always
- * ends as exactly ONE of five records — `repositoryMismatch`, `installationSuspended`,
- * `configRejected`, `modeUnsupported`, or a decision, with no sixth exit.
+ * ends as exactly ONE of four records — `repositoryMismatch`, `configRejected`,
+ * `modeUnsupported`, or a decision, with no fifth exit.
  * A pass whose read this lane's allowance refused completes none of them: it is
  * counted and retried, as a crash is. The try/catch in `attemptNext` is routing.
  */
@@ -14,6 +14,7 @@ import {
     type Allowance,
     type ConfigResult,
     type ConfigError,
+    type ConfigSource,
     type EngineCapability,
     type Report,
     type RepositoryConfig,
@@ -25,7 +26,6 @@ import type {
     ReleaseDeliveryAfterFailureResult,
     Store,
 } from "../../store/index.js";
-import type { ConfigSource } from "../decide/config.js";
 import type { DecideItem } from "../decide/item.js";
 import { declareSweep } from "../decide/schedule.js";
 import type { EffectOutcome } from "../effects.js";
@@ -71,8 +71,6 @@ export interface DeliveriesOptions {
     readonly clock: () => Date;
     /** Every line here names its delivery: this is the lane that retries. */
     readonly log: Log;
-    /** The installation switch (D171): every delivery is accepted and recorded, and none is decided. */
-    readonly suspended?: boolean;
     /** Told each configuration this lane parsed for a repository, before it decides anything. */
     readonly configured?: (repository: RepositoryRef, config: RepositoryConfig) => void;
 }
@@ -110,10 +108,6 @@ export type ShellRecord =
           /** `owner/repo`, or `"any"` served and `"none"` named. */
           readonly expected: string;
           readonly observed: string;
-      })
-    | (RecordIdentity & {
-          /** The installation is suspended: nothing was read and nothing decided (D171). */
-          readonly kind: "installationSuspended";
       });
 
 /** Stamped when a record was reached without consulting the configuration. */
@@ -147,8 +141,6 @@ function sameRepository(named: string, served: string): boolean {
 export interface Deliveries {
     processOnce(): Promise<boolean>;
     drain(): Promise<void>;
-    /** The drain in flight, if any; resolved at once when none is. */
-    settled(): Promise<void>;
     /**
      * The current configuration as this lane reads it, or `null` when it cannot be read.
      * Exposed for the sweep, so a firing is gated on the same file: two readers could disagree about active mode, and that disagreement writes to GitHub.
@@ -218,18 +210,8 @@ function undecidedDetail(record: ShellRecord): string | undefined {
 }
 
 export function createDeliveries(options: DeliveriesOptions): Deliveries {
-    const {
-        store,
-        capabilities,
-        lane,
-        repository,
-        allowance,
-        worker,
-        clock,
-        log,
-        suspended = false,
-        configured,
-    } = options;
+    const { store, capabilities, lane, repository, allowance, worker, clock, log, configured } =
+        options;
     let draining: Promise<void> | null = null;
 
     const claimNext = (): ClaimedDelivery | undefined => {
@@ -300,7 +282,6 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
     /**
      * Build one delivery's canonical record, stations ③ to ⑤ in reading order.
      * The repository comes FIRST, before the configuration is read: which one a payload names is a permanent property of the bytes and selects the seams the rest of the pass runs on, so a config outage cannot turn a refusal into four retries and a dead letter.
-     * The suspension comes next, for the same reason in reverse: a suspended process reads nothing.
      */
     const recordFor = async (claimed: ClaimedDelivery): Promise<ShellRecord> => {
         const payload = parsePayload(claimed.payload);
@@ -317,12 +298,6 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
                 ...identityFor(claimed, CONFIG_NOT_CONSULTED_REVISION, clock()),
                 expected: served,
                 observed,
-            };
-        }
-        if (suspended) {
-            return {
-                kind: "installationSuspended",
-                ...identityFor(claimed, CONFIG_NOT_CONSULTED_REVISION, clock()),
             };
         }
         // The served spelling wins where there is one: GitHub's names are case-blind,
@@ -490,13 +465,6 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
                 }
             })();
             return draining;
-        },
-        /**
-         * What a shutdown waits for. It cannot be `drain()`: with no pass in flight that
-         * would START one, claiming work the process is about to walk away from.
-         */
-        settled(): Promise<void> {
-            return draining ?? Promise.resolve();
         },
         /**
          * A read, never a decision: an unanswerable source and an unparsable file are both

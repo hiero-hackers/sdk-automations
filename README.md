@@ -7,7 +7,7 @@
 
 Hiero SDK repositories repeat the same contributor-facing work: triage, pull-request checks,
 workflow labels, stalled work, claiming issues. SDK Automations does it from one reviewed
-`sdk-automations.yml` on the default branch, as a GitHub Action or a hosted App. It decides one
+`sdk-automations.yml` on the default branch, as a GitHub Action. It decides one
 issue or pull request at a time, writes nothing until a maintainer arms it, and records every
 decision with its reason. It is pre-1.0, piloting as an Action on [hiero-hackers/analytics](https://github.com/hiero-hackers/analytics).
 

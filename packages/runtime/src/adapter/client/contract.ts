@@ -21,7 +21,7 @@ export const GITHUB_GRAPHQL_URL = `${GITHUB_API_ORIGIN}/graphql`;
 /** A request gets this long per attempt unless the composition root chooses less. */
 export const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
 
-/** Sent on every request this package makes, the mint's POST included. */
+/** Sent on every request this package makes. */
 export const USER_AGENT = "hiero-hackers-sdk-automations";
 
 // ─── The request vocabulary ──────────────────────────────────────────

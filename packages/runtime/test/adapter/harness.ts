@@ -1,27 +1,18 @@
 /**
- * The doubles every adapter suite drives: one test epoch, lazily built App
- * credentials, scripted GitHub responses, a scripted token source, and the
- * two harnesses that wire them into the real implementations.
- *
- * Fixtures are built lazily inside tests, never at module or collection
- * time: an eagerly built fixture turns a mutant that breaks signing into a
- * collection crash, which vitest reports as "no tests" and Stryker scores
- * as survived (D89). In order below: time and tokens, credentials, scripted
- * GitHub, the harnesses.
+ * The doubles every adapter suite drives: one test epoch, scripted GitHub
+ * responses, a scripted token source, and the harnesses that wire them into
+ * the real implementations. In order below: time and tokens, scripted GitHub,
+ * the harnesses.
  */
 
 import type { ItemRef, ReadBack, RepositoryRef, WriteVerbs } from "@hiero-hackers/automation-core";
-import { generateKeyPairSync } from "node:crypto";
-import { expect } from "vitest";
 import type { FetchLike, GitHubRequest } from "../../src/adapter/client/contract.js";
 import { createGitHubHttpClient } from "../../src/adapter/client/http.js";
-import type { AppCredentials } from "../../src/adapter/client/jwt.js";
 import { createReadBack, type AppIdentity } from "../../src/adapter/writes/readback.js";
-import {
-    createTokenSource,
-    type InstallationToken,
-    type TokenOutcome,
-    type TokenSource,
+import type {
+    InstallationToken,
+    TokenOutcome,
+    TokenSource,
 } from "../../src/adapter/client/token.js";
 import { createWriteVerbs } from "../../src/adapter/writes/writes.js";
 
@@ -38,25 +29,6 @@ export function installationToken(
     expiresAt = new Date(TEST_NOW.getTime() + HOUR_MS),
 ): InstallationToken {
     return { value, expiresAt, grants: ["issues:write"] };
-}
-
-// ─── Credentials ─────────────────────────────────────────────────────
-
-let keys: { publicKey: string; privateKey: string } | undefined;
-
-/** One RSA pair per process, generated on first use — never at collection. */
-export function keyPair(): { publicKey: string; privateKey: string } {
-    keys ??= generateKeyPairSync("rsa", {
-        modulusLength: 2048,
-        publicKeyEncoding: { type: "spki", format: "pem" },
-        privateKeyEncoding: { type: "pkcs8", format: "pem" },
-    });
-    return keys;
-}
-
-/** The App identity every suite signs and mints as. */
-export function credentials(): AppCredentials {
-    return { appId: "123456", privateKeyPem: keyPair().privateKey, installationId: "789" };
 }
 
 // ─── Scripted GitHub ─────────────────────────────────────────────────
@@ -255,29 +227,4 @@ export function readBackHarness(
         },
     });
     return { readBack, scripted: http.scripted, sleeps };
-}
-
-/** The real token source over counted mints and a clock moved by hand. */
-export function tokenHarness(outcomes: readonly TokenOutcome[], start = TEST_NOW) {
-    let now = start;
-    const assertions: string[] = [];
-    const source = createTokenSource({
-        credentials: credentials(),
-        clock: () => now,
-        mint: (assertion, given) => {
-            // The source hands over its own credentials, so a mint can never
-            // authenticate as an installation the source does not believe in.
-            expect(given.installationId).toBe("789");
-            assertions.push(assertion);
-            const outcome = outcomes[Math.min(assertions.length - 1, outcomes.length - 1)];
-            return Promise.resolve(outcome!);
-        },
-    });
-    return {
-        source,
-        assertions,
-        advance: (ms: number) => {
-            now = new Date(now.getTime() + ms);
-        },
-    };
 }
