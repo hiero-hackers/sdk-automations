@@ -77,7 +77,7 @@ const LINKED_BATCH = "data.repository.p0.closingIssuesReferences";
 
 /**
  * One record per name of `CONFIRMED_SWEEP_READS` and `CONFIRMED_RESOLVER_READS`, plus the
- * default-branch config read. `linkedIssues` is on both lists and is one record.
+ * default-branch config read. `linkedIssues` and `changesRequested` are each on both lists and one record.
  */
 export const SHAPE_RECORDS: readonly ShapeRecord[] = [
     {

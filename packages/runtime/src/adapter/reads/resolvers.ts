@@ -35,7 +35,7 @@ import {
 import { decodeContents } from "./config.ts";
 import type { RepositoryReads } from "./facts.ts";
 import { httpFailure, unavailable, type ResolverFailure } from "./failures.ts";
-import { instant, MAX_COMMITS } from "./items.ts";
+import { instant, MAX_COMMITS, readChangesRequestedAt } from "./items.ts";
 import { readLinkedIssues } from "./links.ts";
 import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.ts";
 
@@ -69,6 +69,8 @@ export const CONFIRMED_RESOLVER_READS = [
     "commitAttestations",
     // `GET /repos/{o}/{r}/issues/{n}` — Issues R — `2026-09-12T06-31-36-229Z#27`
     "assigneesOf",
+    // `GET /repos/{o}/{r}/pulls/{n}/reviews` — Pull requests R — `2026-09-12T06-31-36-229Z#10`
+    "changesRequested",
 ] as const satisfies readonly ResolverName[];
 
 /** One of `CONFIRMED_RESOLVER_READS` — a name the dispatch below must answer. */
@@ -259,6 +261,17 @@ async function assigneesOf(
     return number === null
         ? unavailable("assigneesOf requires a valid issue item")
         : readAssigneesOf(options, number);
+}
+
+/** The `changesRequested` arm: the reviews list, folded by the sweep's own fold (`items.ts`). */
+async function changesRequested(
+    options: ResolverSourceOptions,
+    input: unknown,
+): Promise<ResolverAnswer<Date | null>> {
+    const number = itemNumber(input, "pullRequest");
+    if (number === null) return unavailable("changesRequested requires a valid pull request item");
+    const read = await readChangesRequestedAt(options, number);
+    return read.ok ? read : unavailable(read.detail);
 }
 
 /**
@@ -530,6 +543,8 @@ export function createResolverSource(options: ResolverSourceOptions): ResolverSo
                 return commitAttestations(options, input);
             case "assigneesOf":
                 return assigneesOf(options, input);
+            case "changesRequested":
+                return changesRequested(options, input);
         }
     };
     // The one erasure: the switch above is what makes the per-name pairing true.

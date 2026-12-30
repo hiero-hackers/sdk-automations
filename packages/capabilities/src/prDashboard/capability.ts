@@ -1,7 +1,8 @@
 /**
  * prDashboard — one dashboard comment telling a contributor what stops their
- * pull request being ready to review (`design.md`), and the position its
- * verdict earns. The rows are `rows.ts`, the judgements `checks.ts`, the words `messages.ts`.
+ * pull request being ready to review and whose move it is (`design.md`), and the
+ * position its verdict earns. The rows are `rows.ts`, the judgements `checks.ts`
+ * and `verdict.ts`, the words `messages.ts`.
  */
 
 import {
@@ -10,13 +11,7 @@ import {
     type Capability,
     type IntentFor,
 } from "@hiero-hackers/automation-core/author";
-import {
-    determined,
-    positionFor,
-    VERDICT_POSITIONS,
-    type Row,
-    type VerdictPosition,
-} from "./checks.ts";
+import { determined } from "./checks.ts";
 import {
     prDashboardDeclaration,
     type Platform,
@@ -24,6 +19,15 @@ import {
 } from "./declaration.ts";
 import { dashboard } from "./messages.ts";
 import { anyEnabled, rowsFor, type Commits } from "./rows.ts";
+import {
+    moveFor,
+    reviewOf,
+    VERDICT_POSITIONS,
+    verdictFor,
+    type Review,
+    type Verdict,
+    type VerdictPosition,
+} from "./verdict.ts";
 
 export { prDashboardDeclaration, type PrDashboardDeclaration } from "./declaration.ts";
 
@@ -47,9 +51,26 @@ function touchOf(facts: Facts, commits: Commits, platform: Platform): Date {
     return openedAt;
 }
 
+/** The review's state, with the reason on the operator surface when the reviews could not be read. */
+async function reviewFor(facts: Facts, commits: Commits, platform: Platform): Promise<Review> {
+    const requested = await platform.resolve("changesRequested", { item: facts.item });
+    if (!requested.ok) {
+        platform.explain({
+            capability: prDashboardDeclaration.name,
+            summary: "The review could not be read: a resolver could not answer.",
+            detail: [`resolver reason: ${requested.reason}`, requested.detail],
+        });
+    }
+    return reviewOf(requested, commits);
+}
+
+/** The position the pull request holds now; a conflicted one is no position to move from. */
+const positionOf = (facts: Facts): string | null =>
+    facts.position.kind === "position" ? facts.position.state.meaning : null;
+
 /** The label the verdict earns, when the repository listed it and the map draws the edge. */
 function labelIntent(
-    rows: readonly Row[],
+    verdict: Verdict,
     facts: Facts,
     applyLabels: readonly string[],
     touchedAt: Date,
@@ -62,9 +83,9 @@ function labelIntent(
             detail: [`it sets ${VERDICT_POSITIONS.join(" and ")} only`],
         });
     }
-    const current = facts.position.kind === "position" ? facts.position.state.meaning : null;
-    const target = positionFor(rows, facts.readiness.draft, current);
-    if (target === null || !applyLabels.includes(target)) return null;
+    const move = moveFor(verdict, positionOf(facts));
+    if (move === null || !applyLabels.includes(move.meaning)) return null;
+    const target = move.meaning;
     if (moveTo(facts, target) === null) {
         // Already there, off the map, or a conflicted position: the engine would refuse, so nothing is asked.
         platform.explain({
@@ -74,12 +95,14 @@ function labelIntent(
         });
         return null;
     }
+    const why =
+        verdict === "changesRequested" ? "a reviewer's change request" : "the checks' verdict";
     return platform.intent({
         operation: "applyMappedLabel",
-        desired: { meaning: target },
+        desired: move,
         cause: "pullRequestChecked",
         touchedAt,
-        explain: `Set the position to ${target} from the checks' verdict.`,
+        explain: `Set the position to ${target} from ${why}.`,
     });
 }
 
@@ -99,18 +122,23 @@ export const prDashboard: Capability<PrDashboardDeclaration> = {
                 ...rows.map((row) => `${row.check}: ${row.outcome}`),
             );
         }
+        const review = await reviewFor(facts, commits, platform);
+        const verdict = verdictFor(rows, review, facts.readiness.draft, positionOf(facts));
         const touchedAt = touchOf(facts, commits, platform);
         const report = platform.intent({
             operation: "postManagedComment",
-            desired: { kind: "summary", body: dashboard(facts.author, rows) },
+            desired: { kind: "summary", body: dashboard(facts.author, rows, verdict, review) },
             cause: "pullRequestChecked",
             touchedAt,
             explain: {
                 summary: "Reported the quality checks on this pull request.",
-                detail: rows.map((row) => `${row.check}: ${row.outcome}`),
+                detail: [
+                    ...rows.map((row) => `${row.check}: ${row.outcome}`),
+                    ...(review.state === "none" ? [] : [`review: ${review.state}`]),
+                ],
             },
         });
-        const label = labelIntent(rows, facts, config.settings.applyLabels, touchedAt, platform);
+        const label = labelIntent(verdict, facts, config.settings.applyLabels, touchedAt, platform);
         return label === null ? [report] : [report, label];
     },
 };

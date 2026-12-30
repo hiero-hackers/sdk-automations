@@ -33,7 +33,7 @@ export const ISSUE_EDGES: readonly Edge<IssueMeaning, IssueCause>[] = [
 /** The pull-request flow. A cause names the CONSEQUENCE, not the trigger (D48). */
 export const PR_EDGES: readonly Edge<PrMeaning, PrCause>[] = [
     { from: null, to: "needsReview", causes: ["checksPassed"] },
-    { from: null, to: "needsRevision", causes: ["checksFailed"] },
+    { from: null, to: "needsRevision", causes: ["checksFailed", "reviewRequestedChanges"] },
     {
         from: "needsReview",
         to: "needsRevision",

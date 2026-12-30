@@ -167,6 +167,7 @@ export const RESOLVER_NAMES = [
     "assigneesOf",
     "openAssignments",
     "configAtHead",
+    "changesRequested",
 ] as const;
 
 export type ResolverName = (typeof RESOLVER_NAMES)[number];
@@ -226,6 +227,11 @@ export interface ResolverCatalogue extends Record<ResolverName, unknown> {
     readonly configAtHead: {
         readonly input: { readonly item: ItemRef };
         readonly output: ConfigAtHead;
+    };
+    /** When the newest change request still standing was made; `null` is none standing. */
+    readonly changesRequested: {
+        readonly input: { readonly item: ItemRef };
+        readonly output: Date | null;
     };
 }
 type _ResolverCatalogueNamesAreExact = AssertNever<Exclude<keyof ResolverCatalogue, ResolverName>>;

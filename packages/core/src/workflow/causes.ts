@@ -21,7 +21,7 @@ export const PR_CAUSES = [
     "checksPassed", // [*] → needsReview
     "checksFailed", // [*] / needsReview / readyToMerge → needsRevision
     "revisionResolved", // needsRevision → needsReview
-    "reviewRequestedChanges", // needsReview → needsRevision
+    "reviewRequestedChanges", // [*] / needsReview → needsRevision
     "reviewPolicySatisfied", // needsReview → readyToMerge
     "approvalInvalidated", // readyToMerge → needsReview
     "humanClosed", // any → closed, unmerged

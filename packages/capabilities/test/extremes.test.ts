@@ -75,6 +75,7 @@ const externals: Externals = {
             return { ok: true, value: [] } as never;
         }
         if (query === "configAtHead") return { ok: true, value: { touched: false } } as never;
+        if (query === "changesRequested") return { ok: true, value: null } as never;
         return { ok: true, value: false } as never;
     },
 };

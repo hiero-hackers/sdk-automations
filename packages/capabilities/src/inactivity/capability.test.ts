@@ -300,7 +300,7 @@ describe("the pull-request ladder judges the contributor's wait", () => {
     it("the label reason still claims its meaning, and claims no mode", async () => {
         const labelled = pullRecord(
             { position: position({ meaning: "needsRevision" }) },
-            { draft: false, changesRequestedAt: ago(70) },
+            { draft: false },
         );
 
         const [intent] = await decide(labelled);
@@ -309,7 +309,61 @@ describe("the pull-request ladder judges the contributor's wait", () => {
             item: PULL,
             operation: "closePullRequest",
             claims: { closed: false, meaningsPresent: ["needsRevision"] },
+            grace: { topic: "needsRevision" },
         });
+        expect(intent?.claims).not.toHaveProperty("pullRequestMode");
+    });
+
+    /** One reason governs: a reviewer's request outranks the label that may only repeat it. */
+    it("a change request standing governs a pull request the label marks too", async () => {
+        const both = pullRecord(
+            { position: position({ meaning: "needsRevision" }) },
+            { draft: false, changesRequestedAt: ago(70) },
+        );
+
+        expect(await decide(both)).toMatchObject([
+            {
+                operation: "closePullRequest",
+                claims: { pullRequestMode: "changesRequested" },
+                grace: { topic: "changesRequested" },
+            },
+        ]);
+    });
+
+    it("a reviewed pull request the label marks keeps the change-request clock, not the label's fast one", async () => {
+        const reviewed = pullRecord(
+            { position: position({ meaning: "needsRevision" }) },
+            {
+                draft: false,
+                changesRequestedAt: ago(3),
+                reapableSince: {
+                    needsRevision: ago(3),
+                    changesRequested: ago(3),
+                    draft: ago(3),
+                },
+            },
+        );
+
+        // Three days is past the label reason's 2d and nowhere near this reason's 14d.
+        expect(await decide(reviewed)).toEqual([]);
+    });
+
+    it("the label reason governs a reviewed pull request where changes-requested is not enabled", async () => {
+        const labelOnly = viewWith({
+            ...DESIGN_SETTINGS,
+            pullRequests: {
+                ...DESIGN_SETTINGS.pullRequests,
+                reapWhen: { needsRevision: DESIGN_SETTINGS.pullRequests.reapWhen.needsRevision },
+            },
+        });
+        const both = pullRecord(
+            { position: position({ meaning: "needsRevision" }) },
+            { draft: false, changesRequestedAt: ago(70) },
+        );
+
+        const [intent] = await decide(both, labelOnly);
+
+        expect(intent).toMatchObject({ grace: { topic: "needsRevision" } });
         expect(intent?.claims).not.toHaveProperty("pullRequestMode");
     });
 
