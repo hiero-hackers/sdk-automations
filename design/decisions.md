@@ -8,8 +8,8 @@
 what was decided, the evidence, and the trigger that would reopen it. A refactor, a move or a build
 earns no row — its record is its commit message and the file headers it leaves behind. Rows are
 history and are never edited afterwards, so a row keeps naming the tree as it stood on the day it was
-written; the reference checks read every document except this one, and a file that moves changes
-nothing here.
+written; the reference checks read every document except this one and the lab's closed protocols
+(D269), and a file that moves changes nothing here.
 
 ## 1. Status meanings
 
@@ -444,3 +444,4 @@ here.
 | D266 | A pull-request check reads only the commit (2026-12-30), reversing D158's 45-day stamp age and D218's 90-day capture age. Each went red by the calendar on unrelated pull requests: seven runs from 22 to 26 December failed on the stamp's age while its pull request waited for approval. The monthly probe run is the evidence that reads and webhooks were checked, and it proposes a stamp only when a result changed. The checks still demand a clean result for every confirmed read and capture. | `supported` | Reopen if a failed scheduled probe goes unread. |
 | D267 | The sandbox conformance runs on dispatch only (2026-12-30), reversing D234's nightly run; its tag rule stands. Of the 22 scheduled runs GitHub lists, six passed, one failed a protocol, one failed for a reason its log no longer shows, and the last fourteen failed on a refused person token that nobody read. A commit is still tagged only after a dispatched run passed on it. The monthly probe (D158) keeps checking read and webhook shapes unattended. | `supported` | Reopen if GitHub changes behaviour between releases and a user finds it first. |
 | D268 | Seven repository checks go (2026-12-30): the shell's lock (D172, D212), derived unions (D76), the top level (D86, D95), diagram parsing (D182), unused exports, control bytes in sources, and the path helper's own test. Each guarded house style that a hand repairs and no consumer depends on; the rules stand, kept in review. Core's and the adapter's locks (D175, D176) become five dependency-cruiser rules, proven on planted climbs. `bare-bones` and `citations` stay. `mermaid` leaves the workspace with the diagram check. | `supported` | Reopen if a dropped rule is broken on main and review missed it. |
+| D269 | A finished protocol is history (2026-12-30). Eighteen records of runs nothing repeats, 6.1 to 6.16 without 6.11 and 8.3 to 8.6, move to `packages/dev/lab/protocols/closed/`, which the reference checks skip as they skip this register. Every edit since their evidence was written repaired a name after another file moved: nineteen lines in three commits. A closed protocol is never edited. 6.11 is unrun, 7.1 and 7.2 are standing procedures, 8.2 gates a new verb, and the lab runs the 9 series: those stay checked. | `supported` | Reopen if a closed protocol is run again. |

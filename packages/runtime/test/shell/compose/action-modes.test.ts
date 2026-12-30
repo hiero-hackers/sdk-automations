@@ -208,12 +208,15 @@ describe.each(SCENARIOS.map((scenario) => [scenario.capability, scenario] as con
 );
 
 describe("inactivity warns, waits out the grace, then releases, one sweep at a time", () => {
-    /** The issue ladder with its release consented: remind at 30 days, release at 60. */
+    /** The issue ladder with its release consented, on clocks the file states: remind at 30 days, release at 60. */
     const REAPING = `schemaVersion: 2
 mode: active
 capabilities:
   inactivity:
     enabled: true
+    remindAfter: 30d
+    reap:
+      after: 60d
     issues:
       enabled: true
       reap:

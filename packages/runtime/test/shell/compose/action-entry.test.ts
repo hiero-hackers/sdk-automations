@@ -5,10 +5,10 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { parseRowLine } from "@hiero-hackers/automation-core";
 import { capture, configFor, useTempDir } from "@hiero-hackers/automation-testkit";
 import { runEntry, type EntryIo } from "../../../src/shell/compose/action/entry.ts";
 import { ACTION_REFUSAL } from "../../../src/shell/compose/action/inputs.ts";
-import { ROW_MARKER } from "../../../src/shell/observe/summary.ts";
 import { scriptedGitHub } from "./scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
@@ -53,12 +53,10 @@ function environment(
 
 /** The item numbers the printed decision rows are about, each once, in order. */
 function rowed(lines: readonly string[]): number[] {
-    const numbers = lines
-        .filter((line) => line.startsWith(`${ROW_MARKER} `))
-        .map((line) => {
-            const row = JSON.parse(line.slice(ROW_MARKER.length)) as { item: { number: number } };
-            return row.item.number;
-        });
+    const numbers = lines.flatMap((line) => {
+        const row = parseRowLine(line);
+        return row === null || row === "malformed" ? [] : [row.item.number];
+    });
     return [...new Set(numbers)];
 }
 
@@ -106,7 +104,7 @@ describe("one event's run", () => {
         const [first, ...rest] = io.outLines;
         expect(first).toMatch(/^::notice::The configuration asked for `active`/);
         expect(rest.length).toBeGreaterThan(0);
-        expect(rest.every((line) => line.startsWith(`${ROW_MARKER} `))).toBe(true);
+        expect(rest.every((line) => parseRowLine(line) !== null)).toBe(true);
     });
 
     it("prints to the console when the caller names no streams", async () => {

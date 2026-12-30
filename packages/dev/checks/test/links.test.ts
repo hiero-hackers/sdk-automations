@@ -4,8 +4,8 @@
  * silently: the text still reads correctly and the target is gone.
  *
  * Resolution is per-file, the way a reader's click resolves it, and over every
- * document except the register's two files (`referenceDocuments`): a row is
- * never edited and links to the tree as it stood.
+ * document except history (`referenceDocuments`): a register row and a closed
+ * protocol are never edited and link to the tree as it stood.
  */
 
 import { describe, expect, it } from "vitest";

@@ -3,9 +3,9 @@
  * rows all point at something that exists. A reference that points at nothing
  * breaks nothing and warns nobody, so only a test can see the rot.
  *
- * The corpus is every document EXCEPT the register (`referenceDocuments`): a
- * row is never edited and names the tree as it was on the day it was taken.
- * One invariant per file (D89).
+ * The corpus is every document EXCEPT history (`referenceDocuments`): a
+ * register row and a closed protocol are never edited and name the tree as it
+ * was on the day they were taken. One invariant per file (D89).
  *
  * A document path is checked in one more corpus: `src/` and `test/`. Moving a
  * design page into its folder left an operator-facing error string and a
@@ -16,7 +16,15 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REGISTER, referenceDocuments, repoRoot, sourceFiles } from "./repository.ts";
+import {
+    CLOSED_PROTOCOLS,
+    isHistory,
+    REGISTER,
+    referenceDocuments,
+    repoRoot,
+    repositoryFiles,
+    sourceFiles,
+} from "./repository.ts";
 
 describe("documents cite files that exist", () => {
     const docs = referenceDocuments();
@@ -42,6 +50,19 @@ describe("documents cite files that exist", () => {
         expect(docs.length).toBeGreaterThan(5);
         const total = docs.reduce((n, d) => n + [...d.text.matchAll(PATH)].length, 0);
         expect(total).toBeGreaterThan(20);
+    });
+
+    it("reads every document but the register and the closed protocols", () => {
+        const read = new Set(docs.map(({ doc }) => doc));
+        const markdown = repositoryFiles().filter((path) => path.endsWith(".md"));
+        const left = markdown.filter((path) => !read.has(path));
+
+        expect(left).toContain(REGISTER);
+        expect(left.filter((path) => path.startsWith(CLOSED_PROTOCOLS)).length).toBeGreaterThan(0);
+        expect(left.filter((path) => !isHistory(path))).toEqual([]);
+        expect(isHistory("packages/dev/lab/protocols/9.1-action-conformance.md")).toBe(false);
+        expect(isHistory(`${CLOSED_PROTOCOLS.slice(0, -1)}-later.md`)).toBe(false);
+        expect(isHistory(`packages/${REGISTER}`)).toBe(false);
     });
 
     it("every cited source path resolves to a real file", () => {

@@ -61,7 +61,7 @@ capabilities:
     exemptBlocked: true # the blocked mapping skips every warning and action
     exemptMaintainers: [] # logins never reminded or released, whose pull requests are never closed
     exemptBots: false # true leaves pull requests a bot opened alone
-    remindAfter: 30d # default — any ladder or reason may override
+    remindAfter: 30d # any ladder or reason may override
     reap: # the release clock every level inherits; consent is each acting level's own
       after: 60d # reap = release the assignment (issues) · close (PRs)
     issues: # warns, then unassigns assigned issues with no open PR

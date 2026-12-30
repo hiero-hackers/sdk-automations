@@ -100,14 +100,17 @@ export interface Document {
  */
 export const REGISTER = "design/decisions.md";
 
-/**
- * The corpus for the reference checks — every markdown document except the
- * register. A row is never edited, so it names the tree as it WAS: files that
- * have since moved, been renamed or been deleted.
- */
+/** The lab's closed protocols: records of runs nothing repeats, moved here and never edited (D269). */
+export const CLOSED_PROTOCOLS = "packages/dev/lab/protocols/closed/";
+
+/** History names the tree as it WAS: files that have since moved, been renamed or been deleted. */
+export const isHistory = (path: string): boolean =>
+    path === REGISTER || path.startsWith(CLOSED_PROTOCOLS);
+
+/** The corpus for the reference checks: every markdown document that is not history. */
 export function referenceDocuments(): Document[] {
     return repositoryFiles()
-        .filter((path) => path.endsWith(".md") && path !== REGISTER)
+        .filter((path) => path.endsWith(".md") && !isHistory(path))
         .map((path) => ({ doc: path, text: readFileSync(join(repoRoot, path), "utf8") }));
 }
 

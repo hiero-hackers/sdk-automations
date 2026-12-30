@@ -426,7 +426,7 @@ until a sandbox protocol cites it — never called.
 | a principal (`principal({ optional: false })`) | the same | a `principals:` section in every example that enables you, and the name your `notify:` points at |
 | a second capability on one trigger | the registry line only | the examples whose PROSE claims to show that trigger — `docs/examples/inactivity.yml` is the schedule's |
 | a field on a desired payload | `IntentCatalogue` + the generator's `DESIRED_FIELDS` map | the shell handler that renders it |
-| a FIRST settings key on a capability that had none | your own `settings.ts` | your own `capability.test.ts`, and `configReport`'s expected comment body — it renders every enabled capability's settings, so a key on one capability reds a test file with another capability's name on it |
+| a FIRST settings key on a capability that had none | your own `settings.ts` | your own `capability.test.ts` |
 | a fact KIND, durable state, a cross-item read, a subject that is not an item | not coverable — the platform's unit of decision is one item | the smallest honest version, the rest marked not built, and a finding |
 
 **Every closed vocabulary here is pinned BY VALUE in at least one test, and the new name goes

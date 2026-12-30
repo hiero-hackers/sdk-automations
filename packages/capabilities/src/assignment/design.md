@@ -93,7 +93,7 @@ capabilities:
             claimableOnlyWhen: [ready] # any-of; empty = any open issue
             notClaimableWhen: [blocked, awaitingTriage] # deny wins over claimableOnlyWhen
             capIgnores: [blocked] # an assignment carrying one of these does not count
-            maxOpen: 3 # default 2; 0 = uncapped
+            maxOpen: 3 # 0 = uncapped
         unassign:
             enabled: true
 

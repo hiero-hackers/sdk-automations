@@ -5,7 +5,12 @@
  */
 
 import { appendFileSync } from "node:fs";
-import type { ItemRef, RecordOnlyCode, RepositoryRef } from "@hiero-hackers/automation-core";
+import {
+    rowLine,
+    type ItemRef,
+    type RecordOnlyCode,
+    type RepositoryRef,
+} from "@hiero-hackers/automation-core";
 import type { RunOutcome, RunStop } from "../compose/action/run.ts";
 import { EXEMPTED } from "../decide/decisions.ts";
 import type { EffectOutcome, EffectOutcomeName } from "../effects.ts";
@@ -223,16 +228,14 @@ export function annotations(outcome: RunOutcome): string[] {
     ];
 }
 
-/** What a reader of the log greps for; the compact JSON after it is one decision row. */
-export const ROW_MARKER = "sdk-automations.row";
-
 /** One line per decision row on every item the run decided, in the order the store holds them. */
 export function rowLines(store: Store, repository: RepositoryRef, outcome: RunOutcome): string[] {
     return distinct(outcome.items).flatMap((item) =>
-        store.ledger.decisionsOn(repository, item).map(({ capability, verdict, code, detail }) => {
-            const row = { item: { kind: item.kind, number: item.number }, capability, verdict };
-            return `${ROW_MARKER} ${JSON.stringify({ ...row, code, detail })}`;
-        }),
+        store.ledger
+            .decisionsOn(repository, item)
+            .map(({ capability, verdict, code, detail }) =>
+                rowLine({ item, capability, verdict, code, detail }),
+            ),
     );
 }
 

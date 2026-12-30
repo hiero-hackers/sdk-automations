@@ -31,6 +31,20 @@ const parse = parseExample;
 
 const files = exampleFiles();
 
+/** The whole configuration documents in a page: its yaml blocks, less the indented fragments of a workflow file. */
+const configBlocks = (markdown: string): string[] =>
+    [...normalizeNewlines(markdown).matchAll(/```yaml\n([\s\S]*?)```/g)]
+        .map((m) => m[1]!)
+        .filter((block) => !/^\s/.test(block));
+
+/** What the parser refuses in a page's configuration blocks, each named by its place in the page. */
+const refusedBlocks = (page: string, markdown: string): string[] =>
+    configBlocks(markdown).flatMap((block, i) => {
+        const named = `${page} block ${String(i + 1)}`;
+        const result = parseText(block, named);
+        return result.ok ? [] : result.errors.map((e) => `${named}: ${e.code} @ ${e.path}`);
+    });
+
 describe("the shipped examples", () => {
     /** A directory read that finds nothing passes every loop below in silence. */
     it("finds the examples at all", () => {
@@ -189,24 +203,34 @@ describe("the shipped examples", () => {
         expect(enabled.filter((name) => !scheduled.includes(name))).toEqual([]);
     });
 
-    /**
-     * The installing page's configuration is a complete document a reader is
-     * told to copy, so it is held to the parser the same way the files are. A
-     * block that starts indented is a fragment of the workflow file, not one.
-     */
+    /** The installing page's configuration is a document a reader is told to copy, so the parser judges it too. */
     it("every configuration block in the installing page parses", () => {
-        const installing = normalizeNewlines(readFileSync(join(docsDir, "installing.md"), "utf8"));
-        const blocks = [...installing.matchAll(/```yaml\n([\s\S]*?)```/g)]
-            .map((m) => m[1]!)
-            .filter((block) => !/^\s/.test(block));
-        expect(blocks.length).toBeGreaterThan(0);
-        for (const [i, block] of blocks.entries()) {
-            const result = parseText(block, `installing block ${String(i + 1)}`);
-            expect(
-                result.ok ? [] : result.errors.map((e) => `${e.code} @ ${e.path}`),
-                `installing block ${String(i + 1)}`,
-            ).toEqual([]);
+        const installing = readFileSync(join(docsDir, "installing.md"), "utf8");
+        expect(configBlocks(installing).length).toBeGreaterThan(0);
+        expect(refusedBlocks("installing.md", installing)).toEqual([]);
+    });
+
+    /** A design page's blocks are the policies a reader copies from the capability table's link. */
+    it("every configuration block in a capability's design page parses", () => {
+        for (const { folder } of shippedCapabilities()) {
+            const page = `${folder}/design.md`;
+            const markdown = readFileSync(join(repoRoot, page), "utf8");
+            expect(configBlocks(markdown).length, page).toBeGreaterThan(0);
+            expect(refusedBlocks(page, markdown), page).toEqual([]);
         }
+    });
+
+    it("names the block a page gets wrong, and skips a workflow fragment", () => {
+        const page = [
+            "```yaml\ncapabilities:\n  inactivity:\n    enabled: true\n```",
+            "```yaml\n    with:\n      mode: dry-run\n```",
+            "```yaml\ncapabilities:\n  inactivity:\n    enabled: true\n    remindAfter: 30\n```",
+        ].join("\n\n");
+
+        expect(configBlocks(page)).toHaveLength(2);
+        expect(refusedBlocks("a page", page)).toEqual([
+            expect.stringMatching(/^a page block 2: \w+ @ .*remindAfter/),
+        ]);
     });
 });
 

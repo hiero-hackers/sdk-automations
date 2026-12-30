@@ -7,7 +7,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { finding, type Finding, type ItemRef, type Severity } from "@hiero-hackers/automation-core";
+import {
+    finding,
+    ROW_MARKER,
+    type Finding,
+    type ItemRef,
+    type Severity,
+} from "@hiero-hackers/automation-core";
 import type { RunOutcome } from "../../../src/shell/compose/action/run.ts";
 import { decisionsOf } from "../../../src/shell/decide/decisions.ts";
 import type { EffectOutcome } from "../../../src/shell/effects.ts";
@@ -16,7 +22,6 @@ import {
     annotations,
     appendSummary,
     renderSummary,
-    ROW_MARKER,
     rowLines,
     type SummaryRun,
 } from "../../../src/shell/observe/summary.ts";
