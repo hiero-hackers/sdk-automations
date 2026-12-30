@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { field, jsonArrayOf, jsonRecordOf } from "../../../src/adapter/client/untrusted.js";
+import { field, jsonArrayOf, jsonRecordOf } from "../../../src/adapter/client/untrusted.ts";
 
 describe("field", () => {
     it("reads a property from an object", () => {

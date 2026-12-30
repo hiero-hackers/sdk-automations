@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { type Answer, type Call } from "../src/github.js";
-import { ARM_VARIABLE, CONFIG_PATH, createSandbox, REF_VARIABLE } from "../src/action/sandbox.js";
+import { type Answer, type Call } from "../src/github.ts";
+import { ARM_VARIABLE, CONFIG_PATH, createSandbox, REF_VARIABLE } from "../src/action/sandbox.ts";
 
 vi.mock("node:timers/promises", () => ({ setTimeout: () => Promise.resolve() }));
 

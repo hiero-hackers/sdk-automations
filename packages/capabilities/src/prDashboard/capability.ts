@@ -16,16 +16,16 @@ import {
     VERDICT_POSITIONS,
     type Row,
     type VerdictPosition,
-} from "./checks.js";
+} from "./checks.ts";
 import {
     prDashboardDeclaration,
     type Platform,
     type PrDashboardDeclaration,
-} from "./declaration.js";
-import { dashboard } from "./messages.js";
-import { anyEnabled, rowsFor, type Commits } from "./rows.js";
+} from "./declaration.ts";
+import { dashboard } from "./messages.ts";
+import { anyEnabled, rowsFor, type Commits } from "./rows.ts";
 
-export { prDashboardDeclaration, type PrDashboardDeclaration } from "./declaration.js";
+export { prDashboardDeclaration, type PrDashboardDeclaration } from "./declaration.ts";
 
 type Facts = Parameters<Capability<PrDashboardDeclaration>["evaluate"]>[0];
 

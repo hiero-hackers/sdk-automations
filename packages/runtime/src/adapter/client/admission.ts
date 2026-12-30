@@ -14,10 +14,10 @@ import {
     type GitHubRequest,
     type GitHubWriteRequest,
     type NotSentReason,
-} from "./contract.js";
-import { writeEndpointOf, type WriteEndpoint } from "./endpoints.js";
-import type { InstallationToken } from "./token.js";
-import { jsonRecordOf } from "./untrusted.js";
+} from "./contract.ts";
+import { writeEndpointOf, type WriteEndpoint } from "./endpoints.ts";
+import type { InstallationToken } from "./token.ts";
+import { jsonRecordOf } from "./untrusted.ts";
 
 type GitHubApiUrl =
     | { readonly ok: true; readonly url: URL }

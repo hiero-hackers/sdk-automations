@@ -32,13 +32,13 @@ import {
     type IssueFacts,
     type Report,
     type RepositoryConfig,
-} from "../../src/index.js";
-import { configWith, triageConfig } from "../config/builders.js";
+} from "../../src/index.ts";
+import { configWith, triageConfig } from "../config/builders.ts";
 
 /** The findings a maintainer must act on. */
 const problems = (report: Report): readonly Finding[] =>
     report.findings.filter((found) => found.severity === "problem");
-import { sweptIssue, sweptPullRequest } from "../../src/author/testing.js";
+import { sweptIssue, sweptPullRequest } from "../../src/author/testing.ts";
 
 const payload = (name: string): unknown => capture(name).json();
 
@@ -634,7 +634,7 @@ describe("paths the delivery tests never walk", () => {
             [triage],
             externals,
         );
-        const normalized = (await import("../../src/index.js")).normalizeDelivery(
+        const normalized = (await import("../../src/index.ts")).normalizeDelivery(
             "issues",
             payload("issues.opened.json"),
             configIn("active"),

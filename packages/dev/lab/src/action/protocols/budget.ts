@@ -4,10 +4,10 @@
  * reported spend is reconciled with the drop in the allowance before the items are closed.
  */
 
-import { field, Halt } from "../../github.js";
-import { configOf } from "../configs.js";
-import { eventsIn, limitAnswersIn } from "../runs.js";
-import { sweepOnce, verdictOf, type Protocol, type RateReading } from "./kit.js";
+import { field, Halt } from "../../github.ts";
+import { configOf } from "../configs.ts";
+import { eventsIn, limitAnswersIn } from "../runs.ts";
+import { sweepOnce, verdictOf, type Protocol, type RateReading } from "./kit.ts";
 
 export const ITEMS = 300;
 

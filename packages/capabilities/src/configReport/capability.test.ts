@@ -24,14 +24,14 @@ import {
     type ResolverSource,
     type WorkItemState,
 } from "@hiero-hackers/automation-core";
-import { configReport, configReportDeclaration } from "./capability.js";
-import { DESCRIBED, renderConfiguration, renderRejection, renderReport } from "./render.js";
-import { CONFIG_REPORT_SETTINGS } from "./settings.js";
-import { triageQueueDeclaration } from "../triageQueue/capability.js";
-import { CAPABILITIES } from "../index.js";
-import { prDashboardDeclaration } from "../prDashboard/capability.js";
-import { inactivityDeclaration } from "../inactivity/capability.js";
-import { assignmentDeclaration } from "../assignment/capability.js";
+import { configReport, configReportDeclaration } from "./capability.ts";
+import { DESCRIBED, renderConfiguration, renderRejection, renderReport } from "./render.ts";
+import { CONFIG_REPORT_SETTINGS } from "./settings.ts";
+import { triageQueueDeclaration } from "../triageQueue/capability.ts";
+import { CAPABILITIES } from "../index.ts";
+import { prDashboardDeclaration } from "../prDashboard/capability.ts";
+import { inactivityDeclaration } from "../inactivity/capability.ts";
+import { assignmentDeclaration } from "../assignment/capability.ts";
 import {
     answering,
     configEnabling,

@@ -4,10 +4,10 @@
  */
 
 import { readFileSync } from "node:fs";
-import { annotations, appendSummary, renderSummary, rowLines } from "../../observe/summary.js";
-import { keepCursor, readCursor } from "./cursor.js";
-import { parseActionEnvironment, type Environment } from "./inputs.js";
-import { runAction, runStore, type RunActionOptions } from "./run.js";
+import { annotations, appendSummary, renderSummary, rowLines } from "../../observe/summary.ts";
+import { keepCursor, readCursor } from "./cursor.ts";
+import { parseActionEnvironment, type Environment } from "./inputs.ts";
+import { runAction, runStore, type RunActionOptions } from "./run.ts";
 
 /** Where the entry's lines go: the job log, and the stream a refused environment is named on. */
 export interface EntryIo {

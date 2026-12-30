@@ -3,8 +3,8 @@
  * Pure, so a test can hold them.
  */
 
-import { permissionAccepted } from "./compare.js";
-import type { Pagination, Shape } from "./reads.js";
+import { permissionAccepted } from "./compare.ts";
+import type { Pagination, Shape } from "./reads.ts";
 
 export interface Sent {
     readonly status: number;

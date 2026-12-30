@@ -1,7 +1,7 @@
 /** A kept group's stored value read back (D193): total over whatever the row holds, `null` for another shape. */
 
-import type { AssigneeClock, ItemRef, LinkedIssue } from "../../catalogue.js";
-import { ENTITY_KINDS } from "../../config/index.js";
+import type { AssigneeClock, ItemRef, LinkedIssue } from "../../catalogue.ts";
+import { ENTITY_KINDS } from "../../config/index.ts";
 
 export const recordOf = (value: unknown): Record<string, unknown> | null =>
     typeof value === "object" && value !== null && !Array.isArray(value)

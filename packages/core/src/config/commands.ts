@@ -3,8 +3,8 @@
  * a comment body issued. A word no command maps to answers `null`, never a guess.
  */
 
-import { labelKey } from "./labels.js";
-import { COMMANDS, type Command, type RepositoryConfig } from "./schema.js";
+import { labelKey } from "./labels.ts";
+import { COMMANDS, type Command, type RepositoryConfig } from "./schema.ts";
 
 /** The marker a line opens or closes a fenced code block with, or `null`. */
 function fenceOf(line: string): "```" | "~~~" | null {

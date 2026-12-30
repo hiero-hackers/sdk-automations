@@ -9,7 +9,7 @@ import {
     type MappableMeaning,
     type RepositoryConfig,
     type Skill,
-} from "./schema.js";
+} from "./schema.ts";
 
 /** Sameness, in one place for the validator's collisions and these lookups (D55). */
 export function labelKey(label: string): string {

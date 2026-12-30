@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { parseArgs, planOf } from "../src/action/cli.js";
-import { credentialsOf } from "../src/action/auth.js";
-import { countDifferences, countsOf, duplicateWrites } from "../src/action/judge.js";
-import { evidenceName, stampOf } from "../src/action/record.js";
-import { effectLinesIn, eventsIn, limitAnswersIn } from "../src/action/runs.js";
-import { withMode, type Sandbox } from "../src/action/sandbox.js";
+import { parseArgs, planOf } from "../src/action/cli.ts";
+import { credentialsOf } from "../src/action/auth.ts";
+import { countDifferences, countsOf, duplicateWrites } from "../src/action/judge.ts";
+import { evidenceName, stampOf } from "../src/action/record.ts";
+import { effectLinesIn, eventsIn, limitAnswersIn } from "../src/action/runs.ts";
+import { withMode, type Sandbox } from "../src/action/sandbox.ts";
 import {
     execute,
     exitCodeOf,
     skippedOutcomes,
     verdictTable,
     type Controls,
-} from "../src/action/session.js";
-import { reconcile, spendOf, POOL } from "../src/action/protocols/budget.js";
-import { PRE_TAG, PROTOCOLS } from "../src/action/protocols/registry.js";
-import { passed, type Context, type Protocol } from "../src/action/protocols/kit.js";
+} from "../src/action/session.ts";
+import { reconcile, spendOf, POOL } from "../src/action/protocols/budget.ts";
+import { PRE_TAG, PROTOCOLS } from "../src/action/protocols/registry.ts";
+import { passed, type Context, type Protocol } from "../src/action/protocols/kit.ts";
 
 const KNOWN = PROTOCOLS.map(({ id }) => id);
 

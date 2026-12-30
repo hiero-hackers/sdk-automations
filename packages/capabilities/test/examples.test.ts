@@ -17,7 +17,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseConfigDocument } from "@hiero-hackers/automation-core";
-import { CAPABILITIES } from "../src/index.js";
+import { CAPABILITIES } from "../src/index.ts";
 import { smallestValidSettings } from "@hiero-hackers/automation-core/author/testing";
 
 function repositoryRoot(): string {

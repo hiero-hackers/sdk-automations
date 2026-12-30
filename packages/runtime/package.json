@@ -17,7 +17,7 @@
         "test": "tsc --noEmit && vitest run",
         "test:coverage": "tsc --noEmit && vitest run --coverage --testTimeout=15000",
         "test:watch": "vitest",
-        "action": "tsx src/shell/compose/action/main.ts",
+        "action": "node src/shell/compose/action/main.ts",
         "build:action": "esbuild src/shell/compose/action/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/action.js \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
     },
     "dependencies": {
@@ -26,13 +26,12 @@
     },
     "devDependencies": {
         "@hiero-hackers/automation-testkit": "workspace:*",
-        "@stryker-mutator/core": "^10.2.0",
-        "@stryker-mutator/vitest-runner": "^10.2.0",
-        "@types/node": "^24.19.5",
+        "@stryker-mutator/core": "catalog:",
+        "@stryker-mutator/vitest-runner": "catalog:",
+        "@types/node": "catalog:",
         "esbuild": "0.28.2",
-        "fast-check": "^5.0.1",
-        "tsx": "^4.23.16",
-        "typescript": "^5.6.0",
-        "vitest": "^5.1.2"
+        "fast-check": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:"
     }
 }

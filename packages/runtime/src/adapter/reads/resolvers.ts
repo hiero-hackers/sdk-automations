@@ -25,19 +25,19 @@ import {
     type ResolverOutput,
     type ResolverSource,
 } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
+import type { Allowance } from "../client/allowance.ts";
 import {
     advertisesNextPage,
     lastPageFromLink,
     repoPath,
     type GitHubHttpClient,
-} from "../client/contract.js";
-import { decodeContents } from "./config.js";
-import type { RepositoryReads } from "./facts.js";
-import { httpFailure, unavailable, type ResolverFailure } from "./failures.js";
-import { instant, MAX_COMMITS } from "./items.js";
-import { readLinkedIssues } from "./links.js";
-import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.js";
+} from "../client/contract.ts";
+import { decodeContents } from "./config.ts";
+import type { RepositoryReads } from "./facts.ts";
+import { httpFailure, unavailable, type ResolverFailure } from "./failures.ts";
+import { instant, MAX_COMMITS } from "./items.ts";
+import { readLinkedIssues } from "./links.ts";
+import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.ts";
 
 export interface ResolverSourceOptions {
     readonly http: GitHubHttpClient;

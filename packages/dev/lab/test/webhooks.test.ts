@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EVENT_SHAPES, type EventShape } from "../src/probes/events.js";
+import { EVENT_SHAPES, type EventShape } from "../src/probes/events.ts";
 import {
     deliveriesOf,
     fieldDrift,
@@ -16,7 +16,7 @@ import {
     probeWebhooks,
     type Outcome,
     type Requester,
-} from "../src/probes/webhooks.js";
+} from "../src/probes/webhooks.ts";
 
 const shape = (name: string): EventShape => {
     const found = EVENT_SHAPES.find((held) => held.name === name);

@@ -13,7 +13,7 @@ import type {
     WriteResult,
     WriteVerbs,
 } from "@hiero-hackers/automation-core";
-import { renderManagedBody, type Call, type EffectCode, type Plan } from "../../effects.js";
+import { renderManagedBody, type Call, type EffectCode, type Plan } from "../../effects.ts";
 
 /** Whether a read-back says a call's postcondition holds. */
 export type Confirmation = "held" | "notHeld" | "unknown";

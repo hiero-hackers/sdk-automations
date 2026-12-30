@@ -5,7 +5,7 @@
 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { githubScript, type GitHubCall } from "./github-routes.js";
+import { githubScript, type GitHubCall } from "./github-routes.ts";
 
 export interface FakeGitHubOptions {
     readonly now: () => Date;

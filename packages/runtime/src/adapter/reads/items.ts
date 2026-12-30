@@ -14,7 +14,7 @@ import {
     type RepositoryRef,
     type Unread,
 } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
+import type { Allowance } from "../client/allowance.ts";
 import {
     advertisesNextPage,
     describeFailure,
@@ -22,8 +22,8 @@ import {
     repoPath,
     type GitHubHttpClient,
     type GitHubOutcome,
-} from "../client/contract.js";
-import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.js";
+} from "../client/contract.ts";
+import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.ts";
 
 // ─── The read set ────────────────────────────────────────────────────
 

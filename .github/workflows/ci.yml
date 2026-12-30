@@ -92,7 +92,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Flat config at the repo root; surfaced the eight dead imports removed
+      # `.oxlintrc.json` at the repo root; surfaced the eight dead imports removed
       # in #76. A local script without a CI gate rots: a future dead import
       # could slip back in silently the day this gate is absent.
       - run: pnpm lint
@@ -150,7 +150,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # A new advisory reads as "main is red", not "this PR is bad";
-    # `dependency-review` answers the PR question.
+    # `dependency-review` answers the PR question. `--prod` is what the Action
+    # ships; an advisory in tooling arrives as Dependabot's security pull request.
     if: github.event_name == 'push'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,7 +163,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --audit-level moderate
+      - run: pnpm audit --prod --audit-level moderate
 
   dependency-review:
     name: dependency review
@@ -241,7 +242,7 @@ jobs:
         env:
           SEED_KEY: ${{ steps.seed.outputs.cache-matched-key }}
         run: |
-          FLAGS=$(node --experimental-strip-types packages/dev/checks/test/mutation-invalidation.ts ${{ matrix.package }} "${SEED_KEY##*-}")
+          FLAGS=$(node packages/dev/checks/test/mutation-invalidation.ts ${{ matrix.package }} "${SEED_KEY##*-}")
           echo "flags=${FLAGS}" >> "$GITHUB_OUTPUT"
       # Each package owns its mutation scope and threshold; the checks package
       # locks this static matrix to the set of tracked Stryker configs.
@@ -257,7 +258,7 @@ jobs:
       # against 9s incremental with nothing changed) compares against.
       - run: pnpm --filter @hiero-hackers/automation-${{ matrix.package }} exec stryker run --incremental${{ github.event_name == 'push' && ' --force' || steps.mode.outputs.flags }} # zizmor: ignore[template-injection] the flags come from this job's own checkout, which Stryker runs anyway
       - if: matrix.package == 'runtime'
-        run: node --experimental-strip-types packages/dev/checks/test/store-mutation-threshold.ts packages/runtime/reports/stryker-report.json src/store/ 96
+        run: node packages/dev/checks/test/store-mutation-threshold.ts packages/runtime/reports/stryker-report.json src/store/ 96
       # The other half of the restore above, and the reason the seed stays
       # authoritative: `push` is the same condition that adds `--force`, and
       # `on.push.branches` admits only main — so the single entry any run can

@@ -5,10 +5,10 @@
  */
 
 import type { ItemRef } from "@hiero-hackers/automation-core";
-import { field, Halt, listOf, type Call } from "../github.js";
-import type { LogRow, TimelineEvent } from "./judge.js";
-import type { Evidence } from "./record.js";
-import { parseLog, runsRaised, settlementOf, type RunReader, type WorkflowRun } from "./runs.js";
+import { field, Halt, listOf, type Call } from "../github.ts";
+import type { LogRow, TimelineEvent } from "./judge.ts";
+import type { Evidence } from "./record.ts";
+import { parseLog, runsRaised, settlementOf, type RunReader, type WorkflowRun } from "./runs.ts";
 
 const POLL_MS = 15_000;
 

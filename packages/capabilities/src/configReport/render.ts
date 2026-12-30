@@ -18,11 +18,11 @@ import {
     type ConfigResult,
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core/author";
-import { ASSIGNMENT_SETTINGS } from "../assignment/settings.js";
-import { INACTIVITY_SETTINGS } from "../inactivity/settings.js";
-import { PR_DASHBOARD_SETTINGS } from "../prDashboard/settings.js";
-import { TRIAGE_QUEUE_SETTINGS } from "../triageQueue/settings.js";
-import { CONFIG_REPORT_SETTINGS } from "./settings.js";
+import { ASSIGNMENT_SETTINGS } from "../assignment/settings.ts";
+import { INACTIVITY_SETTINGS } from "../inactivity/settings.ts";
+import { PR_DASHBOARD_SETTINGS } from "../prDashboard/settings.ts";
+import { TRIAGE_QUEUE_SETTINGS } from "../triageQueue/settings.ts";
+import { CONFIG_REPORT_SETTINGS } from "./settings.ts";
 
 /** Each shipped capability's field descriptions, so a duration renders with its unit. */
 export const DESCRIBED: Readonly<Record<string, Readonly<Record<string, FieldDescription>>>> = {

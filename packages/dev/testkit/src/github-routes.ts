@@ -6,7 +6,7 @@
  */
 
 import { createHash } from "node:crypto";
-import type { World } from "./world.js";
+import type { World } from "./world.ts";
 
 export const HOUR = 3_600_000;
 export const POOL_LIMIT = 5_000;

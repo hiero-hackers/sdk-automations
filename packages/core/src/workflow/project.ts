@@ -6,9 +6,9 @@
  * item has no `WorkItemState`, so it can never reach `applyTransition`.
  */
 
-import { ISSUE_MEANINGS, PR_MEANINGS, type IssueMeaning, type PrMeaning } from "./positions.js";
-import { isBlocked, type ClosureReason, type WorkItemState } from "./state.js";
-import type { MappableMeaning } from "../config/index.js";
+import { ISSUE_MEANINGS, PR_MEANINGS, type IssueMeaning, type PrMeaning } from "./positions.ts";
+import { isBlocked, type ClosureReason, type WorkItemState } from "./state.ts";
+import type { MappableMeaning } from "../config/index.ts";
 
 /** What the shell observed on one item. `meanings` holds only MAPPED meanings (§3 rule 1). */
 export interface LabelObservation {

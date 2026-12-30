@@ -17,16 +17,16 @@ import {
     privateSandbox,
     sandboxOwner,
     type Call,
-} from "../github.js";
-import { credentialsOf, tokenOf } from "./auth.js";
-import { keepAwake } from "./awake.js";
-import { parseArgs, planOf, type Options } from "./cli.js";
-import { createPerson } from "./person.js";
-import { createProvoker } from "./provoke.js";
-import type { Context, RateReader } from "./protocols/kit.js";
-import { PRE_TAG, PROTOCOLS } from "./protocols/registry.js";
-import { createEvidence, stampOf } from "./record.js";
-import { createRunReader } from "./runs.js";
+} from "../github.ts";
+import { credentialsOf, tokenOf } from "./auth.ts";
+import { keepAwake } from "./awake.ts";
+import { parseArgs, planOf, type Options } from "./cli.ts";
+import { createPerson } from "./person.ts";
+import { createProvoker } from "./provoke.ts";
+import type { Context, RateReader } from "./protocols/kit.ts";
+import { PRE_TAG, PROTOCOLS } from "./protocols/registry.ts";
+import { createEvidence, stampOf } from "./record.ts";
+import { createRunReader } from "./runs.ts";
 import {
     ARM_VARIABLE,
     CONFIG_PATH,
@@ -34,9 +34,9 @@ import {
     REF_VARIABLE,
     withMode,
     WORKFLOW_PATH,
-} from "./sandbox.js";
-import { execute, exitCodeOf, skippedOutcomes, verdictTable } from "./session.js";
-import { createEngineGuard, createWatch } from "./watch.js";
+} from "./sandbox.ts";
+import { execute, exitCodeOf, skippedOutcomes, verdictTable } from "./session.ts";
+import { createEngineGuard, createWatch } from "./watch.ts";
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
 

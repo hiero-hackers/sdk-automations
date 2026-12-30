@@ -7,7 +7,7 @@ import {
     discoverWorkspaceDependencies,
     shouldForceMutation,
     type WorkspaceDependencyMap,
-} from "./mutation-invalidation.js";
+} from "./mutation-invalidation.ts";
 
 describe("mutation invalidation policy guarantees safe incremental reuse", () => {
     const workspaceDeps: WorkspaceDependencyMap = {

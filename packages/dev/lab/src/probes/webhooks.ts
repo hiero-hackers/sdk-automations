@@ -6,9 +6,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { scrubPayload } from "../scrub.js";
-import { missingFields, objectOf, parsed, type Sent } from "./drift.js";
-import { EVENT_SHAPES, type EventShape, type Provocation } from "./events.js";
+import { scrubPayload } from "../scrub.ts";
+import { missingFields, objectOf, parsed, type Sent } from "./drift.ts";
+import { EVENT_SHAPES, type EventShape, type Provocation } from "./events.ts";
 
 export interface WebhookResult {
     readonly name: string;

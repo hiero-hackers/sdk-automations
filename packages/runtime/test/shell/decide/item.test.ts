@@ -19,13 +19,13 @@ import {
 } from "@hiero-hackers/automation-core";
 import { triageQueue } from "@hiero-hackers/automation-capabilities";
 import { capture } from "@hiero-hackers/automation-testkit";
-import { Store } from "../../../src/store/index.js";
-import { spending } from "../spending.js";
-import type { Applier } from "../../../src/shell/apply/apply.js";
-import { createItemDecider, type DecideItem } from "../../../src/shell/decide/item.js";
-import type { ExternalsForDelivery } from "../../../src/shell/decide/externals.js";
-import { stubbedExternals } from "../stubbed-externals.js";
-import { sweepScheduleId } from "../../../src/shell/decide/schedule.js";
+import { Store } from "../../../src/store/index.ts";
+import { spending } from "../spending.ts";
+import type { Applier } from "../../../src/shell/apply/apply.ts";
+import { createItemDecider, type DecideItem } from "../../../src/shell/decide/item.ts";
+import type { ExternalsForDelivery } from "../../../src/shell/decide/externals.ts";
+import { stubbedExternals } from "../stubbed-externals.ts";
+import { sweepScheduleId } from "../../../src/shell/decide/schedule.ts";
 
 const REPOSITORY = { owner: "scrubbed-1", repo: "scrubbed-2" } as const;
 const ITEM = { kind: "issue", number: 37 } as const;

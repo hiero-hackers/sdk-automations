@@ -1,7 +1,7 @@
 /** Everything inactivity says, and the words it says it in. */
 
 import { commandWord, lasting, mentions, on } from "@hiero-hackers/automation-core/author";
-import { deadlineOf, graceHoursOf, reaps, type Ladder, type ReapReason } from "./ladder.js";
+import { deadlineOf, graceHoursOf, reaps, type Ladder, type ReapReason } from "./ladder.ts";
 
 /** The state in plain language, independent of the repository's label spelling. */
 const REASON_PHRASE: Readonly<Record<ReapReason, string>> = {

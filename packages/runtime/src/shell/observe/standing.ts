@@ -1,6 +1,6 @@
 /** Where one effect stands, in the words the job summary prints. A read: it changes nothing. */
 
-import { fold, type Fact, type LedgerState, type Store } from "../../store/index.js";
+import { fold, type Fact, type LedgerState, type Store } from "../../store/index.ts";
 
 /** The plan length nothing records: the longest call this effect ever named. */
 const planOf = (facts: readonly Fact[]): number =>

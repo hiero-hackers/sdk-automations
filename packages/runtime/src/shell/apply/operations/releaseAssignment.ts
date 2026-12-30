@@ -1,6 +1,6 @@
 /** A clock-triggered release: the plan, and the assignee read that proves it. */
 
-import { planWithNotice, type OperationHandler } from "./handler.js";
+import { planWithNotice, type OperationHandler } from "./handler.ts";
 
 export const releaseAssignment: OperationHandler<"releaseAssignment"> = {
     verbs: ["releaseAssignment"],

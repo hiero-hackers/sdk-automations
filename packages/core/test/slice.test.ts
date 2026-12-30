@@ -48,8 +48,8 @@ import {
     type IssueMeaning,
     type Report,
     type WorkItemState,
-} from "../src/index.js";
-import { triageConfig } from "./config/builders.js";
+} from "../src/index.ts";
+import { triageConfig } from "./config/builders.ts";
 
 /** The findings a maintainer must act on. */
 const problems = (report: Report): readonly Finding[] =>

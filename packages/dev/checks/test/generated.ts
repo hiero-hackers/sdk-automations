@@ -51,9 +51,9 @@ import {
     type ResolverName,
     type SafetyRefusalCode,
 } from "@hiero-hackers/automation-core";
-import { shippedCapabilities } from "./capabilities.js";
-import { renderEditorSchema, SCHEMA_PATH } from "./editor-schema.js";
-import { exampleSnapshots } from "./examples.js";
+import { shippedCapabilities } from "./capabilities.ts";
+import { renderEditorSchema, SCHEMA_PATH } from "./editor-schema.ts";
+import { exampleSnapshots } from "./examples.ts";
 
 // ─── One block of generated markdown ─────────────────────────────────
 

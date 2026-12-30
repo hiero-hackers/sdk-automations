@@ -12,7 +12,7 @@ import {
     intentFactory,
     intentFactoryFor,
     screenIntent,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 const occasion = {
     repository: { owner: "o", repo: "r" },

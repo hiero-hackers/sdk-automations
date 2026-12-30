@@ -10,8 +10,8 @@ import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { scrubPayload } from "./scrub.js";
-import { SIGNATURE_HEADER, verifyBody } from "./signatures.js";
+import { scrubPayload } from "./scrub.ts";
+import { SIGNATURE_HEADER, verifyBody } from "./signatures.ts";
 
 const secret = process.env["WEBHOOK_SECRET"];
 if (secret === undefined || secret === "") {

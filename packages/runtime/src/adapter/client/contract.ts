@@ -4,8 +4,8 @@
  */
 
 import type { FailureClass, Lane } from "@hiero-hackers/automation-core";
-import type { Allowance } from "./allowance.js";
-import type { TokenSource } from "./token.js";
+import type { Allowance } from "./allowance.ts";
+import type { TokenSource } from "./token.ts";
 
 // ─── The shared constants ────────────────────────────────────────────
 

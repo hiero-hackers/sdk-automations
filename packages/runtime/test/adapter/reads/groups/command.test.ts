@@ -1,8 +1,8 @@
 /** The sweep's read of the `command` group: a sweep reads no comment, so it never answers one. */
 
 import { describe, expect, it } from "vitest";
-import { command } from "../../../../src/adapter/reads/groups/command.js";
-import { SWEEP_GROUPS } from "../../../../src/adapter/reads/groups/index.js";
+import { command } from "../../../../src/adapter/reads/groups/command.ts";
+import { SWEEP_GROUPS } from "../../../../src/adapter/reads/groups/index.ts";
 
 describe("the sweep's command read", () => {
     it("answers unreadable, never a command", async () => {

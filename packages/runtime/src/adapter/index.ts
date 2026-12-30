@@ -4,13 +4,13 @@
  * See [README.md](README.md) for what it owns and the seams it fills.
  */
 
-export { githubConfigSource, type GitHubConfigSourceOptions } from "./reads/config.js";
-export { createResolverSource, type ResolverSourceOptions } from "./reads/resolvers.js";
+export { githubConfigSource, type GitHubConfigSourceOptions } from "./reads/config.ts";
+export { createResolverSource, type ResolverSourceOptions } from "./reads/resolvers.ts";
 export {
     pullRequestRunsOf,
     type PullRequestRuns,
     type PullRequestRunsOptions,
-} from "./reads/pull-request-runs.js";
+} from "./reads/pull-request-runs.ts";
 export {
     CONFIRMED_SWEEP_READS,
     createFactsReader,
@@ -23,7 +23,7 @@ export {
     type OpenItemsOutcome,
     type Read,
     type SweepRead,
-} from "./reads/facts.js";
+} from "./reads/facts.ts";
 export {
     causeFingerprintOf,
     installationGrants,
@@ -35,7 +35,7 @@ export {
     type LiveExternalsOptions,
     type LiveExternalsOutcome,
     type OrderingEvidenceOptions,
-} from "./reads/externals.js";
+} from "./reads/externals.ts";
 export {
     isWellFormedTokenOutcome,
     staticTokenSource,
@@ -43,9 +43,9 @@ export {
     type StaticTokenOptions,
     type TokenOutcome,
     type TokenSource,
-} from "./client/token.js";
-export { createWriteVerbs, type WriteVerbsOptions } from "./writes/writes.js";
-export { createReadBack, type AppIdentity, type ReadBackOptions } from "./writes/readback.js";
+} from "./client/token.ts";
+export { createWriteVerbs, type WriteVerbsOptions } from "./writes/writes.ts";
+export { createReadBack, type AppIdentity, type ReadBackOptions } from "./writes/readback.ts";
 export {
     type BrokenSeam,
     type FetchLike,
@@ -60,9 +60,9 @@ export {
     type NotSentReason,
     type RateLimitSnapshot,
     type WriteIdempotency,
-} from "./client/contract.js";
-export { type WriteEndpoint } from "./client/endpoints.js";
-export { CONTENT_CREATION_HOURLY, createGitHubHttpClient, wait } from "./client/http.js";
+} from "./client/contract.ts";
+export { type WriteEndpoint } from "./client/endpoints.ts";
+export { CONTENT_CREATION_HOURLY, createGitHubHttpClient, wait } from "./client/http.ts";
 export {
     costOf,
     createAllowance,
@@ -70,4 +70,4 @@ export {
     type AllowanceOptions,
     type Exchange,
     type PoolWindow,
-} from "./client/allowance.js";
+} from "./client/allowance.ts";

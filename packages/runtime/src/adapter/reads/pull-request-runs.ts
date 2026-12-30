@@ -4,13 +4,13 @@
  */
 
 import type { RepositoryRef } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
+import type { Allowance } from "../client/allowance.ts";
 import {
     repoPath,
     type GitHubHttpClient,
     type GitHubHttpFailureClass,
-} from "../client/contract.js";
-import { field, jsonRecordOf } from "../client/untrusted.js";
+} from "../client/contract.ts";
+import { field, jsonRecordOf } from "../client/untrusted.ts";
 
 /** How far back a refused run still says the event is refused now. */
 const RECENT_MS = 7 * 24 * 60 * 60_000;

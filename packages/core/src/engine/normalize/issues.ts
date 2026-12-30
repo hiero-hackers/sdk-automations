@@ -3,10 +3,10 @@
  * has read it. A group the webhook cannot see is `UNREAD`, never invented.
  */
 
-import { deliveredGroups, type ProducedFacts } from "../../capability/index.js";
-import { projectIssue, type ClosureReason } from "../../workflow/index.js";
-import type { DeliveryFacts } from "./payload.js";
-import { malformed, type NormalizeResult } from "./verdict.js";
+import { deliveredGroups, type ProducedFacts } from "../../capability/index.ts";
+import { projectIssue, type ClosureReason } from "../../workflow/index.ts";
+import type { DeliveryFacts } from "./payload.ts";
+import { malformed, type NormalizeResult } from "./verdict.ts";
 
 /**
  * Closure from what the webhook alone can see: `completedByLinkedMerge` (D47)

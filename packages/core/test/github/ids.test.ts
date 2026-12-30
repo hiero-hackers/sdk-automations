@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { asDeliveryGuid } from "../../src/github/ids.js";
+import { asDeliveryGuid } from "../../src/github/ids.ts";
 
 describe("the delivery GUID", () => {
     it("accepts the X-GitHub-Delivery GUID used to deduplicate webhook deliveries", () => {

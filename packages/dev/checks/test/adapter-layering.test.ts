@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { repoRoot, repositoryFiles } from "./repository.js";
+import { repoRoot, repositoryFiles } from "./repository.ts";
 
 const ADAPTER = "packages/runtime/src/adapter";
 
@@ -91,17 +91,17 @@ describe("nothing inside the adapter names its barrel", () => {
     it("catches a file reaching the barrel, from either depth", () => {
         const beside = {
             path: `${ADAPTER}/reads/config.ts`,
-            text: 'import type { FactsReader } from "../index.js";',
+            text: 'import type { FactsReader } from "../index.ts";',
         };
         expect(barrelImporters([beside])).toEqual([beside.path]);
         const deeper = {
             path: `${ADAPTER}/client/scratch/probe.ts`,
-            text: 'import type { WriteVerbs } from "../../index.js";',
+            text: 'import type { WriteVerbs } from "../../index.ts";',
         };
         expect(barrelImporters([deeper])).toEqual([deeper.path]);
         const inner = {
             path: `${ADAPTER}/writes/writes.ts`,
-            text: 'import { writeVerbsOf } from "./requests.js";',
+            text: 'import { writeVerbsOf } from "./requests.ts";',
         };
         expect(barrelImporters([inner])).toEqual([]);
     });
@@ -117,17 +117,17 @@ describe("the client names neither the reads nor the writes", () => {
     it("catches a climb into either side", () => {
         const intoReads = {
             path: `${ADAPTER}/client/http.ts`,
-            text: 'import { createFactsReader } from "../reads/facts.js";',
+            text: 'import { createFactsReader } from "../reads/facts.ts";',
         };
         expect(edgesFromClient([intoReads])).toEqual(["client -> reads"]);
         const intoWrites = {
             path: `${ADAPTER}/client/admission.ts`,
-            text: 'import { REQUESTS } from "../writes/requests.js";',
+            text: 'import { REQUESTS } from "../writes/requests.ts";',
         };
         expect(edgesFromClient([intoWrites])).toEqual(["client -> writes"]);
         const within = {
             path: `${ADAPTER}/client/admission.ts`,
-            text: 'import { writeEndpointOf } from "./endpoints.js";',
+            text: 'import { writeEndpointOf } from "./endpoints.ts";',
         };
         expect(edgesFromClient([within])).toEqual([]);
     });

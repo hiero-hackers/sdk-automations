@@ -1,6 +1,6 @@
 /** Each assignee's clock: the timeline dates the assignment, the comments the last `/working`. */
 
-import type { SweepGroup } from "./module.js";
+import type { SweepGroup } from "./module.ts";
 
 export const assignees = {
     reads: ["assignedAt", "lastWorkingAt"],

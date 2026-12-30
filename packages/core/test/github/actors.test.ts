@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { AUTOMATION_LOGIN_SUFFIX, isAutomationLogin } from "../../src/index.js";
+import { AUTOMATION_LOGIN_SUFFIX, isAutomationLogin } from "../../src/index.ts";
 
 describe("an automation's login", () => {
     it.each([

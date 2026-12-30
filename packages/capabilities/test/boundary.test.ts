@@ -12,10 +12,10 @@ import {
     validateCapabilityDeclarations,
     type AnyIntent,
 } from "@hiero-hackers/automation-core";
-import { CAPABILITIES, inactivity, triageQueue, prDashboard } from "../src/index.js";
-import { INACTIVITY_SETTINGS } from "../src/inactivity/settings.js";
-import { TRIAGE_QUEUE_SETTINGS } from "../src/triageQueue/settings.js";
-import { PR_DASHBOARD_SETTINGS } from "../src/prDashboard/settings.js";
+import { CAPABILITIES, inactivity, triageQueue, prDashboard } from "../src/index.ts";
+import { INACTIVITY_SETTINGS } from "../src/inactivity/settings.ts";
+import { TRIAGE_QUEUE_SETTINGS } from "../src/triageQueue/settings.ts";
+import { PR_DASHBOARD_SETTINGS } from "../src/prDashboard/settings.ts";
 import { configEnabling } from "@hiero-hackers/automation-core/author/testing";
 
 // Derived, not listed: the isolation claim below covers a capability the day

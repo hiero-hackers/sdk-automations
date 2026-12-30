@@ -7,8 +7,8 @@ import {
     type CapabilityConfig,
     type RepositoryConfig,
     type RepositoryMode,
-} from "../../src/config/index.js";
-import { configWith } from "./builders.js";
+} from "../../src/config/index.ts";
+import { configWith } from "./builders.ts";
 
 /** A configuration no parser built, for the rules that must hold without one. */
 function byHand(

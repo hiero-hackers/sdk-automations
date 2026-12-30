@@ -11,15 +11,15 @@ import {
     MAPPING_FAMILIES,
     RESERVED_BLOCK_KEYS,
     SKILL_TIERS,
-} from "../config/schema.js";
-import type { MappingFamily, RequiredMappings } from "../config/schema.js";
-import type { FactGroup, FactKind, GroupOf, IntentOperation, ResolverName } from "../catalogue.js";
-import { FACT_GROUPS, FACT_KINDS, RESOLVER_NAMES } from "../catalogue.js";
-import { carriesFactGroup, PRODUCER_KINDS } from "./groups/index.js";
-import { INTENT_OPERATIONS } from "../intents/index.js";
-import type { ProducerName, WebhookProducer } from "./producers.js";
-import type { Spec } from "../config/spec.js";
-import { producerReads, producersReading, producesKind } from "./producers.js";
+} from "../config/schema.ts";
+import type { MappingFamily, RequiredMappings } from "../config/schema.ts";
+import type { FactGroup, FactKind, GroupOf, IntentOperation, ResolverName } from "../catalogue.ts";
+import { FACT_GROUPS, FACT_KINDS, RESOLVER_NAMES } from "../catalogue.ts";
+import { carriesFactGroup, PRODUCER_KINDS } from "./groups/index.ts";
+import { INTENT_OPERATIONS } from "../intents/index.ts";
+import type { ProducerName, WebhookProducer } from "./producers.ts";
+import type { Spec } from "../config/spec.ts";
+import { producerReads, producersReading, producesKind } from "./producers.ts";
 
 /**
  * Triggers: what a capability wants to be woken for. An event

@@ -1,7 +1,7 @@
 /** The standing change request, when each reapable mode began, and the last commit: the timeline's. */
 
-import { instantOf, optionalInstant, recordOf } from "./decode.js";
-import type { GroupModule } from "./module.js";
+import { instantOf, optionalInstant, recordOf } from "./decode.ts";
+import type { GroupModule } from "./module.ts";
 
 const SINCE = new Date("2026-07-01T00:00:00.000Z");
 

@@ -6,8 +6,8 @@
 
 import type { RepositoryConfig } from "@hiero-hackers/automation-core";
 import { describe, expect, it } from "vitest";
-import { renderManagedBody, type Call } from "../../src/shell/effects.js";
-import { operationOf, planFor } from "../../src/shell/apply/operations/index.js";
+import { renderManagedBody, type Call } from "../../src/shell/effects.ts";
+import { operationOf, planFor } from "../../src/shell/apply/operations/index.ts";
 import {
     commentEffect,
     configFor,
@@ -18,7 +18,7 @@ import {
     READY_LABEL,
     REVIEW_LABEL,
     TRIAGE_LABEL,
-} from "./apply/effect-harness.js";
+} from "./apply/effect-harness.ts";
 
 /** The define each move plans first: the mapped name with the platform's colour (D202). */
 const DEFINE_READY = {

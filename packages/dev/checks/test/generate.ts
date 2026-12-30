@@ -6,16 +6,12 @@
  * markdown by hand until the diff goes away" is a check people learn to
  * silence. Nothing here decides anything — `generated.ts` renders, this walks
  * the documents and writes.
- *
- * Run by `tsx`, the runner the workspace already uses for its scripts: core
- * ships TypeScript sources with `.js` specifiers, which `node` cannot resolve
- * on its own.
  */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { generatedDocuments, generatedFiles, rewriteGeneratedBlocks } from "./generated.js";
-import { repoRoot } from "./repository.js";
+import { generatedDocuments, generatedFiles, rewriteGeneratedBlocks } from "./generated.ts";
+import { repoRoot } from "./repository.ts";
 
 /** Write only a changed file, so a second run reports `unchanged` for everything. */
 function write(path: string, before: string | null, after: string): void {

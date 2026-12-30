@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
 import type { RepositoryRef } from "@hiero-hackers/automation-core";
 import { capture } from "@hiero-hackers/automation-testkit";
-import { liveGitHub } from "../../../src/shell/compose/live.js";
-import { createItemDecider } from "../../../src/shell/decide/item.js";
-import { createDeliveries } from "../../../src/shell/inbound/deliveries.js";
-import type { ShellEvent } from "../../../src/shell/log.js";
-import { createSweep, type Swept } from "../../../src/shell/sweep/sweep.js";
-import { Store, storedReads } from "../../../src/store/index.js";
-import { HOUR, scriptedGitHub } from "./scripted-github.js";
+import { liveGitHub } from "../../../src/shell/compose/live.ts";
+import { createItemDecider } from "../../../src/shell/decide/item.ts";
+import { createDeliveries } from "../../../src/shell/inbound/deliveries.ts";
+import type { ShellEvent } from "../../../src/shell/log.ts";
+import { createSweep, type Swept } from "../../../src/shell/sweep/sweep.ts";
+import { Store, storedReads } from "../../../src/store/index.ts";
+import { HOUR, scriptedGitHub } from "./scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
 /** Where the issue and pull-request captures were taken. */

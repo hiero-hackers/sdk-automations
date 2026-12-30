@@ -5,8 +5,8 @@
  */
 
 import { createHash } from "node:crypto";
-import { MANAGED_COMMENT_KINDS, type ItemRef, type ManagedCommentKind } from "../catalogue.js";
-import { COMMANDS, type Command } from "../config/schema.js";
+import { MANAGED_COMMENT_KINDS, type ItemRef, type ManagedCommentKind } from "../catalogue.ts";
+import { COMMANDS, type Command } from "../config/schema.ts";
 
 // ─── Shape and bounds ────────────────────────────────────────────────
 

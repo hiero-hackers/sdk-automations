@@ -19,8 +19,8 @@
 
 import { describe, expect, it } from "vitest";
 import { capture } from "@hiero-hackers/automation-testkit";
-import { normalizeDelivery, UNREAD, type RepositoryConfig } from "../../../src/index.js";
-import { configWith } from "../../config/builders.js";
+import { normalizeDelivery, UNREAD, type RepositoryConfig } from "../../../src/index.ts";
+import { configWith } from "../../config/builders.ts";
 
 /** The capture-session sandbox's mapping, plus the two command words. */
 const config = configWith({

@@ -24,9 +24,9 @@ import {
     type StructuredExplanation,
     type TypedDeclaration,
 } from "@hiero-hackers/automation-core";
-import { CAPABILITIES } from "../src/index.js";
-import { triageQueue } from "../src/triageQueue/capability.js";
-import { inactivity } from "../src/inactivity/capability.js";
+import { CAPABILITIES } from "../src/index.ts";
+import { triageQueue } from "../src/triageQueue/capability.ts";
+import { inactivity } from "../src/inactivity/capability.ts";
 import {
     factsFor,
     configEnabling,

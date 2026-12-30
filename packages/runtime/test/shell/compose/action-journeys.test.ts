@@ -15,9 +15,9 @@ import {
     WEBHOOK_CAPTURES,
     type Row,
 } from "@hiero-hackers/automation-testkit";
-import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.js";
-import { runAction, runStore } from "../../../src/shell/compose/action/run.js";
-import { scriptedGitHub } from "./scripted-github.js";
+import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.ts";
+import { runAction, runStore } from "../../../src/shell/compose/action/run.ts";
+import { scriptedGitHub } from "./scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
 

@@ -12,17 +12,17 @@ import {
     type WriteResult,
     type WriteVerbs,
 } from "@hiero-hackers/automation-core";
-import type { FactKind, Ledger, StoredWarning } from "../../store/index.js";
-import type { Call, EffectOutcomeCode, EffectOutcomeName } from "../effects.js";
-import type { Confirmation, SendContext } from "./operations/handler.js";
+import type { FactKind, Ledger, StoredWarning } from "../../store/index.ts";
+import type { Call, EffectOutcomeCode, EffectOutcomeName } from "../effects.ts";
+import type { Confirmation, SendContext } from "./operations/handler.ts";
 import {
     confirmCall,
     holdCall,
     operationOf,
     sendCall as sendByHandler,
     traitsOf,
-} from "./operations/index.js";
-import { laneSpent, type Pass, type Stopped } from "./pass.js";
+} from "./operations/index.ts";
+import { laneSpent, type Pass, type Stopped } from "./pass.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 

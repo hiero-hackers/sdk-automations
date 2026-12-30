@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { scrubPayload } from "../src/scrub.js";
+import { scrubPayload } from "../src/scrub.ts";
 
 const payload = {
     action: "opened",

@@ -8,9 +8,9 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { GENERAL_RULES } from "../../src/safety/index.js";
-import { assertedWorld } from "../../src/safety/world.js";
-import { capabilityOff, config, context, evalWrite, request } from "./builders.js";
+import { GENERAL_RULES } from "../../src/safety/index.ts";
+import { assertedWorld } from "../../src/safety/world.ts";
+import { capabilityOff, config, context, evalWrite, request } from "./builders.ts";
 
 describe("the check order is contract, and now assertable directly", () => {
     /**

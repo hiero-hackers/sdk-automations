@@ -3,8 +3,8 @@
  * every capability states them in. No settings of any kind live here.
  */
 
-import type { MappableMeaning } from "../config/index.js";
-import { observedMeaningsOf, type ObservedModes } from "../safety/index.js";
+import type { MappableMeaning } from "../config/index.ts";
+import { observedMeaningsOf, type ObservedModes } from "../safety/index.ts";
 import {
     closureOf,
     ISSUE_EDGES,
@@ -12,7 +12,7 @@ import {
     PR_EDGES,
     type Edge,
     type TransitionCause,
-} from "../workflow/index.js";
+} from "../workflow/index.ts";
 import {
     UNREAD,
     type AssigneeClock,
@@ -23,7 +23,7 @@ import {
     type ResolverInput,
     type ResolverOutput,
     type Unread,
-} from "../catalogue.js";
+} from "../catalogue.ts";
 
 // ─── The three stops ─────────────────────────────────────────────────
 

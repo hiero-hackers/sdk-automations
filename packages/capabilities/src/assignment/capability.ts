@@ -11,8 +11,8 @@ import {
     type IntentFor,
     type PlatformHandle,
 } from "@hiero-hackers/automation-core/author";
-import { alreadyClaimed, atCap, claimed, deniedBy, notYetClaimable, released } from "./messages.js";
-import { ASSIGNMENT_SETTINGS } from "./settings.js";
+import { alreadyClaimed, atCap, claimed, deniedBy, notYetClaimable, released } from "./messages.ts";
+import { ASSIGNMENT_SETTINGS } from "./settings.ts";
 
 /** No `requiredMappings`: a command word has no default spelling, so the guard below says it instead. */
 export const assignmentDeclaration = declareCapability({

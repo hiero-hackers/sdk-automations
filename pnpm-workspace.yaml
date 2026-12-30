@@ -8,3 +8,22 @@ packages:
     - packages/dev/checks
     - packages/dev/lab
     - packages/dev/testkit
+
+# Every key below is a map on purpose: the checks read any `- ` line in this file as a package.
+catalog:
+    "@stryker-mutator/core": ^10.2.0
+    "@stryker-mutator/vitest-runner": ^10.2.0
+    "@types/node": ^24.19.5
+    "fast-check": ^5.0.1
+    "typescript": ^7.1.2
+    "vitest": ^5.1.2
+    "yaml": ^2.9.1
+
+# Both for Stryker 10, which pins the vulnerable ranges. Remove when it moves.
+overrides:
+    "minimatch@<11.0.1": ">=11.0.1 <12"
+    "qs@<6.16.1": ">=6.16.1"
+
+# pnpm 12 fails the install on an undeclared build script. esbuild runs without its own.
+allowBuilds:
+    esbuild: false

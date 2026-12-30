@@ -18,9 +18,9 @@ import {
 import {
     parseActionEnvironment,
     type ActionRun,
-} from "../../../src/shell/compose/action/inputs.js";
-import { runAction, runStore } from "../../../src/shell/compose/action/run.js";
-import { scriptedGitHub } from "./scripted-github.js";
+} from "../../../src/shell/compose/action/inputs.ts";
+import { runAction, runStore } from "../../../src/shell/compose/action/run.ts";
+import { scriptedGitHub } from "./scripted-github.ts";
 
 function sweepRun(repository: string): ActionRun {
     const parsed = parseActionEnvironment({

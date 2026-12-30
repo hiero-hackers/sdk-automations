@@ -1,21 +1,21 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONFIGS, JOURNEYS, WEBHOOK_CAPTURES } from "@hiero-hackers/automation-testkit";
-import { CAPTURE_ORDER, CASES, PULL_REQUEST_LISTENERS } from "../src/action/cases.js";
+import { CAPTURE_ORDER, CASES, PULL_REQUEST_LISTENERS } from "../src/action/cases.ts";
 import {
     readBackDifferences,
     rowDifferences,
     sorted,
     type LogRow,
     type TimelineEvent,
-} from "../src/action/judge.js";
+} from "../src/action/judge.ts";
 import {
     parseLog,
     QUIET_MS,
     runsRaised,
     settlementOf,
     type WorkflowRun,
-} from "../src/action/runs.js";
+} from "../src/action/runs.ts";
 
 const ISSUE = { kind: "issue", number: 200 } as const;
 

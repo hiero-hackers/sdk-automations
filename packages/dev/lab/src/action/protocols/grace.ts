@@ -4,8 +4,8 @@
  * re-warned, and a sweep after the grace acts on the third. Every sweep is dispatched by hand.
  */
 
-import { ladderConfig, SHORT_GRACE_MS } from "../configs.js";
-import { actionEventsSince, countsOf } from "../judge.js";
+import { ladderConfig, SHORT_GRACE_MS } from "../configs.ts";
+import { actionEventsSince, countsOf } from "../judge.ts";
 import {
     actionWrites,
     BOT,
@@ -14,7 +14,7 @@ import {
     sweepOnce,
     verdictOf,
     type Protocol,
-} from "./kit.js";
+} from "./kit.ts";
 
 /** Between the warning and the sweep that must refuse. */
 const INSIDE_MS = 5 * 60_000;

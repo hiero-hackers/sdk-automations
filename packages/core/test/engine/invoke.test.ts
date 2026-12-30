@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { declareCapability, spec, type ResolverName } from "../../src/index.js";
-import { EngineHandle } from "../../src/engine/invoke.js";
-import { webhookIssue } from "../../src/author/testing.js";
+import { declareCapability, spec, type ResolverName } from "../../src/index.ts";
+import { EngineHandle } from "../../src/engine/invoke.ts";
+import { webhookIssue } from "../../src/author/testing.ts";
 
 const declaration = declareCapability({
     name: "fixture",

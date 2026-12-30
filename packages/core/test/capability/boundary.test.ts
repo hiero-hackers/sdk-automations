@@ -14,8 +14,8 @@ import {
     projectCapabilityView,
     spec,
     text,
-} from "../../src/index.js";
-import { configWith } from "../config/builders.js";
+} from "../../src/index.ts";
+import { configWith } from "../config/builders.ts";
 
 const declaration = declareCapability({
     name: "fixture",

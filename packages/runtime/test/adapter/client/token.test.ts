@@ -7,8 +7,8 @@ import {
     isWellFormedTokenOutcome,
     isPastExpiry,
     staticTokenSource,
-} from "../../../src/adapter/client/token.js";
-import { HOUR_MS, installationToken as token, TEST_NOW as START } from "../harness.js";
+} from "../../../src/adapter/client/token.ts";
+import { HOUR_MS, installationToken as token, TEST_NOW as START } from "../harness.ts";
 
 describe("reading a token's age", () => {
     it("is past expiry at the expiry instant, not a millisecond later", () => {

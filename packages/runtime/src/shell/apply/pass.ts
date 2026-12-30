@@ -8,7 +8,7 @@ import type {
     RepositoryRef,
     WarningToRecord,
 } from "@hiero-hackers/automation-core";
-import type { EffectOutcomeCode, EffectOutcomeName } from "../effects.js";
+import type { EffectOutcomeCode, EffectOutcomeName } from "../effects.ts";
 
 /** Everything one pass over one effect shares. */
 export interface Pass {

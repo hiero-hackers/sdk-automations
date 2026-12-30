@@ -5,8 +5,8 @@ import type {
     PlatformHandle,
     SettingsOf,
 } from "@hiero-hackers/automation-core/author";
-import type { InactivityDeclaration } from "./declaration.js";
-import type { INACTIVITY_SETTINGS } from "./settings.js";
+import type { InactivityDeclaration } from "./declaration.ts";
+import type { INACTIVITY_SETTINGS } from "./settings.ts";
 
 /** Everything this repository asked inactivity for, read and defaulted. */
 export type InactivitySettings = SettingsOf<typeof INACTIVITY_SETTINGS>;

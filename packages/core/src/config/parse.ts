@@ -3,10 +3,10 @@
  * order below is what a maintainer reads their mistakes in, and tests freeze it.
  */
 
-import { DEFAULT_LABEL_MAPPINGS } from "./label-defaults.js";
-import type { SettingsView } from "./spec.js";
-import type { Mappings, ParseConfigOptions, RepositoryConfig } from "./schema.js";
-import { err, type Checked, type ConfigResult } from "./results.js";
+import { DEFAULT_LABEL_MAPPINGS } from "./label-defaults.ts";
+import type { SettingsView } from "./spec.ts";
+import type { Mappings, ParseConfigOptions, RepositoryConfig } from "./schema.ts";
+import { err, type Checked, type ConfigResult } from "./results.ts";
 import {
     checkRequiredMappings,
     checkSchemaVersion,
@@ -17,7 +17,7 @@ import {
     readMode,
     readPrincipals,
     readSince,
-} from "./sections.js";
+} from "./sections.ts";
 
 /**
  * A null-prototype record, so a key nobody set always reads `undefined`:

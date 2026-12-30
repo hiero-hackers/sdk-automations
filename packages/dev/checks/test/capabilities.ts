@@ -2,7 +2,7 @@ import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
 import type { DeclaredTrigger, RequiredMappings, Spec } from "@hiero-hackers/automation-core";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { normalizeNewlines, repoRoot, repositoryFiles } from "./repository.js";
+import { normalizeNewlines, repoRoot, repositoryFiles } from "./repository.ts";
 
 export interface ShippedCapability {
     readonly name: string;

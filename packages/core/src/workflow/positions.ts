@@ -5,7 +5,7 @@ import {
     MEANING_FACTS,
     type EntityKind,
     type MappableMeaning,
-} from "../config/index.js";
+} from "../config/index.ts";
 
 export type { EntityKind };
 

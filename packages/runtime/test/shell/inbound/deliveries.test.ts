@@ -26,16 +26,16 @@ import {
     type EngineCapability,
     type RepositoryRef,
 } from "@hiero-hackers/automation-core";
-import { Store } from "../../../src/store/index.js";
+import { Store } from "../../../src/store/index.ts";
 import { triageQueue } from "@hiero-hackers/automation-capabilities";
 import { capture } from "@hiero-hackers/automation-testkit";
-import { createDeliveries, type Delivery } from "../../../src/shell/inbound/deliveries.js";
-import { createItemDecider } from "../../../src/shell/decide/item.js";
-import type { Applier } from "../../../src/shell/apply/apply.js";
-import type { ExternalsForDelivery } from "../../../src/shell/decide/externals.js";
-import { stubbedExternals } from "../stubbed-externals.js";
-import type { Log, ShellEvent } from "../../../src/shell/log.js";
-import { spending, type Spending } from "../spending.js";
+import { createDeliveries, type Delivery } from "../../../src/shell/inbound/deliveries.ts";
+import { createItemDecider } from "../../../src/shell/decide/item.ts";
+import type { Applier } from "../../../src/shell/apply/apply.ts";
+import type { ExternalsForDelivery } from "../../../src/shell/decide/externals.ts";
+import { stubbedExternals } from "../stubbed-externals.ts";
+import type { Log, ShellEvent } from "../../../src/shell/log.ts";
+import { spending, type Spending } from "../spending.ts";
 
 /**
  * Every lane here logs into one list, cleared per test. The event stream is

@@ -4,7 +4,7 @@
  * that spelling is used as it is, colour included.
  */
 
-import type { MappableMeaning } from "./schema.js";
+import type { MappableMeaning } from "./schema.ts";
 
 export interface LabelDefault {
     /** The spelling a repository gets without a mapping; `mappings.labels` overrides it. */

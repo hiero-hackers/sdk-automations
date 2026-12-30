@@ -3,18 +3,11 @@
  * (D182). A `;` ends a Mermaid statement, so one inside a message left §4's
  * sequence diagram unrenderable for weeks and no check noticed: a diagram
  * that cannot render is a page that lies quietly.
- *
- * The whole DOM shim is `window` and `document`; the parser reaches for no
- * other global under Node.
  */
 
+import mermaid from "mermaid";
 import { describe, expect, it } from "vitest";
-import { lines, markdownDocuments } from "./repository.js";
-
-const { JSDOM } = await import("jsdom");
-const { window } = new JSDOM("<!doctype html><html><body></body></html>");
-Object.assign(globalThis, { window, document: window.document });
-const mermaid = (await import("mermaid")).default;
+import { lines, markdownDocuments } from "./repository.ts";
 
 /** A diagram and the line its fence opens on, which is what a reader scrolls to. */
 interface Block {

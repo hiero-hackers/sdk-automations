@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { readMeaningFamily, type MeaningFamily } from "../../src/config/sections.js";
+import { readMeaningFamily, type MeaningFamily } from "../../src/config/sections.ts";
 
 type Signal = "hello" | "goodbye" | "thanks";
 

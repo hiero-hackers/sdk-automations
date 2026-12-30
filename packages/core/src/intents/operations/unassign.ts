@@ -1,6 +1,6 @@
 /** One named login, removed from an item's assignees. */
 
-import type { OperationModule } from "./module.js";
+import type { OperationModule } from "./module.ts";
 
 export const unassign: OperationModule<"unassign"> = {
     facts: {

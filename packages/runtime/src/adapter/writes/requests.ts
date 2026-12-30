@@ -10,8 +10,8 @@ import type {
     WriteResult,
     WriteVerbs,
 } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
-import { repoPath, type GitHubWriteRequest } from "../client/contract.js";
+import type { Allowance } from "../client/allowance.ts";
+import { repoPath, type GitHubWriteRequest } from "../client/contract.ts";
 
 /** The one status the endpoints disagree about; the fallback is `invisible`, never `already` (D46). */
 export type NotFoundMeaning = "invisible" | "labelMayBeAbsent";

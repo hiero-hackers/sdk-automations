@@ -6,10 +6,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
 import { createWorld, type WorldSeed } from "@hiero-hackers/automation-testkit";
-import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.js";
-import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.js";
-import { SWEEP_WRITE_CALLS } from "../../../src/shell/sweep/budgets.js";
-import { scriptedGitHub, UPDATED } from "./scripted-github.js";
+import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.ts";
+import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
+import { SWEEP_WRITE_CALLS } from "../../../src/shell/sweep/budgets.ts";
+import { scriptedGitHub, UPDATED } from "./scripted-github.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REVISION = "status: needs revision";

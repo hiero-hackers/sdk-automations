@@ -10,8 +10,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readGeneratedBlock } from "./generated.js";
-import { repoRoot } from "./repository.js";
+import { readGeneratedBlock } from "./generated.ts";
+import { repoRoot } from "./repository.ts";
 
 interface Baseline {
     readonly topLevel: readonly string[];

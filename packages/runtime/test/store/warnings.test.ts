@@ -10,8 +10,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { Store } from "../../src/store/store.js";
-import type { Fact, StoredWarning } from "../../src/store/index.js";
+import { Store } from "../../src/store/store.ts";
+import type { Fact, StoredWarning } from "../../src/store/index.ts";
 
 const ACT =
     '["inactivity","o","r","issue","40","releaseAssignment","assignmentWentStale","2026-08-01T00:00:00.000Z"]';

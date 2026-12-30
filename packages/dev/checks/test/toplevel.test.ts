@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { repositoryFiles, workspacePackages } from "./repository.js";
+import { repositoryFiles, workspacePackages } from "./repository.ts";
 
 /** The first segment of every workspace entry — today, just `packages`. */
 export function packageRoots(entries: readonly string[]): Set<string> {

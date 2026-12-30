@@ -5,11 +5,11 @@
  * promise docs/configuration.md makes to maintainers, tested here.
  */
 
-import { parseConfig } from "../../src/config/parse.js";
+import { parseConfig } from "../../src/config/parse.ts";
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
-import { MAPPABLE_MEANINGS, meaningsOfLabels, skillsOfLabels } from "../../src/config/index.js";
-import { configWith } from "./builders.js";
+import { MAPPABLE_MEANINGS, meaningsOfLabels, skillsOfLabels } from "../../src/config/index.ts";
+import { configWith } from "./builders.ts";
 
 const config = configWith({
     labels: {

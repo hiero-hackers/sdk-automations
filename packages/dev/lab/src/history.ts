@@ -3,14 +3,14 @@
  * every item open then, with its comments, timeline, and a pull request's reviews, commits and
  * closing issues, cut at that instant, prose blanked, then scrubbed (protocol 7.1).
  *
- * Usage: GITHUB_TOKEN=... tsx src/history.ts <owner/repo> <instant ISO> <out.json>
+ * Usage: GITHUB_TOKEN=... node src/history.ts <owner/repo> <instant ISO> <out.json>
  * Read-only: every call is a GET or the GraphQL read; the output goes to `evidence/pending/` for
  * the protocol's read-every-file step before promotion.
  */
 
 import { writeFileSync } from "node:fs";
-import { createGitHub, type Call } from "./github.js";
-import { scrubPayload } from "./scrub.js";
+import { createGitHub, type Call } from "./github.ts";
+import { scrubPayload } from "./scrub.ts";
 
 const PAGE = 100;
 
@@ -371,7 +371,7 @@ async function main(): Promise<void> {
         token === undefined
     ) {
         throw new Error(
-            "usage: GITHUB_TOKEN=... tsx src/history.ts <owner/repo> <instant ISO> <out.json>",
+            "usage: GITHUB_TOKEN=... node src/history.ts <owner/repo> <instant ISO> <out.json>",
         );
     }
     const history = await pullHistory(createGitHub(token), fullName, instant);

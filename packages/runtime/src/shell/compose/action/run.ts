@@ -14,18 +14,18 @@ import {
     type EngineCapability,
     type ItemRef,
 } from "@hiero-hackers/automation-core";
-import { Store, storedReads } from "../../../store/index.js";
-import { createApplier, recordedWarningsIn } from "../../apply/apply.js";
-import { createItemDecider, type DecideItem } from "../../decide/item.js";
-import { hearsPullRequests, wantsSweeping } from "../../decide/schedule.js";
-import { hydrateWarnings } from "../../decide/warnings.js";
-import type { EffectOutcome } from "../../effects.js";
-import { createDeliveries, type DeliveryOutcome } from "../../inbound/deliveries.js";
-import { contained, createLogger, type Log } from "../../log.js";
-import { SNAPSHOT_MAX_AGE_MS, SWEEP_WRITE_CALLS } from "../../sweep/budgets.js";
-import { createSweep, type Fired, type SweepStop, type Swept } from "../../sweep/sweep.js";
-import { liveGitHub } from "../live.js";
-import { itemNamedBy, RUNNER_GRANTS, type ActionRun } from "./inputs.js";
+import { Store, storedReads } from "../../../store/index.ts";
+import { createApplier, recordedWarningsIn } from "../../apply/apply.ts";
+import { createItemDecider, type DecideItem } from "../../decide/item.ts";
+import { hearsPullRequests, wantsSweeping } from "../../decide/schedule.ts";
+import { hydrateWarnings } from "../../decide/warnings.ts";
+import type { EffectOutcome } from "../../effects.ts";
+import { createDeliveries, type DeliveryOutcome } from "../../inbound/deliveries.ts";
+import { contained, createLogger, type Log } from "../../log.ts";
+import { SNAPSHOT_MAX_AGE_MS, SWEEP_WRITE_CALLS } from "../../sweep/budgets.ts";
+import { createSweep, type Fired, type SweepStop, type Swept } from "../../sweep/sweep.ts";
+import { liveGitHub } from "../live.ts";
+import { itemNamedBy, RUNNER_GRANTS, type ActionRun } from "./inputs.ts";
 
 /** Why a run decided nothing, or what failed it; `kind` is the record or the log line that says so. */
 export type RunStop =

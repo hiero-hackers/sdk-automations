@@ -6,13 +6,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { writeFileSync } from "node:fs";
 import { configFor, useTempDir } from "@hiero-hackers/automation-testkit";
-import { keepCursor, readCursor } from "../../../src/shell/compose/action/cursor.js";
+import { keepCursor, readCursor } from "../../../src/shell/compose/action/cursor.ts";
 import {
     parseActionEnvironment,
     type ActionRun,
-} from "../../../src/shell/compose/action/inputs.js";
-import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.js";
-import { scriptedGitHub } from "./scripted-github.js";
+} from "../../../src/shell/compose/action/inputs.ts";
+import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
+import { scriptedGitHub } from "./scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
 const temp = useTempDir("action-cursor-");

@@ -3,7 +3,7 @@
  * Pure — no row and no clock, so the same facts always answer the same way.
  */
 
-import type { Fact, LedgerState } from "./facts.js";
+import type { Fact, LedgerState } from "./facts.ts";
 
 const broken = (detail: string): LedgerState => ({ kind: "inconsistent", detail });
 

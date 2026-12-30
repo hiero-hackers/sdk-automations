@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { contained, createLogger, detailOf, type ShellEvent } from "../../src/shell/log.js";
+import { contained, createLogger, detailOf, type ShellEvent } from "../../src/shell/log.ts";
 
 const AT = new Date("2026-08-07T10:00:00.000Z");
 

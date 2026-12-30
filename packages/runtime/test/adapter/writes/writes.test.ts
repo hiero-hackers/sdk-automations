@@ -8,9 +8,9 @@
 
 import type { ItemRef, WriteResult } from "@hiero-hackers/automation-core";
 import { describe, expect, it } from "vitest";
-import { ASSUMED_POOL_LIMIT, createAllowance } from "../../../src/adapter/client/allowance.js";
-import { MAX_RESPONSE_BODY_BYTES } from "../../../src/adapter/client/http.js";
-import { LABEL_ABSENT } from "../../../src/adapter/writes/writes.js";
+import { ASSUMED_POOL_LIMIT, createAllowance } from "../../../src/adapter/client/allowance.ts";
+import { MAX_RESPONSE_BODY_BYTES } from "../../../src/adapter/client/http.ts";
+import { LABEL_ABSENT } from "../../../src/adapter/writes/writes.ts";
 import {
     failure,
     installationToken as token,
@@ -19,7 +19,7 @@ import {
     TEST_ITEM as ITEM,
     TEST_NOW as NOW,
     type ResponseStep,
-} from "../harness.js";
+} from "../harness.ts";
 
 const ISSUE = "https://api.github.com/repos/hiero-hackers/sdk-automations/issues/132";
 const REPO = "https://api.github.com/repos/hiero-hackers/sdk-automations";

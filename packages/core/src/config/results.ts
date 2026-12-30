@@ -1,6 +1,6 @@
 /** What this layer gives back: the error types and the one constructor (D103). */
 
-import type { RepositoryConfig } from "./schema.js";
+import type { RepositoryConfig } from "./schema.ts";
 
 /** Why a configuration was rejected, in a form a report can use (D75). */
 export type ConfigErrorCode =

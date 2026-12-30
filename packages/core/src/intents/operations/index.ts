@@ -4,18 +4,18 @@
  * `describeChange`'s output literally, so rewording one is a behaviour change.
  */
 
-import type { IntentOperation, OperationFacts } from "../../catalogue.js";
-import { applyMappedLabel } from "./applyMappedLabel.js";
-import { assign } from "./assign.js";
-import { closePullRequest } from "./closePullRequest.js";
-import { lockIssue } from "./lockIssue.js";
-import type { OperationModule } from "./module.js";
-import { postManagedComment } from "./postManagedComment.js";
-import { releaseAssignment } from "./releaseAssignment.js";
-import { unassign } from "./unassign.js";
-import { unlockIssue } from "./unlockIssue.js";
+import type { IntentOperation, OperationFacts } from "../../catalogue.ts";
+import { applyMappedLabel } from "./applyMappedLabel.ts";
+import { assign } from "./assign.ts";
+import { closePullRequest } from "./closePullRequest.ts";
+import { lockIssue } from "./lockIssue.ts";
+import type { OperationModule } from "./module.ts";
+import { postManagedComment } from "./postManagedComment.ts";
+import { releaseAssignment } from "./releaseAssignment.ts";
+import { unassign } from "./unassign.ts";
+import { unlockIssue } from "./unlockIssue.ts";
 
-export type { ChangeSubject, OperationModule } from "./module.js";
+export type { ChangeSubject, OperationModule } from "./module.ts";
 
 /** Every operation's module, keyed by operation. */
 export const OPERATIONS: {

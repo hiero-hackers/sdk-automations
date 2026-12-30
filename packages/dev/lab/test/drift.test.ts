@@ -8,8 +8,8 @@ import {
     segmentsOf,
     type Sent,
     weather,
-} from "../src/probes/drift.js";
-import type { Pagination, Shape } from "../src/probes/reads.js";
+} from "../src/probes/drift.ts";
+import type { Pagination, Shape } from "../src/probes/reads.ts";
 
 const NEXT = '<https://api.github.com/x?page=2>; rel="next"';
 const NEXT_AND_LAST = `${NEXT}, <https://api.github.com/x?page=9>; rel="last"`;

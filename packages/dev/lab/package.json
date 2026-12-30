@@ -10,17 +10,16 @@
     "scripts": {
         "test": "tsc --noEmit && vitest run",
         "test:watch": "vitest",
-        "capture": "tsx src/capture.ts",
-        "history": "tsx src/history.ts",
-        "lab:probe": "tsx src/probes/run.ts",
-        "lab:action": "tsx src/action/run.ts"
+        "capture": "node src/capture.ts",
+        "history": "node src/history.ts",
+        "lab:probe": "node src/probes/run.ts",
+        "lab:action": "node src/action/run.ts"
     },
     "devDependencies": {
         "@hiero-hackers/automation-testkit": "workspace:*",
-        "@types/node": "^24.19.5",
-        "tsx": "^4.23.16",
-        "typescript": "^5.6.0",
-        "vitest": "^5.1.2"
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vitest": "catalog:"
     },
     "dependencies": {
         "@hiero-hackers/automation-core": "workspace:*"

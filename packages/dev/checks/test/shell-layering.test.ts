@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { repoRoot, repositoryFiles } from "./repository.js";
+import { repoRoot, repositoryFiles } from "./repository.ts";
 
 const SHELL = "packages/runtime/src/shell";
 

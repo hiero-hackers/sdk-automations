@@ -3,31 +3,31 @@
  * record, and stamp `probe-results.json`. It never adapts to what it sees — a difference
  * is a drift for a human to decide. Reads only, sandbox only, one request per record.
  *
- *   tsx src/probes/run.ts --plan   print every record and fixture, send nothing, exit 0
- *   tsx src/probes/run.ts          the run, with the four environment values set
+ *   node src/probes/run.ts --plan   print every record and fixture, send nothing, exit 0
+ *   node src/probes/run.ts          the run, with the four environment values set
  */
 
 import { createSign } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { drifted, driftOf, objectOf, outgrewOnePage, parsed, type Sent, weather } from "./drift.js";
-import { EvidenceLog, safeHeaders } from "../evidence.js";
-import { EVENT_SHAPES } from "./events.js";
-import { probeWebhooks, type WebhookResult } from "./webhooks.js";
+import { drifted, driftOf, objectOf, outgrewOnePage, parsed, type Sent, weather } from "./drift.ts";
+import { EvidenceLog, safeHeaders } from "../evidence.ts";
+import { EVENT_SHAPES } from "./events.ts";
+import { probeWebhooks, type WebhookResult } from "./webhooks.ts";
 import {
     describeFixture,
     FIXTURE_NAMES,
     FIXTURES,
     type Fixture,
     type FixtureName,
-} from "./fixtures.js";
+} from "./fixtures.ts";
 import {
     SHAPE_RECORDS,
     type Conditional,
     type RequestTemplate,
     type ShapeRecord,
     type WireRead,
-} from "./reads.js";
+} from "./reads.ts";
 
 // ─── Bounds ──────────────────────────────────────────────────────────
 

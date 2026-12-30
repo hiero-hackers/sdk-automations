@@ -6,14 +6,14 @@
  * never I/O; everything derivable is derived.
  */
 
-import type { Facts, ItemRef, RepositoryRef } from "../catalogue.js";
+import type { Facts, ItemRef, RepositoryRef } from "../catalogue.ts";
 import {
     factGroupUnread,
     modesOf,
     projectCapabilityView,
     type CapabilityView,
     type TypedDeclaration,
-} from "../capability/index.js";
+} from "../capability/index.ts";
 import {
     addressManagedComment,
     managedCommentOf,
@@ -23,8 +23,8 @@ import {
     type Intent,
     type ManagedComment,
     type WarningRecord,
-} from "../intents/index.js";
-import type { PermissionGrant } from "../github/index.js";
+} from "../intents/index.ts";
+import type { PermissionGrant } from "../github/index.ts";
 import {
     EngineHandle,
     isSkipSignal,
@@ -32,10 +32,10 @@ import {
     thrownDetail,
     type EngineCapability,
     type ResolverSource,
-} from "./invoke.js";
-import { normalizeDelivery } from "./events.js";
-import { effectiveMode, type RepositoryConfig } from "../config/index.js";
-import { closureOf } from "../workflow/index.js";
+} from "./invoke.ts";
+import { normalizeDelivery } from "./events.ts";
+import { effectiveMode, type RepositoryConfig } from "../config/index.ts";
+import { closureOf } from "../workflow/index.ts";
 import {
     activitySinceWarning,
     deriveWorld,
@@ -46,7 +46,7 @@ import {
     type PendingWarning,
     type SafetyVerdict,
     type WriteContext,
-} from "../safety/index.js";
+} from "../safety/index.ts";
 import {
     exemptionFinding,
     explanationFinding,
@@ -56,8 +56,8 @@ import {
     type Finding,
     type Report,
     type Subject,
-} from "../report/index.js";
-import { wouldApplyFinding, writeRequestFor } from "./change.js";
+} from "../report/index.ts";
+import { wouldApplyFinding, writeRequestFor } from "./change.ts";
 
 // ─── What goes in, what comes out ────────────────────────────────────
 

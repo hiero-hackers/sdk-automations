@@ -1,6 +1,6 @@
 /** An issue locked so that only maintainers may comment on it. */
 
-import type { OperationModule } from "./module.js";
+import type { OperationModule } from "./module.ts";
 
 export const lockIssue: OperationModule<"lockIssue"> = {
     facts: {

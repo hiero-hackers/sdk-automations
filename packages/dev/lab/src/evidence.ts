@@ -35,12 +35,16 @@ export function safeHeaders(headers: Readonly<Record<string, string>>): Record<s
 export class EvidenceLog {
     private sequence = 0;
     private readonly path: string;
+    private readonly experiment: string;
+    private readonly runId: string;
 
     constructor(
-        private readonly experiment: string,
-        private readonly runId: string = new Date().toISOString().replace(/[:.]/g, "-"),
+        experiment: string,
+        runId: string = new Date().toISOString().replace(/[:.]/g, "-"),
         directory: string = fileURLToPath(new URL("../evidence/", import.meta.url)),
     ) {
+        this.experiment = experiment;
+        this.runId = runId;
         mkdirSync(directory, { recursive: true });
         this.path = join(directory, `${experiment}-${this.runId}.jsonl`);
     }

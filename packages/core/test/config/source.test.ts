@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABSENT_CONFIG_REVISION, CONFIG_PATH, revisionOf } from "../../src/config/index.js";
+import { ABSENT_CONFIG_REVISION, CONFIG_PATH, revisionOf } from "../../src/config/index.ts";
 
 describe("configuration source identity", () => {
     it("shares one path and one absent revision", () => {

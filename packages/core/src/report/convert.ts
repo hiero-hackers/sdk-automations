@@ -3,10 +3,10 @@
  * own return shape; the classification lives in ONE table, not in each surface.
  */
 
-import type { SafetyRefusalCode, SafetyVerdict } from "../safety/index.js";
-import type { StructuredExplanation } from "../catalogue.js";
-import type { IntentScreen } from "../intents/index.js";
-import { finding, type Finding, type Severity, type Subject } from "./finding.js";
+import type { SafetyRefusalCode, SafetyVerdict } from "../safety/index.ts";
+import type { StructuredExplanation } from "../catalogue.ts";
+import type { IntentScreen } from "../intents/index.ts";
+import { finding, type Finding, type Severity, type Subject } from "./finding.ts";
 
 /**
  * `notice` means nothing happened and that was correct; `problem` means a human

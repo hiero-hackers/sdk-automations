@@ -1,7 +1,7 @@
 /** The workflow layer: what states exist, and how they move. */
-export * from "./positions.js";
-export * from "./causes.js";
-export * from "./state.js";
-export * from "./transitions.js";
-export * from "./reference.js";
-export * from "./project.js";
+export * from "./positions.ts";
+export * from "./causes.ts";
+export * from "./state.ts";
+export * from "./transitions.ts";
+export * from "./reference.ts";
+export * from "./project.ts";

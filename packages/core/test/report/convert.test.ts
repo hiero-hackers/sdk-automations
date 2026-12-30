@@ -15,8 +15,8 @@ import {
     screenFinding,
     verdictFinding,
     type Subject,
-} from "../../src/report/index.js";
-import type { SafetyVerdict } from "../../src/safety/index.js";
+} from "../../src/report/index.ts";
+import type { SafetyVerdict } from "../../src/safety/index.ts";
 
 const item: Subject = {
     kind: "item",

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { WEBHOOK_CAPTURES } from "@hiero-hackers/automation-testkit";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { repoRoot } from "./repository.js";
+import { repoRoot } from "./repository.ts";
 
 const RESULTS = "packages/dev/lab/probe-results.json";
 

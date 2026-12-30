@@ -3,8 +3,8 @@
  * make them. Derivation is the sole constructor (D92).
  */
 
-import { MAPPABLE_MEANINGS, type MappableMeaning } from "../config/index.js";
-import { closureOf, type ClosureReason, type Projection } from "../workflow/index.js";
+import { MAPPABLE_MEANINGS, type MappableMeaning } from "../config/index.ts";
+import { closureOf, type ClosureReason, type Projection } from "../workflow/index.ts";
 
 /** A pull request's native mode — GitHub's own state, never a label. */
 export const PULL_REQUEST_MODES = ["draft", "changesRequested"] as const;

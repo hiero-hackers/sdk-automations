@@ -37,8 +37,8 @@ import {
     isIssueMeaning,
     isPrCause,
     isPrMeaning,
-} from "../../src/workflow/index.js";
-import { MAPPABLE_MEANINGS } from "../../src/config/index.js";
+} from "../../src/workflow/index.ts";
+import { MAPPABLE_MEANINGS } from "../../src/config/index.ts";
 
 const ALL_ISSUE_CAUSES: readonly IssueCause[] = ISSUE_CAUSES;
 const ALL_PR_CAUSES: readonly PrCause[] = PR_CAUSES;

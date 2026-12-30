@@ -4,9 +4,9 @@
  * is lost to the concurrency group.
  */
 
-import { READY_LABEL, lockingConfig } from "../configs.js";
-import { TRIAGE_LABEL } from "../cases.js";
-import { codesOf, issueRef, actionWrites, verdictOf, type Context, type Protocol } from "./kit.js";
+import { READY_LABEL, lockingConfig } from "../configs.ts";
+import { TRIAGE_LABEL } from "../cases.ts";
+import { codesOf, issueRef, actionWrites, verdictOf, type Context, type Protocol } from "./kit.ts";
 
 /** The gap between the two changes, one repetition each. */
 const GAPS_MS = [0, 1_000, 5_000];

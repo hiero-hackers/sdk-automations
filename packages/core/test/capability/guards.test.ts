@@ -18,7 +18,7 @@ import {
     skipped,
     type PlatformHandle,
     type StructuredExplanation,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 const fixture = declareCapability({
     name: "fixture",

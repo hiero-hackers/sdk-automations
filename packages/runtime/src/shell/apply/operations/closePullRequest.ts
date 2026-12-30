@@ -1,6 +1,6 @@
 /** Closing a pull request unmerged: the plan, and the state read that proves it. */
 
-import { planWithNotice, type OperationHandler } from "./handler.js";
+import { planWithNotice, type OperationHandler } from "./handler.ts";
 
 export const closePullRequest: OperationHandler<"closePullRequest"> = {
     verbs: ["closePullRequest"],

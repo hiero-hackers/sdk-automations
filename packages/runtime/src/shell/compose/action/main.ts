@@ -3,6 +3,6 @@
  * Locally, `pnpm --filter … action`.
  */
 
-import { runEntry } from "./entry.js";
+import { runEntry } from "./entry.ts";
 
 process.exitCode = await runEntry(process.env);

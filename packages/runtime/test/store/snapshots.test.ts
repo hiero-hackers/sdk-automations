@@ -15,7 +15,7 @@ import {
     storedReads,
     type ItemSnapshot,
     type SnapshotFacts,
-} from "../../src/store/snapshots.js";
+} from "../../src/store/snapshots.ts";
 
 const ISSUE = { kind: "issue", number: 12 } as const;
 

@@ -4,7 +4,7 @@
  * (D125). Not here: effects (`../intents/`), the shared vocabulary
  * (`../catalogue.ts`), config (`../config/`), safety (`../safety/`), workflow (`../workflow/`).
  */
-export * from "./producers.js";
+export * from "./producers.ts";
 export {
     GROUPS,
     PRODUCER_KINDS,
@@ -24,12 +24,12 @@ export {
     type GroupValue,
     type KeptGroups,
     type KeptOn,
-} from "./groups/index.js";
-export * from "./facts.js";
-export * from "./declaration.js";
-export * from "./factory.js";
-export * from "./boundary.js";
-export { skipped } from "./guards.js";
+} from "./groups/index.ts";
+export * from "./facts.ts";
+export * from "./declaration.ts";
+export * from "./factory.ts";
+export * from "./boundary.ts";
+export { skipped } from "./guards.ts";
 export {
     block,
     count,
@@ -45,4 +45,4 @@ export {
     spec,
     text,
     writeDuration,
-} from "./settings.js";
+} from "./settings.ts";

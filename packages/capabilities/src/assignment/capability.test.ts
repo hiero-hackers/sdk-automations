@@ -21,7 +21,7 @@ import {
     configEnabling,
     factsFor,
 } from "@hiero-hackers/automation-core/author/testing";
-import { assignment, assignmentDeclaration } from "./capability.js";
+import { assignment, assignmentDeclaration } from "./capability.ts";
 
 const AT = new Date("2026-08-03T08:59:00.000Z");
 

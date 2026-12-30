@@ -30,8 +30,8 @@ import {
     type IssueFacts,
     type RepositoryMode,
     parseManagedMarker,
-} from "../../src/index.js";
-import { configWith } from "../config/builders.js";
+} from "../../src/index.ts";
+import { configWith } from "../config/builders.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

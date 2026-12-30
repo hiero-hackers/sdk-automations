@@ -4,8 +4,8 @@
  */
 
 import type { PlatformHandle } from "@hiero-hackers/automation-core/author";
-import type { InactivityDeclaration } from "./declaration.js";
-import { reaps, type Ladder } from "./ladder.js";
+import type { InactivityDeclaration } from "./declaration.ts";
+import { reaps, type Ladder } from "./ladder.ts";
 
 type Platform = PlatformHandle<InactivityDeclaration>;
 

@@ -7,8 +7,8 @@
 import { Buffer } from "node:buffer";
 import { describe, expect, it } from "vitest";
 import { ABSENT_CONFIG_REVISION, CONFIG_PATH, revisionOf } from "@hiero-hackers/automation-core";
-import { githubConfigSource } from "../../../src/adapter/reads/config.js";
-import { failure, httpHarness as harness, success } from "../harness.js";
+import { githubConfigSource } from "../../../src/adapter/reads/config.ts";
+import { failure, httpHarness as harness, success } from "../harness.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const REPOSITORY = { owner: "hiero-hackers", repo: "sdk-automations" };

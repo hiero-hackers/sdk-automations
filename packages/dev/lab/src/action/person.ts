@@ -3,8 +3,8 @@
  * back. Each change answers GitHub's clock as it began, so a judge can ask what followed it.
  */
 
-import { field, Halt, listOf, type Answer, type Call } from "../github.js";
-import type { Sandbox } from "./sandbox.js";
+import { field, Halt, listOf, type Answer, type Call } from "../github.ts";
+import type { Sandbox } from "./sandbox.ts";
 
 /** GitHub's clock as a change began. */
 export interface Moment {

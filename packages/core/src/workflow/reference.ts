@@ -7,15 +7,15 @@
  * (D93). Read it as a specification, not as a hot path.
  */
 
-import type { IssueMeaning, PrMeaning } from "./positions.js";
-import type { IssueCause, PrCause, TransitionCause } from "./causes.js";
-import { closureReasonFor, type WorkItemState } from "./state.js";
+import type { IssueMeaning, PrMeaning } from "./positions.ts";
+import type { IssueCause, PrCause, TransitionCause } from "./causes.ts";
+import { closureReasonFor, type WorkItemState } from "./state.ts";
 import {
     canTransitionIssue,
     canTransitionPr,
     type TransitionRequest,
     type TransitionVerdict,
-} from "./transitions.js";
+} from "./transitions.ts";
 
 /** A state and the verdict that produced it. */
 export interface Outcome<M> {

@@ -8,8 +8,8 @@ import {
     type CommentFact,
     type ReadBackOutcome,
 } from "@hiero-hackers/automation-core";
-import { renderManagedBody } from "../../effects.js";
-import { type OperationHandler, type SendContext } from "./handler.js";
+import { renderManagedBody } from "../../effects.ts";
+import { type OperationHandler, type SendContext } from "./handler.ts";
 
 /** Comments the App may CREATE on one item in one day; a rewrite in place never counts (D232). */
 export const ITEM_COMMENT_BUDGET = 3;

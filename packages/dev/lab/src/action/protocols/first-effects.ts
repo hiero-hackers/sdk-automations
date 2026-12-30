@@ -3,10 +3,10 @@
  * nothing, an unarmed or disabled workflow writes nothing, a maintainer's reversal is not fought.
  */
 
-import { TRIAGE_LABEL } from "../cases.js";
-import { configOf } from "../configs.js";
-import { actionEventsSince, rowDifferences } from "../judge.js";
-import { ARM_VARIABLE } from "../sandbox.js";
+import { TRIAGE_LABEL } from "../cases.ts";
+import { configOf } from "../configs.ts";
+import { actionEventsSince, rowDifferences } from "../judge.ts";
+import { ARM_VARIABLE } from "../sandbox.ts";
 import {
     actionWrites,
     appliedIn,
@@ -17,7 +17,7 @@ import {
     writeCountDifferences,
     type Context,
     type Protocol,
-} from "./kit.js";
+} from "./kit.ts";
 
 /** A disabled workflow raises nothing; this long without a run is the evidence. */
 const DISABLED_WAIT_MS = 75_000;

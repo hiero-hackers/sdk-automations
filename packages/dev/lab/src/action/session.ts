@@ -3,9 +3,9 @@
  * back whether it passed, failed or threw. What each did becomes one outcome and one table row.
  */
 
-import { messageOf } from "../github.js";
-import type { Skip } from "./cli.js";
-import type { Context, Protocol, Verdict } from "./protocols/kit.js";
+import { messageOf } from "../github.ts";
+import type { Skip } from "./cli.ts";
+import type { Context, Protocol, Verdict } from "./protocols/kit.ts";
 
 export interface Outcome {
     readonly id: string;

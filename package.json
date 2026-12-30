@@ -2,7 +2,7 @@
     "name": "@hiero-hackers/sdk-automations",
     "version": "0.0.0",
     "private": true,
-    "packageManager": "pnpm@10.29.1",
+    "packageManager": "pnpm@12.29.0",
     "repository": {
         "type": "git",
         "url": "https://github.com/hiero-hackers/sdk-automations.git"
@@ -13,26 +13,16 @@
         "test:packages": "pnpm -r --filter='!@hiero-hackers/automation-checks' --filter='!{.}' test",
         "test:repo": "pnpm --filter @hiero-hackers/automation-checks test",
         "test:coverage": "pnpm -r test:coverage",
-        "smoke:action": "pnpm --filter @hiero-hackers/automation-runtime build:action && pnpm --filter @hiero-hackers/automation-checks exec tsx test/action-smoke.ts",
+        "smoke:action": "pnpm --filter @hiero-hackers/automation-runtime build:action && pnpm --filter @hiero-hackers/automation-checks exec node test/action-smoke.ts",
         "contracts": "pnpm --filter @hiero-hackers/automation-checks generate",
-        "lint": "eslint .",
-        "audit": "pnpm audit --audit-level moderate",
+        "lint": "oxlint",
+        "audit": "pnpm audit --prod --audit-level moderate",
         "format": "prettier --write \"packages/**/*.ts\"",
         "format:check": "prettier --check \"packages/**/*.ts\""
     },
     "devDependencies": {
         "@vitest/coverage-v8": "^5.1.2",
-        "eslint": "^10.17.0",
-        "prettier": "^3.10.3",
-        "typescript-eslint": "^8.77.0"
-    },
-    "pnpm": {
-        "overrides": {
-            "brace-expansion@<5.0.9": ">=5.0.9",
-            "fast-uri@<4.1.3": ">=4.1.3",
-            "minimatch@<11.0.1": ">=11.0.1 <12",
-            "nanoid@<3.3.17": ">=3.3.17 <4",
-            "qs@<6.16.1": ">=6.16.1"
-        }
+        "oxlint": "^1.99.0",
+        "prettier": "^3.10.3"
     }
 }

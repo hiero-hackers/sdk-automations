@@ -4,9 +4,9 @@
  * labels, and the fixtures a run opens. Each change is recorded as it lands.
  */
 
-import { field, Halt, listOf, messageOf, type Call } from "../github.js";
+import { field, Halt, listOf, messageOf, type Call } from "../github.ts";
 import { setTimeout as delay } from "node:timers/promises";
-import { TRIAGE_LABEL } from "./cases.js";
+import { TRIAGE_LABEL } from "./cases.ts";
 
 /** The configuration the Action reads, on the default branch. */
 export const CONFIG_PATH = "sdk-automations.yml";

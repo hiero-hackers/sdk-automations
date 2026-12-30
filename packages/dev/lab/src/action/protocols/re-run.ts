@@ -4,7 +4,7 @@
  * no one touched is re-run beside it.
  */
 
-import { configOf } from "../configs.js";
+import { configOf } from "../configs.ts";
 import {
     actionWrites,
     BOT,
@@ -14,7 +14,7 @@ import {
     verdictOf,
     type Context,
     type Protocol,
-} from "./kit.js";
+} from "./kit.ts";
 
 /** Opens a fixture, lets the armed run write, and answers the run that did. */
 async function written(

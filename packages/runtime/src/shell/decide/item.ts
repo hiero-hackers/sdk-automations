@@ -16,11 +16,11 @@ import {
     type RepositoryConfig,
     type RepositoryRef,
 } from "@hiero-hackers/automation-core";
-import type { Store } from "../../store/index.js";
-import { recordedWarningsIn, type Applier } from "../apply/apply.js";
-import type { EffectOutcome } from "../effects.js";
-import { decisionsOf, type DecidedPass } from "./decisions.js";
-import type { ExternalsForDelivery } from "./externals.js";
+import type { Store } from "../../store/index.ts";
+import { recordedWarningsIn, type Applier } from "../apply/apply.ts";
+import type { EffectOutcome } from "../effects.ts";
+import { decisionsOf, type DecidedPass } from "./decisions.ts";
+import type { ExternalsForDelivery } from "./externals.ts";
 
 /** One thing to decide about, as the lane that holds it names it (D173). */
 export type ItemInput =

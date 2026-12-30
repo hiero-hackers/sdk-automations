@@ -8,16 +8,16 @@ import {
     sinceStart,
     type EffectiveMode,
     type RepositoryConfig,
-} from "../config/index.js";
-import { missingPermissions } from "../github/index.js";
-import { isBlocked } from "../workflow/index.js";
+} from "../config/index.ts";
+import { missingPermissions } from "../github/index.ts";
+import { isBlocked } from "../workflow/index.ts";
 import type {
     RecordOnlyCode,
     SafetyRefusalCode,
     SafetyVerdict,
     WriteContext,
     WriteRequest,
-} from "./types.js";
+} from "./types.ts";
 
 const KILL_SWITCH: SafetyVerdict = {
     outcome: "refuse",

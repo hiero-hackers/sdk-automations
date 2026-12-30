@@ -19,7 +19,7 @@ import {
     spec,
     text,
     type SettingsView,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 import {
     commentedIssue,
     configEnabling,
@@ -31,7 +31,7 @@ import {
     sweptPullRequest,
     webhookIssue,
     webhookPullRequest,
-} from "../../src/author/testing.js";
+} from "../../src/author/testing.ts";
 
 const NAMES: SettingsView = {
     mapped: { labels: ["blocked"], commands: [], skills: [], alerts: [] },

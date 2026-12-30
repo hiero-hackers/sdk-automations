@@ -14,9 +14,9 @@ import {
     type WorldComment,
     type WorldSeed,
 } from "@hiero-hackers/automation-testkit";
-import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.js";
-import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.js";
-import { scriptedGitHub, UPDATED } from "./scripted-github.js";
+import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.ts";
+import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
+import { scriptedGitHub, UPDATED } from "./scripted-github.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REPOSITORY = "scrubbed-1/scrubbed-2";

@@ -16,7 +16,7 @@ import {
     type FactKind,
     type PullRequestFacts,
     type Unread,
-} from "../../src/catalogue.js";
+} from "../../src/catalogue.ts";
 import {
     carriesFactGroup,
     groupsNeeded,
@@ -30,9 +30,9 @@ import {
     type DeclaredTrigger,
     type DeclaringCapability,
     type ProducedFacts,
-} from "../../src/capability/index.js";
-import { NO_CONFIG } from "../../src/config/index.js";
-import { configEnabling } from "../../src/author/testing.js";
+} from "../../src/capability/index.ts";
+import { NO_CONFIG } from "../../src/config/index.ts";
+import { configEnabling } from "../../src/author/testing.ts";
 
 describe("the producer registry", () => {
     it("is the webhook producers and the sweep, each with a row", () => {

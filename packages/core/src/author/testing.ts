@@ -13,24 +13,24 @@ import {
     type ResolverInput,
     type ResolverName,
     type ResolverOutput,
-} from "../catalogue.js";
+} from "../catalogue.ts";
 import {
     describeSpec,
     type FieldDescription,
     type SettingsView,
     type Spec,
-} from "../config/spec.js";
-import { parseConfig } from "../config/parse.js";
-import type { AdmittedCapability, RepositoryConfig } from "../config/schema.js";
-import type { TypedDeclaration } from "../capability/declaration.js";
-import type { FactsFor } from "../capability/boundary.js";
-import { carriesFactGroup, fixtureOf } from "../capability/groups/index.js";
+} from "../config/spec.ts";
+import { parseConfig } from "../config/parse.ts";
+import type { AdmittedCapability, RepositoryConfig } from "../config/schema.ts";
+import type { TypedDeclaration } from "../capability/declaration.ts";
+import type { FactsFor } from "../capability/boundary.ts";
+import { carriesFactGroup, fixtureOf } from "../capability/groups/index.ts";
 import {
     producerReads,
     producersReading,
     type ProducedFacts,
     type ProducerName,
-} from "../capability/producers.js";
+} from "../capability/producers.ts";
 
 /** The three meanings a repository maps unless a suite asks for others. */
 const LABELS: Readonly<Record<string, string>> = {

@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { ABSENCE_CONFIRMATION_GAP_MS } from "../../../src/adapter/writes/readback.js";
+import { ABSENCE_CONFIRMATION_GAP_MS } from "../../../src/adapter/writes/readback.ts";
 import {
     failure,
     readBackHarness as harness,
@@ -16,7 +16,7 @@ import {
     TEST_ITEM as ITEM,
     TEST_NOW as NOW,
     type ResponseStep,
-} from "../harness.js";
+} from "../harness.ts";
 
 const ISSUE = "https://api.github.com/repos/hiero-hackers/sdk-automations/issues/132";
 const REPO = "https://api.github.com/repos/hiero-hackers/sdk-automations";

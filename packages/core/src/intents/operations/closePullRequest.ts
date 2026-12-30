@@ -1,6 +1,6 @@
 /** A pull request closed because a clock ran out, unmerged. */
 
-import type { OperationModule } from "./module.js";
+import type { OperationModule } from "./module.ts";
 
 export const closePullRequest: OperationModule<"closePullRequest"> = {
     facts: {

@@ -1,7 +1,7 @@
 /** Every meaning has a label the App can define, in GitHub's own spelling of a colour. */
 
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LABEL_MAPPINGS, LABEL_DEFAULTS, MAPPABLE_MEANINGS } from "../../src/index.js";
+import { DEFAULT_LABEL_MAPPINGS, LABEL_DEFAULTS, MAPPABLE_MEANINGS } from "../../src/index.ts";
 
 describe("the label defaults", () => {
     it("cover every meaning with a six-digit colour and a description", () => {

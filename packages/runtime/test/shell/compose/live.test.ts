@@ -4,7 +4,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { liveGitHub } from "../../../src/shell/compose/live.js";
+import { liveGitHub } from "../../../src/shell/compose/live.ts";
 
 const REPOSITORY = { owner: "hiero-hackers", repo: "sdk-automations" } as const;
 

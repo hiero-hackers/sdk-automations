@@ -45,7 +45,7 @@ import {
     type ProducerName,
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core";
-import { CONFIRMED_SWEEP_READS, createFactsReader, GROUP_READS } from "../src/adapter/index.js";
+import { CONFIRMED_SWEEP_READS, createFactsReader, GROUP_READS } from "../src/adapter/index.ts";
 import {
     httpHarness,
     installationToken,
@@ -53,7 +53,7 @@ import {
     routed,
     TEST_REPOSITORY,
     type ResponseStep,
-} from "./adapter/harness.js";
+} from "./adapter/harness.ts";
 
 const NOW = new Date("2026-09-09T12:00:00.000Z");
 

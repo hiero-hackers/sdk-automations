@@ -1,8 +1,8 @@
 /** GitHub's lock state, off the item's own list row; a row without it leaves only this group unread. */
 
-import { field } from "../../client/untrusted.js";
-import { unreadable } from "../items.js";
-import type { SweepGroup } from "./module.js";
+import { field } from "../../client/untrusted.ts";
+import { unreadable } from "../items.ts";
+import type { SweepGroup } from "./module.ts";
 
 export const locked = {
     reads: [],

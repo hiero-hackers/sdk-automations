@@ -1,6 +1,6 @@
 /** An issue unlocked, so anyone may comment on it again. */
 
-import type { OperationModule } from "./module.js";
+import type { OperationModule } from "./module.ts";
 
 export const unlockIssue: OperationModule<"unlockIssue"> = {
     facts: {

@@ -1,6 +1,6 @@
 /** Locking an issue's conversation: the plan, and the state read that proves it. */
 
-import type { OperationHandler } from "./handler.js";
+import type { OperationHandler } from "./handler.ts";
 
 export const lockIssue: OperationHandler<"lockIssue"> = {
     verbs: ["lockIssue"],

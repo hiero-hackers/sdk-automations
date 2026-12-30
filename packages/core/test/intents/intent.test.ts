@@ -9,7 +9,7 @@ import {
     idempotencyOf,
     INTENT_OPERATIONS,
     OPERATIONS,
-} from "../../src/intents/index.js";
+} from "../../src/intents/index.ts";
 
 const AT = new Date("2026-08-05T09:00:00.000Z");
 

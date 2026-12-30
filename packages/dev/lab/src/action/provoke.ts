@@ -5,9 +5,9 @@
  */
 
 import type { ItemRef } from "@hiero-hackers/automation-core";
-import { field, Halt, type Answer, type Call } from "../github.js";
-import type { Action } from "./cases.js";
-import { CONFIG_PATH, type Sandbox } from "./sandbox.js";
+import { field, Halt, type Answer, type Call } from "../github.ts";
+import type { Action } from "./cases.ts";
+import { CONFIG_PATH, type Sandbox } from "./sandbox.ts";
 
 const BODY = "Temporary fixture for the action rehearsal.";
 

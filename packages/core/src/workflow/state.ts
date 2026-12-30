@@ -1,7 +1,7 @@
 /** What condition an item is in. `blocked` is a pause flag (D28); closure a reason (D47). */
 
-import type { MappableMeaning } from "../config/index.js";
-import type { TransitionCause } from "./causes.js";
+import type { MappableMeaning } from "../config/index.ts";
+import type { TransitionCause } from "./causes.ts";
 
 /** Why an item is closed, as GitHub reports it — observed, never written as a label (D35). */
 export type ClosureReason =

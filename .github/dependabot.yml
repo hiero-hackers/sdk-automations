@@ -1,71 +1,48 @@
 version: 2
 
-# Dependabot already watches npm here — the three alerts on 2026-08-05
-# (brace-expansion, fast-uri, qs) came from it. The `github-actions`
-# ecosystem below is the addition, and it exists for a specific reason:
-# this workflow was first written pinning actions three major versions
-# behind, and nothing in the repository would ever have said so. Action
-# versions rot exactly like the `github/` fixtures do — silently, with
-# everything still green.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    # Actions accept `default-days` only.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "chore(ci)"
-    # Same MINOR-AND-PATCH-ONLY rule as npm below, for the same reason, plus
-    # one specific to actions: `github/codeql-action/init`, `/analyze` and
-    # `/upload-sarif` are one repository pinned to one SHA. Ungrouped they
-    # arrived as PRs #127, #128 and #129 — three reviews of one upstream
-    # release, and a merge order in which CodeQL initialises on one version
-    # and analyses on another. Upstream never ships that pairing, and
-    # nothing here would report it.
     groups:
+      # Minor and patch only, so a major arrives as its own pull request.
       actions:
         applies-to: version-updates
-        update-types:
-          - minor
-          - patch
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    # A major waits three weeks, so its first patch releases land before it is offered.
+    cooldown:
+      default-days: 7
+      semver-major-days: 21
+    # A manifest changes only when its range has to widen; the lockfile carries the rest.
+    versioning-strategy: increase-if-necessary
     commit-message:
       prefix: "chore(deps)"
-    # Grouping covers MINOR AND PATCH ONLY, so majors arrive as individual
-    # pull requests. The first version of this file grouped everything with
-    # `patterns: ["*"]`, and the result was PR #30: a TypeScript 5 → 7 major
-    # bundled with routine bumps, so the safe half could not be merged
-    # without the breaking half. A group is for changes you would review
-    # together; a major is never one of those.
     groups:
+      # Packages that only work at one version move together.
+      vitest-major:
+        patterns: ["vitest", "@vitest/*"]
+        update-types: [major]
+      stryker-major:
+        patterns: ["@stryker-mutator/*"]
+        update-types: [major]
       dev-tooling:
         applies-to: version-updates
-        update-types:
-          - minor
-          - patch
-
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
     ignore:
-      # TypeScript 7 is the native port and drops much of the old JS compiler
-      # API. Stryker 9.6.1 calls `ts.parseConfigFileTextToJson`, which no
-      # longer exists there, so mutation testing dies during sandbox setup —
-      # exactly what PR #30 demonstrated in CI.
-      #
-      # REMOVE THIS ENTRY when Stryker declares TypeScript 7 support. It is a
-      # dated upstream constraint, not a preference, and an unexplained
-      # ignore would strand this project on TypeScript 5 indefinitely.
-      - dependency-name: typescript
-        update-types: [version-update:semver-major]
-
-      # `@types/node` should track the LOWEST supported runtime, not the
-      # newest available. `engines.node` and CI's floor are both Node 24,
-      # so typing against Node 26 would let code compile against APIs absent
-      # from the versions actually supported — a failure that appears at run
-      # time, on the oldest supported Node, the least-tested path.
-      #
-      # Policy rather than workaround: it moves when the supported floor
-      # moves, and the two should be changed together.
+      # Types track the lowest supported Node, which is 24; the two move together.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]

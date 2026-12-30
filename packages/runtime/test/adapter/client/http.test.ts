@@ -16,12 +16,12 @@ import {
     type FetchLike,
     type GitHubHttpClient,
     type GitHubRequest,
-} from "../../../src/adapter/client/contract.js";
+} from "../../../src/adapter/client/contract.ts";
 import {
     ASSUMED_POOL_LIMIT,
     createAllowance,
     type Allowance,
-} from "../../../src/adapter/client/allowance.js";
+} from "../../../src/adapter/client/allowance.ts";
 import {
     createGitHubHttpClient,
     wait,
@@ -34,7 +34,7 @@ import {
     MAX_RETRY_WAIT_MS,
     PRIMARY_BUDGET_RESERVE,
     SECONDARY_LIMIT_HOLD_MS,
-} from "../../../src/adapter/client/http.js";
+} from "../../../src/adapter/client/http.ts";
 import {
     failure,
     githubRequest as request,
@@ -46,7 +46,7 @@ import {
     TEST_NOW as NOW,
     TEST_URL as URL,
     type ResponseStep,
-} from "../harness.js";
+} from "../harness.ts";
 
 const GRAPHQL_BODY = JSON.stringify({
     operationName: "LinkedIssues",

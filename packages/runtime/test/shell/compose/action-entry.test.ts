@@ -6,10 +6,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { capture, configFor, useTempDir } from "@hiero-hackers/automation-testkit";
-import { runEntry, type EntryIo } from "../../../src/shell/compose/action/entry.js";
-import { ACTION_REFUSAL } from "../../../src/shell/compose/action/inputs.js";
-import { ROW_MARKER } from "../../../src/shell/observe/summary.js";
-import { scriptedGitHub } from "./scripted-github.js";
+import { runEntry, type EntryIo } from "../../../src/shell/compose/action/entry.ts";
+import { ACTION_REFUSAL } from "../../../src/shell/compose/action/inputs.ts";
+import { ROW_MARKER } from "../../../src/shell/observe/summary.ts";
+import { scriptedGitHub } from "./scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
 const QUIET = { clock: () => START, log: () => undefined };

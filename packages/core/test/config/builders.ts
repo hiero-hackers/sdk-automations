@@ -15,7 +15,7 @@
  * directory, so in-package support is support that survives mutation (D82).
  */
 
-import { spec } from "../../src/capability/index.js";
+import { spec } from "../../src/capability/index.ts";
 import {
     parseConfig,
     type AdmittedCapability,
@@ -23,7 +23,7 @@ import {
     type RepositoryConfig,
     type RepositoryMode,
     type Spec,
-} from "../../src/config/index.js";
+} from "../../src/config/index.ts";
 
 /**
  * What a suite admits when the settings block is not its subject: the name,

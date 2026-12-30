@@ -14,20 +14,20 @@ import {
 } from "@hiero-hackers/automation-core";
 import { triageQueueDeclaration } from "@hiero-hackers/automation-capabilities";
 import { capture, configFor } from "@hiero-hackers/automation-testkit";
-import { hydrateWarnings } from "../../../src/shell/decide/warnings.js";
+import { hydrateWarnings } from "../../../src/shell/decide/warnings.ts";
 import {
     parseActionEnvironment,
     type ActionRun,
-} from "../../../src/shell/compose/action/inputs.js";
-import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.js";
+} from "../../../src/shell/compose/action/inputs.ts";
+import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
 import {
     annotations,
     appendSummary,
     renderSummary,
     ROW_MARKER,
     rowLines,
-} from "../../../src/shell/observe/summary.js";
-import { scriptedGitHub } from "../compose/scripted-github.js";
+} from "../../../src/shell/observe/summary.ts";
+import { scriptedGitHub } from "../compose/scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
 

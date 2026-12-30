@@ -6,10 +6,10 @@
  * not consume is `ignored`, one it consumes but cannot read is `malformed`.
  */
 
-import { isWebhookProducer, type WebhookProducer } from "../capability/index.js";
-import { meaningsOfLabels, skillsOfLabels, type RepositoryConfig } from "../config/index.js";
-import { issueCommentNormalizer } from "./normalize/issue-comment.js";
-import { issuesNormalizer } from "./normalize/issues.js";
+import { isWebhookProducer, type WebhookProducer } from "../capability/index.ts";
+import { meaningsOfLabels, skillsOfLabels, type RepositoryConfig } from "../config/index.ts";
+import { issueCommentNormalizer } from "./normalize/issue-comment.ts";
+import { issuesNormalizer } from "./normalize/issues.ts";
 import {
     actionOf,
     authorLogin,
@@ -21,16 +21,16 @@ import {
     senderOf,
     timestamp,
     type DeliveryFacts,
-} from "./normalize/payload.js";
-import { pullRequestNormalizer } from "./normalize/pull-request.js";
-import { malformed, type NormalizeResult } from "./normalize/verdict.js";
+} from "./normalize/payload.ts";
+import { pullRequestNormalizer } from "./normalize/pull-request.ts";
+import { malformed, type NormalizeResult } from "./normalize/verdict.ts";
 
 export {
     NORMALIZE_MALFORMED_CODES,
     type NormalizeMalformedCode,
     type NormalizeResult,
-} from "./normalize/verdict.js";
-export { repositoryNamedBy } from "./normalize/payload.js";
+} from "./normalize/verdict.ts";
+export { repositoryNamedBy } from "./normalize/payload.ts";
 
 /** What one event family contributes to the walk below. */
 interface EventNormalizer<E extends WebhookProducer> {
