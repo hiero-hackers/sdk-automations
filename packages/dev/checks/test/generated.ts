@@ -154,6 +154,7 @@ const RESOLVER_SIGNATURES: { readonly [Q in ResolverName]: { input: string; outp
     mergeability: { input: "item", output: "boolean" },
     assigneesOf: { input: "item", output: "string[]" },
     openAssignments: { input: "login", output: "{ item, meanings }[]" },
+    completedAssignments: { input: "login", output: "{ item, skills }[]" },
     configAtHead: { input: "item", output: "ConfigAtHead" },
     changesRequested: { input: "item", output: "Date | null" },
 };

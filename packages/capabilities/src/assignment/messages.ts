@@ -6,6 +6,7 @@ import {
     mentions,
     type MappableMeaning,
 } from "@hiero-hackers/automation-core/author";
+import type { TierProgress } from "./gate.ts";
 
 /** Meaning names in prose, never their labels (authoring.md §3.2): `a`, `b` or `c`. */
 function listed(meanings: readonly MappableMeaning[], conjunction: "and" | "or"): string {
@@ -57,6 +58,13 @@ export function atCap(login: string, held: number, limit: number, canRelease: bo
         ? ` You can release an assignment with ${commandWord("unassign")}.`
         : "";
     return `Hi ${mentions([login])}, you already have ${assignments}, and this repository's limit is ${String(limit)}. Try again when you are below the limit.${release}`;
+}
+
+/** A claim refused by the skill gate: the tier, what opens it, how far along, and what is open now. */
+export function tierNotOpen(login: string, progress: TierProgress): string {
+    const { tier, below, needed, done, open } = progress;
+    const issues = needed === 1 ? "issue" : "issues";
+    return `Hi ${mentions([login])}, this issue is at the \`${tier}\` tier, which opens here after ${String(needed)} completed \`${below}\` ${issues}. You have completed ${String(done)} so far. Issues at the \`${open}\` tier are open to you.`;
 }
 
 /** Rewrites the claim notice in place, so it tells the whole story: claimed, then released. */

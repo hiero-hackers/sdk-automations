@@ -54,7 +54,7 @@
                         },
                         "lockUntilTriaged": {
                             "type": "boolean",
-                            "description": "Lock a new issue's conversation until someone with triage access adds the ready label — mappings.labels.ready, default \"status: ready\", which no capability creates yet; the welcome is posted either way.",
+                            "description": "Lock a new issue's conversation until someone with triage access adds the ready label — mappings.labels.ready, default \"status: ready\", which no capability creates; the welcome is posted either way.",
                             "default": false
                         },
                         "confirmUnlock": {
@@ -72,7 +72,7 @@
                                     "default": false
                                 }
                             },
-                            "description": "What a triaged issue carries, one opt-in item each, shown as a checklist in the welcome; nothing moves the issue yet."
+                            "description": "What a triaged issue carries, one opt-in item each, shown as a checklist in the welcome; the checklist never moves the issue."
                         }
                     }
                 },
@@ -745,6 +745,52 @@
                                             "minimum": 0,
                                             "description": "How many open assignments in this repository a person may hold before a claim is refused; 0 means uncapped.",
                                             "default": 2
+                                        },
+                                        "skillGate": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                        "enabled": {
+                                                            "const": true,
+                                                            "description": "Run this block."
+                                                        },
+                                                        "beginner": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "description": "Completed issues of the mapped tier below that open a beginner issue; 0 leaves it open.",
+                                                            "default": 0
+                                                        },
+                                                        "intermediate": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "description": "Completed issues of the mapped tier below that open an intermediate issue; 0 leaves it open.",
+                                                            "default": 0
+                                                        },
+                                                        "advanced": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "description": "Completed issues of the mapped tier below that open an advanced issue; 0 leaves it open.",
+                                                            "default": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "enabled"
+                                                    ]
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "enabled": {
+                                                            "const": false,
+                                                            "description": "Leave this block parked and unread.",
+                                                            "default": false
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "description": "Open a skill tier only to someone who has completed enough issues of the tier below in this repository — needs mappings.skills."
                                         }
                                     },
                                     "required": [

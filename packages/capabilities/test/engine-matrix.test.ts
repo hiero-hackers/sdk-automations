@@ -104,6 +104,8 @@ const MAPPINGS = {
     },
     // A command word has no default spelling, and an enabled block without one is unusable.
     commands: { assign: "/assign", unassign: "/unassign" },
+    // The same for assignment's skill gate, which needs one mapped tier.
+    skills: { beginner: "skill: beginner" },
 };
 
 /**
@@ -136,6 +138,7 @@ const externals: Externals = {
         if (query === "commitAttestations") return { ok: true, value: [] } as never;
         if (query === "assigneesOf") return { ok: true, value: [] } as never;
         if (query === "openAssignments") return { ok: true, value: [] } as never;
+        if (query === "completedAssignments") return { ok: true, value: [] } as never;
         if (query === "configAtHead") return { ok: true, value: { touched: false } } as never;
         if (query === "changesRequested") return { ok: true, value: null } as never;
         return { ok: true, value: false } as never;

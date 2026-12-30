@@ -1,7 +1,7 @@
 # triageQueue — put a new issue in the triage queue: label it, welcome its author, hold it until triaged
 
-Phase 3 has begun: the welcome carries a checklist, skill first. Nothing moves the issue yet; the
-flip to `ready`, the other items, and phase 4 are not built.
+Phase 3 has begun: the welcome carries a checklist, skill first. The checklist moves nothing: a
+person sets `ready` (D271). The other items and phase 4 are not built.
 
 ## What the output looks like
 
@@ -88,8 +88,8 @@ family is refused when the file is read. Any requirement posts the welcome, `wel
 because the checklist lives in it. The skill row is done when the issue carries exactly one mapped
 tier, whichever the file maps — the mapping is the accepted set. No tier, or more than one, leaves
 it open, and the row says which. A skill label arriving or leaving while the issue awaits triage
-rewrites the same comment, whoever moved the label; the issue must still be a person's. Nothing
-moves the issue: when the flip to `ready` is built it reads "every row done" off this same list.
+rewrites the same comment, whoever moved the label; the issue must still be a person's. The
+checklist reports and moves nothing (D271).
 The App never sets a skill label, so it never creates one (D202 covers only labels it sets); the
 repository creates the tiers it maps.
 
@@ -100,7 +100,7 @@ refused as a repeat; #193 keyed event effects by delivery id and closed that.
 and it goes to `ready`, so the arrival of that meaning is what completes triage. The label that
 means `ready` is the repository's to spell under `mappings.labels.ready`; unmapped, it is read at
 the default `status: ready`. The App creates the labels it sets (D202), so `awaitingTriage` appears
-on its own where the repository lacks it — but no capability sets `ready` yet, so nothing creates
+on its own where the repository lacks it — but no capability sets `ready` (D271), so nothing creates
 it: a maintainer adds it from GitHub's label picker, at the mapped or default spelling. A
 repository whose ready label is spelled another way must map it, or the lock never lifts. The people who can
 add the label are the authorization — GitHub lets triage access and above apply labels — and no
@@ -187,7 +187,7 @@ flowchart LR
 | 1 | the label and the optional welcome | shipped |
 | 2 | lock on open, unlock on `ready`, optional confirmation | shipped — protocol 6.15 confirmed both endpoints; `locked` and `arrival` ride on the issue record |
 | 3a | the checklist in the welcome, rewritten as labels move; `requirements.skill` | shipped — live-verified both ways (8.6, 2026-10-15) |
-| 3b | the flip: `ready` on the map's own edge when every row is done, then the unlock and a word on what completed; more rows — type, area — each a flag and a row; `blocked` and needs-more-information outcomes | a `types` mapping family · a `needsInfo` meaning · the unlock exempted from the blocked pause, a safety-rule change with its own row |
+| 3b | more rows — type, area — each a flag and a row; `blocked` and needs-more-information outcomes | a `types` mapping family · a `needsInfo` meaning · the unlock exempted from the blocked pause, a safety-rule change with its own row |
 | 4 | native items on the checklist: GitHub's issue type, and project fields such as priority | issue type and field values on the observation, a fact-shape change · the reads they need confirmed in the lab · the org-wide ceiling question the register parks (D57) |
 
 ## Verified by

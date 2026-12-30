@@ -18,6 +18,25 @@ export const ASSIGNMENT_SETTINGS = spec({
                 default: 2,
                 doc: "How many open assignments in this repository a person may hold before a claim is refused; 0 means uncapped",
             }),
+            skillGate: block(
+                {
+                    beginner: count({
+                        default: 0,
+                        doc: "Completed issues of the mapped tier below that open a beginner issue; 0 leaves it open",
+                    }),
+                    intermediate: count({
+                        default: 0,
+                        doc: "Completed issues of the mapped tier below that open an intermediate issue; 0 leaves it open",
+                    }),
+                    advanced: count({
+                        default: 0,
+                        doc: "Completed issues of the mapped tier below that open an advanced issue; 0 leaves it open",
+                    }),
+                },
+                {
+                    doc: "Open a skill tier only to someone who has completed enough issues of the tier below in this repository — needs mappings.skills",
+                },
+            ),
         },
         {
             doc: "Assign a commenter who uses this repository's assign command — needs mappings.commands.assign",

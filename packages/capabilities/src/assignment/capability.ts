@@ -1,6 +1,6 @@
 /**
  * assignment — let a contributor claim work, and release it again (`design.md`): the two
- * commands, claimability and the cap. The words are `messages.ts`.
+ * commands, claimability, the skill gate and the cap. The words are `messages.ts`.
  */
 
 import {
@@ -11,16 +11,25 @@ import {
     type IntentFor,
     type PlatformHandle,
 } from "@hiero-hackers/automation-core/author";
-import { alreadyClaimed, atCap, claimed, deniedBy, notYetClaimable, released } from "./messages.ts";
+import { highest, measure, requirementOf, type GateNumbers, type TierProgress } from "./gate.ts";
+import {
+    alreadyClaimed,
+    atCap,
+    claimed,
+    deniedBy,
+    notYetClaimable,
+    released,
+    tierNotOpen,
+} from "./messages.ts";
 import { ASSIGNMENT_SETTINGS } from "./settings.ts";
 
 /** No `requiredMappings`: a command word has no default spelling, so the guard below says it instead. */
 export const assignmentDeclaration = declareCapability({
     name: "assignment",
     triggers: [{ kind: "event", event: "issue_comment" }],
-    needs: ["command"],
+    needs: ["command", "skills"],
     settings: ASSIGNMENT_SETTINGS,
-    resolvers: ["isAutomationActor", "assigneesOf", "openAssignments"],
+    resolvers: ["isAutomationActor", "assigneesOf", "openAssignments", "completedAssignments"],
     intents: ["postManagedComment", "assign", "unassign"],
 });
 
@@ -43,6 +52,17 @@ function unmappedCommands(view: View): readonly string[] {
             const command = COMMAND_OF[block];
             return `capabilities.assignment.${block}.enabled: the ${command} command needs mappings.commands.${command}, and this repository has not mapped it`;
         });
+}
+
+/** The skill gate switched on where no tier is mapped, at its dotted path. */
+function unmappedGate(view: View): readonly string[] {
+    const { autoAssign } = view.settings;
+    const gated = autoAssign.enabled && autoAssign.skillGate.enabled;
+    return gated && view.mapped.skills.length === 0
+        ? [
+              "capabilities.assignment.autoAssign.skillGate.enabled: the skill gate needs mappings.skills, and this repository has not mapped a tier",
+          ]
+        : [];
 }
 
 /** Each intent's occasion, part of its identity (D65): a claim asked for, or a release. */
@@ -69,7 +89,23 @@ function refusal(platform: Platform, { login, body, explain }: Refusal) {
     });
 }
 
-/** A claim: block and bot, holders, claimability, the cap, then the assign carrying its notice. */
+/** The skill gate: `null` where the issue's tier is open to the commenter; asks only for a gated tier. */
+async function closedTier(
+    facts: Facts,
+    view: View,
+    platform: Platform,
+    login: string,
+    numbers: GateNumbers,
+): Promise<TierProgress | null> {
+    const tier = highest(facts.skills);
+    if (tier === null || requirementOf(numbers, view.mapped.skills, tier) === null) return null;
+
+    const closed = await platform.ask("completedAssignments", { login });
+    const completed = closed.flatMap(({ skills }) => highest(skills) ?? []);
+    return measure(numbers, view.mapped.skills, tier, completed);
+}
+
+/** A claim: block and bot, holders, claimability, the skill gate, the cap, then the assign and its notice. */
 async function onAssign(facts: Facts, view: View, platform: Platform, login: string) {
     const { autoAssign, unassign } = view.settings;
     if (!autoAssign.enabled) return [];
@@ -114,6 +150,19 @@ async function onAssign(facts: Facts, view: View, platform: Platform, login: str
                 explain: "Told the commenter the issue is not claimable yet.",
             }),
         ];
+    }
+
+    if (autoAssign.skillGate.enabled) {
+        const short = await closedTier(facts, view, platform, login, autoAssign.skillGate);
+        if (short !== null) {
+            return [
+                refusal(platform, {
+                    login,
+                    body: tierNotOpen(login, short),
+                    explain: "Told the commenter the issue's skill tier is not open to them yet.",
+                }),
+            ];
+        }
     }
 
     if (autoAssign.maxOpen > 0) {
@@ -175,7 +224,7 @@ export const assignment: Capability<AssignmentDeclaration> = {
     declaration: assignmentDeclaration,
 
     async evaluate(facts, view, platform): Promise<Intents> {
-        const unmapped = unmappedCommands(view);
+        const unmapped = [...unmappedCommands(view), ...unmappedGate(view)];
         if (unmapped.length > 0) return platform.skip("Skipped: settings unusable.", ...unmapped);
 
         // A command speaks for whoever typed it, never for the delivery's sender.
