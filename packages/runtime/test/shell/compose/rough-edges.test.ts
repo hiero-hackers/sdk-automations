@@ -16,6 +16,7 @@ import {
 } from "@hiero-hackers/automation-testkit";
 import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.ts";
 import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
+import { pausedClock } from "./paused-clock.ts";
 import { scriptedGitHub, UPDATED } from "./scripted-github.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -83,15 +84,13 @@ const said = (id: number, body: string, login = "bob"): WorldComment => ({
 /** A world and the hourly inactivity sweep over it, run on whichever day after the assignment. */
 function sweeping(seeds: readonly WorldSeed[], script: Partial<GitHubScript> = {}) {
     let at = new Date(UPDATED);
-    let began = Date.now();
-    // The comment read-back waits a real second and checks the clock moved (D46), so it must.
-    const clock = (): Date => new Date(at.getTime() + Date.now() - began);
+    const { clock, restart } = pausedClock(() => at);
     const world = createWorld({ now: clock, items: seeds });
     const github = scriptedGitHub({ now: clock, config: () => INACTIVITY, world, ...script });
 
     const sweepOn = async (day: number): Promise<RunOutcome> => {
         at = new Date(new Date(UPDATED).getTime() + day * DAY_MS);
-        began = Date.now();
+        restart();
         const store = runStore();
         return await runAction(armedRun("schedule"), {
             payload: Buffer.from("{}"),
@@ -266,8 +265,7 @@ describe("a label name GitHub holds its own way", () => {
     async function opened(label: string, held: readonly string[]) {
         const delivery = capture("issues.opened.json");
         const payload = delivery.json() as { issue: { number: number; user: { login: string } } };
-        const began = Date.now();
-        const clock = (): Date => new Date(new Date(UPDATED).getTime() + Date.now() - began);
+        const { clock } = pausedClock(() => new Date(UPDATED));
         const { number, user } = payload.issue;
         const world = createWorld({
             now: clock,

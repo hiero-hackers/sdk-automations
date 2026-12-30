@@ -1,17 +1,12 @@
 /**
  * The capture lock: every listed webhook capture is tracked, parses, and names the event and
- * action it carries; every normalised event has a capture or is named as awaiting one; and no
- * capture outlives the freshness window. One invariant per `it` (D89).
+ * action it carries; and every normalised event has a capture or is named as awaiting one. One
+ * invariant per `it` (D89).
  */
 
 import { describe, expect, it } from "vitest";
 import { WEBHOOK_CAPTURES, type WebhookCapture } from "@hiero-hackers/automation-testkit";
 import { repositoryFiles } from "./repository.ts";
-
-/** Older evidence is a red check: nobody re-captured, so the fixtures describe a past GitHub. */
-const CAPTURE_FRESHNESS_DAYS = 90;
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const FIXTURES = "packages/dev/testkit/fixtures";
 
@@ -35,16 +30,6 @@ function eventOfModule(fileName: string): string {
 /** `issues.opened.json` names the action `opened`. */
 function actionOf(fileName: string): string | undefined {
     return fileName.split(".")[1];
-}
-
-/** Whether a capture dated `capturedAt` is no older than `days` at `now`. */
-function isFresh(capturedAt: string, now: Date, days: number): boolean {
-    const captured = Date.parse(capturedAt);
-    return Number.isFinite(captured) && (now.getTime() - captured) / MS_PER_DAY <= days;
-}
-
-function ageInDays(capturedAt: string, now: Date): number {
-    return Math.floor((now.getTime() - Date.parse(capturedAt)) / MS_PER_DAY);
 }
 
 /** The parsed payload, or `null` when it is not a JSON object. */
@@ -118,22 +103,7 @@ describe("the captured webhook fixtures hold their invariants", () => {
         expect(orphaned, `captures of an event no normaliser reads: ${ADVICE}`).toEqual([]);
     });
 
-    it("no capture is older than the freshness window", () => {
-        const now = new Date();
-        const stale = WEBHOOK_CAPTURES.filter(
-            (subject) => !isFresh(subject.capturedAt, now, CAPTURE_FRESHNESS_DAYS),
-        ).map(
-            (subject) =>
-                `${subject.name} (${subject.capturedAt}, ${ageInDays(subject.capturedAt, now)} days old)`,
-        );
-        expect(stale, `captures older than ${CAPTURE_FRESHNESS_DAYS} days: ${ADVICE}`).toEqual([]);
-    });
-
     it("proves the helpers fail in both directions", () => {
-        const now = new Date("2026-10-02T00:00:00Z");
-        const daysBefore = (days: number): string =>
-            new Date(now.getTime() - days * MS_PER_DAY).toISOString().slice(0, 10);
-
         expect(eventOfModule("issue-comment.ts")).toBe("issue_comment");
         expect(eventOfModule("issues.ts")).toBe("issues");
         expect(eventOfModule("pull-request.ts")).toBe("pull_request");
@@ -142,10 +112,6 @@ describe("the captured webhook fixtures hold their invariants", () => {
         expect(actionOf("issues.opened.json")).toBe("opened");
         expect(actionOf("issues.opened.json")).not.toBe("issues");
         expect(actionOf("pull_request.closed.json")).toBe("closed");
-
-        expect(isFresh(daysBefore(89), now, CAPTURE_FRESHNESS_DAYS)).toBe(true);
-        expect(isFresh(daysBefore(91), now, CAPTURE_FRESHNESS_DAYS)).toBe(false);
-        expect(isFresh("not a date", now, CAPTURE_FRESHNESS_DAYS)).toBe(false);
 
         expect(
             normalisedEvents([

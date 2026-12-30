@@ -18,6 +18,7 @@ import {
     type ActionRun,
 } from "../../../src/shell/compose/action/inputs.ts";
 import { runAction, runStore } from "../../../src/shell/compose/action/run.ts";
+import { pausedClock } from "./paused-clock.ts";
 import { scriptedGitHub, UPDATED } from "./scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
@@ -186,9 +187,7 @@ async function cell(
     if (capability === undefined) throw new Error(`${scenario.capability} is not shipped`);
     const [owner = "", repo = ""] = scenario.repository.split("/");
 
-    // The comment read-back waits a real second and checks the clock moved (D46), so it must.
-    const began = Date.now();
-    const clock = (): Date => new Date(scenario.at.getTime() + Date.now() - began);
+    const { clock } = pausedClock(() => scenario.at);
     const world = createWorld({ now: clock, items: scenario.seeds });
     scriptedGitHub({
         now: clock,
@@ -275,8 +274,7 @@ mappings:
 
     it("releases only after the warning it posted has stood for the whole grace", async () => {
         let at = START;
-        let began = Date.now();
-        const clock = (): Date => new Date(at.getTime() + Date.now() - began);
+        const { clock, restart } = pausedClock(() => at);
         const world = createWorld({
             now: clock,
             items: [
@@ -296,7 +294,7 @@ mappings:
         /** One hourly sweep at `day` days after the assignment, the way the Action runs it. */
         const sweepOn = async (day: number): Promise<void> => {
             at = new Date(new Date(UPDATED).getTime() + day * DAY_MS);
-            began = Date.now();
+            restart();
             const store = runStore();
             const outcome = await runAction(runFor("schedule", true, "scrubbed-1/scrubbed-2"), {
                 payload: Buffer.from("{}"),
@@ -345,8 +343,7 @@ capabilities:
     /** Each sweep is its own effect (D65): the touch dates coverage and is not in the key (D255). */
     it("rewrites the merge row when the base moves between two sweeps", async () => {
         let at = START;
-        let began = Date.now();
-        const clock = (): Date => new Date(at.getTime() + Date.now() - began);
+        const { clock, restart } = pausedClock(() => at);
         const shown: Record<string, unknown> = { mergeable: true };
         const world = createWorld({
             now: clock,
@@ -377,7 +374,7 @@ capabilities:
 
         const sweepAfter = async (hours: number): Promise<void> => {
             at = new Date(START.getTime() + hours * 60 * 60 * 1000);
-            began = Date.now();
+            restart();
             const outcome = await runAction(runFor("schedule", true, "scrubbed-1/scrubbed-2"), {
                 payload: Buffer.from("{}"),
                 store,

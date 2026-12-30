@@ -6,7 +6,8 @@ our code; the lab verifies our beliefs about someone else's system. Conclusions 
 [`endpoint-permission-matrix.md`](endpoint-permission-matrix.md), and the protocols stay with the instrument that
 executes them: `src/scrub.ts` is the capture rules, `src/capture.ts` the receiver, `src/action/` 9.1 to 9.10
 (`pnpm lab:action --only 9.1,9.2 [--arm] [--long] [--engine <sha>]`: writes need `--arm`, 9.3 and 9.9's
-ladders `--long`; `GITHUB_TOKEN` or the App's `APP_ID`, `INSTALLATION_ID`, `PRIVATE_KEY_PATH`), and
+ladders `--long`; `GITHUB_TOKEN` or the App's `APP_ID`, `INSTALLATION_ID`, `PRIVATE_KEY_PATH`; a refused
+token runs as the App and exits 1), and
 `src/probes/` the conformance instrument whose stamped results
 [`conformance.test.ts`](../checks/test/conformance.test.ts) holds to every confirmed read.
 

@@ -254,6 +254,7 @@ describe("request shaping", () => {
             tokenSource: tokenSource([{ ok: true, token: token("t") }]).source,
             fetch,
             clock: () => NOW,
+            sleep: () => Promise.resolve(),
             // Kept off the harness: the abort choreography IS this test.
             timeoutSignal: () => {
                 const controller = new AbortController();
@@ -1755,6 +1756,7 @@ describe("rate awareness", () => {
             tokenSource: tokenSource([{ ok: true, token: token("t") }]).source,
             fetch: scripted.fetch,
             clock: () => NOW,
+            sleep: () => Promise.resolve(),
         });
 
         expect((await client.request(request())).ok).toBe(true);

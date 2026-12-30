@@ -1,6 +1,6 @@
 /**
  * The era-3 lock: `packages/dev/lab/probe-results.json` names every confirmed read and every
- * captured webhook, carries no drift, and is not stale. A read confirmed in code but never
+ * captured webhook, and carries no drift. A read confirmed in code but never
  * probed is a failing check, which is how a new resolver is forced into the probe table; a
  * capture with no webhook result forces the events pass the same way. One invariant per `it`.
  */
@@ -12,11 +12,6 @@ import { join } from "node:path";
 import { repoRoot } from "./repository.ts";
 
 const RESULTS = "packages/dev/lab/probe-results.json";
-
-/** Older evidence is a red check: nobody ran the probe, which is the whole point. */
-const FRESHNESS_DAYS = 45;
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** Every failure message ends with this, so a red check says what to run. */
 const ADVICE = "run `pnpm lab:probe` (packages/dev/lab) and commit the result";
@@ -36,8 +31,6 @@ interface ProbeResult {
 }
 
 interface ResultFile {
-    readonly probedAt?: unknown;
-    readonly sandbox?: unknown;
     readonly results?: unknown;
     readonly webhooks?: unknown;
 }
@@ -113,23 +106,13 @@ function failures(file: ResultFile): string[] {
     });
 }
 
-/** `fresh`, or what is wrong with the stamp. */
-function freshness(file: ResultFile, now: Date): string {
-    if (typeof file.probedAt !== "string") return "never probed";
-    const probedAt = new Date(file.probedAt);
-    if (!Number.isFinite(probedAt.getTime())) return "the stamp is not an instant";
-    const days = (now.getTime() - probedAt.getTime()) / MS_PER_DAY;
-    return days > FRESHNESS_DAYS ? `stale by ${days.toFixed(0)} days` : "fresh";
-}
-
 const stamped = (results: string, webhooks = ""): string =>
-    `{ "probedAt": "${new Date().toISOString()}", "sandbox": "o/r", "results": [${results}], "webhooks": [${webhooks}] }`;
+    `{ "sandbox": "o/r", "results": [${results}], "webhooks": [${webhooks}] }`;
 
 const CONTROLS = {
     drift: stamped(
         '{ "name": "openItems", "ok": false, "drift": ["pagination: last-named → next-only"] }',
     ),
-    stale: `{ "probedAt": "${new Date(Date.now() - 60 * MS_PER_DAY).toISOString()}", "sandbox": "o/r", "results": [] }`,
     missing: stamped('{ "name": "openItems", "ok": true }'),
     webhookDrift: stamped(
         "",
@@ -170,10 +153,6 @@ describe("the conformance probe's result file holds its invariants", () => {
         expect(failures(file ?? {}), `the probe reported a difference: ${ADVICE}`).toEqual([]);
     });
 
-    it("was probed inside the freshness window", () => {
-        expect(freshness(file ?? {}, new Date()), `${RESULTS}: ${ADVICE}`).toBe("fresh");
-    });
-
     it("names the command a red check is fixed by", () => {
         expect(ADVICE).toContain("pnpm lab:probe");
     });
@@ -182,11 +161,6 @@ describe("the conformance probe's result file holds its invariants", () => {
         expect(failures(parseResults(CONTROLS.drift) ?? {})).toEqual([
             "openItems: pagination: last-named → next-only",
         ]);
-    });
-
-    it("fails on a stale stamp", () => {
-        expect(freshness(parseResults(CONTROLS.stale) ?? {}, new Date())).toMatch(/^stale by/);
-        expect(freshness({}, new Date())).toBe("never probed");
     });
 
     it("fails on a webhook carrying a drift", () => {

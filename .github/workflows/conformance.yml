@@ -6,11 +6,11 @@ name: conformance
 # code must never run in a job that holds the sandbox App's key.
 #
 # With no secrets set, `pnpm lab:probe` prints `skipped: no credentials` and
-# exits 0. With them, a clean run proposes its stamp by pull request.
+# exits 0. With them, a clean run whose results differ from the tracked ones
+# proposes its stamp by pull request. The run is the monthly evidence.
 on:
   workflow_dispatch:
   schedule:
-    # Monthly, well inside the 45-day window `conformance.test.ts` locks.
     - cron: "0 9 1 * *"
 
 # The boundary, in two halves: the probe job below holds the sandbox App's
@@ -75,12 +75,16 @@ jobs:
           SANDBOX_EVENTS_PR: ${{ vars.SANDBOX_EVENTS_PR || '196' }}
         run: pnpm lab:probe
       # The verdict crosses as this job's own output: one boolean, not the
-      # file. A credentialed run always writes a fresh `probedAt` — the diff
-      # is never quiet — while an absent-secret run writes nothing at all.
-      - name: read whether the stamp moved
+      # file. A credentialed run always writes a fresh `probedAt`, so the
+      # comparison leaves it out: only a changed result proposes a stamp.
+      - name: read whether a result changed
         id: stamp
+        env:
+          FILE: packages/dev/lab/probe-results.json
         run: |
-          if git diff --quiet -- packages/dev/lab/probe-results.json; then
+          TRACKED=$(git show "HEAD:${FILE}" | jq -S 'del(.probedAt)')
+          PROBED=$(jq -S 'del(.probedAt)' "${FILE}")
+          if [ "${TRACKED}" = "${PROBED}" ]; then
             echo "changed=false" >> "${GITHUB_OUTPUT}"
           else
             echo "changed=true" >> "${GITHUB_OUTPUT}"
@@ -98,8 +102,8 @@ jobs:
     name: conformance publish
     needs: probe
     # A failed probe never passes the `needs` gate, and a credential-less
-    # one writes no stamp so `changed` stays false — both stop here, before
-    # any branch is moved.
+    # one or one with the tracked results leaves `changed` false — all
+    # three stop here, before any branch is moved.
     if: needs.probe.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -133,5 +137,5 @@ jobs:
             -f content="$(base64 -w0 stamp/probe-results.json)" >/dev/null
           if [ -z "$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number')" ]; then
             gh pr create --base main --head "${BRANCH}" --title "${TITLE}" \
-              --body "Monthly probe: every confirmed read answered in its recorded shape. Merging refreshes the 45-day lock."
+              --body "Monthly probe: every confirmed read answered in its recorded shape, and the tracked results differ from what it found."
           fi

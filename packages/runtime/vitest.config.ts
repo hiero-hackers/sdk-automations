@@ -4,6 +4,8 @@ export default defineConfig({
     test: {
         // Never collect Stryker's sandbox copies of the suite.
         exclude: ["**/node_modules/**", "**/.stryker-tmp/**"],
+        // A test that waits real time fails here: pause through `pausedClock` or an injected sleep.
+        testTimeout: 2_000,
         coverage: {
             provider: "v8",
             reporter: ["text", "html"],
