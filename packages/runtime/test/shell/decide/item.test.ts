@@ -8,12 +8,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-    parseConfigDocument,
     toEngine,
     UNREAD,
-    type Effect,
     type EngineCapability,
-    type Allowance,
     type Facts,
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core";
@@ -24,6 +21,8 @@ import { spending } from "../spending.ts";
 import type { Applier } from "../../../src/shell/apply/apply.ts";
 import { createItemDecider, type DecideItem } from "../../../src/shell/decide/item.ts";
 import type { ExternalsForDelivery } from "../../../src/shell/decide/externals.ts";
+import { parsedConfig } from "../parsed-config.ts";
+import { recordingApplier } from "../recording-applier.ts";
 import { stubbedExternals } from "../stubbed-externals.ts";
 import { sweepScheduleId } from "../../../src/shell/decide/schedule.ts";
 
@@ -80,13 +79,7 @@ function configIn(mode: string, blockMode?: string): RepositoryConfig {
         "    welcome: false\n",
         `    welcome: false\n${blockMode === undefined ? "" : `    mode: ${blockMode}\n`}`,
     );
-    const result = parseConfigDocument(text, {
-        revision: "rev-a",
-        knownCapabilities: CAPABILITIES.map(({ declaration }) => declaration),
-    });
-    expect(result.ok, "the suite's configuration parses").toBe(true);
-    if (!result.ok) throw new Error("unreachable: asserted above");
-    return result.config;
+    return parsedConfig(text, CAPABILITIES, "rev-a");
 }
 
 let store: Store;
@@ -165,38 +158,10 @@ describe("what one item comes back as", () => {
 });
 
 /**
- * The mode gate, and the write path behind it. `main.ts` supplies no applier, so
- * `mode: active` ends as `modeUnsupported` before a decision is even attempted;
- * everything else here is what a composition root that DOES supply one gets.
+ * The mode gate, and the write path behind it. A box handed no applier ends `mode: active` as
+ * `modeUnsupported` before a decision is attempted; the rest is what a wired applier is handed.
  */
 describe("the write path", () => {
-    /** An applier that records what it was handed and reports one outcome each. */
-    function recordingApplier() {
-        const passes: {
-            effects: readonly Effect[];
-            revision: string;
-            allowance: Allowance | undefined;
-            payload: unknown;
-        }[] = [];
-        const applier: Applier = {
-            applyAll: (effects, config, allowance, payload) => {
-                passes.push({ effects, revision: config.revision, allowance, payload });
-                return Promise.resolve(
-                    effects.map((effect) => ({
-                        effectId: effect.intent.idempotencyKey,
-                        capability: effect.intent.capability,
-                        operation: effect.intent.operation,
-                        item: effect.intent.item,
-                        outcome: "applied" as const,
-                        code: null,
-                        detail: null,
-                    })),
-                );
-            },
-        };
-        return { applier, passes };
-    }
-
     it("refuses active mode before deciding when nothing wired a write path", async () => {
         const untouchable: ExternalsForDelivery = () => {
             throw new Error("the externals were built");
@@ -276,7 +241,7 @@ describe("the write path", () => {
         expect(decided).toMatchObject({ kind: "decided", outcomes: [] });
     });
 
-    /** One allowance for the process, spent by the applier; a webhook passes none (D192). */
+    /** The caller's allowance is the applier's (D192). */
     it("hands the applier the caller's allowance, and nothing when it has none", async () => {
         const wired = recordingApplier();
         const config = configIn("active");
@@ -304,22 +269,6 @@ describe("the write path", () => {
  * delivery's rows and a swept item's differ only in what they name as the cause.
  */
 describe("the decision rows one pass writes", () => {
-    /** One outcome per approved effect, so a row has an effect id to carry. */
-    const applying: Applier = {
-        applyAll: (effects: readonly Effect[]) =>
-            Promise.resolve(
-                effects.map((effect) => ({
-                    effectId: effect.intent.idempotencyKey,
-                    capability: effect.intent.capability,
-                    operation: effect.intent.operation,
-                    item: effect.intent.item,
-                    outcome: "applied" as const,
-                    code: null,
-                    detail: null,
-                })),
-            ),
-    };
-
     it("writes one row per item finding, sourced at the delivery that caused them", async () => {
         await decider()(delivered, configIn("dry-run"), AT);
 
@@ -347,7 +296,7 @@ describe("the decision rows one pass writes", () => {
     });
 
     it("carries the effect id on the row an outcome writes", async () => {
-        await decider({ applier: applying })(delivered, configIn("active"), AT);
+        await decider({ applier: recordingApplier().applier })(delivered, configIn("active"), AT);
 
         expect(rows().filter(({ effectId }) => effectId !== null)).toEqual([
             expect.objectContaining({

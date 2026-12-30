@@ -103,6 +103,14 @@ function actionRefs(text: string): string[] {
         .filter((uses): uses is string => typeof uses === "string");
 }
 
+/** The third-party actions not pinned to a full commit SHA, as `<path>: <ref>`. A local `./` action moves with this repository. */
+function unpinnedActions(path: string, text: string): string[] {
+    return actionRefs(text)
+        .filter((ref) => !ref.startsWith("./"))
+        .filter((ref) => !/^[0-9a-f]{40}$/.test(ref.split("@").at(-1) ?? ""))
+        .map((ref) => `${path}: ${ref}`);
+}
+
 /**
  * The checkouts that leave the token behind, as `<path>: <ref>`.
  *
@@ -185,12 +193,7 @@ describe("workflow hygiene stays a checked invariant", () => {
      * A local action moves with this repository, so pinning it names nothing.
      */
     it("pins every third-party action to a full commit SHA", () => {
-        for (const path of workflows) {
-            for (const ref of actionRefs(workflowText(path))) {
-                if (ref.startsWith("./")) continue;
-                expect(ref.split("@").at(-1), `${path}: ${ref}`).toMatch(/^[0-9a-f]{40}$/);
-            }
-        }
+        expect(workflows.flatMap((path) => unpinnedActions(path, workflowText(path)))).toEqual([]);
     });
 
     /**
@@ -236,9 +239,12 @@ describe("workflow hygiene stays a checked invariant", () => {
     });
 
     it("proves the pin check can fail in both directions", () => {
-        const pin = (ref: string): boolean => /^[0-9a-f]{40}$/.test(ref);
-        expect(pin("v4")).toBe(false);
-        expect(pin("3d3c42e5aac5ba805825da76410c181273ba90b1")).toBe(true);
+        const step = (ref: string): string => `jobs:\n  a:\n    steps:\n      - uses: ${ref}\n`;
+        const tagged = "actions/checkout@v4";
+        expect(unpinnedActions("w", step(tagged))).toEqual([`w: ${tagged}`]);
+        const pinned = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1";
+        expect(unpinnedActions("w", step(pinned))).toEqual([]);
+        expect(unpinnedActions("w", step("./.github/actions/setup"))).toEqual([]);
     });
 
     it("never cancels a push to main in flight", () => {

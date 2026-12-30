@@ -39,6 +39,10 @@ const P = "^packages/(?:dev/)?";
  */
 const R = (roles) => `^packages/runtime/(?:src|test)/(?:${roles})/`;
 
+/** core's and the adapter's shipped trees, for the rules that hold INSIDE one of them (D212). */
+const CORE = `${P}core/src/`;
+const ADAPTER = "^packages/runtime/src/adapter/";
+
 /** @type {import("dependency-cruiser").IConfiguration} */
 module.exports = {
     forbidden: [
@@ -224,6 +228,51 @@ module.exports = {
                 "loudest possible error belongs.",
             from: {},
             to: { couldNotResolve: true },
+        },
+        {
+            name: "adapter-names-no-own-barrel",
+            severity: "error",
+            comment:
+                "The adapter's barrel is the re-export surface its consumers read. A file inside " +
+                "the adapter names the module it needs and never the barrel, at any depth (D176).",
+            from: { path: ADAPTER },
+            to: { path: `${ADAPTER}index\\.ts$` },
+        },
+        {
+            name: "adapter-client-names-no-reads-or-writes",
+            severity: "error",
+            comment:
+                "`client/` holds the credentials and the admission gate, and `reads/` and " +
+                "`writes/` both sit on it. The client names neither side above it (D212).",
+            from: { path: `${ADAPTER}client/` },
+            to: { path: `${ADAPTER}(?:reads|writes)/` },
+        },
+        {
+            name: "core-intents-name-no-capability",
+            severity: "error",
+            comment:
+                "`intents/` is what an effect is once decided and `capability/` is what an author " +
+                "writes against. An intent never names the author who returned it (D175, D212).",
+            from: { path: `${CORE}intents/` },
+            to: { path: `${CORE}capability/` },
+        },
+        {
+            name: "core-engine-named-by-engine-only",
+            severity: "error",
+            comment:
+                "The engine composes every other directory of core, so nothing below it names it. " +
+                "The root barrel re-exports every directory and belongs to none (D212).",
+            from: { path: CORE, pathNot: [`${CORE}engine/`, `${CORE}index\\.ts$`] },
+            to: { path: `${CORE}engine/` },
+        },
+        {
+            name: "core-report-named-by-engine-only",
+            severity: "error",
+            comment:
+                "The report is the engine's findings. Only the engine and the report's own files " +
+                "name it; the root barrel is exempt for the reason above (D212).",
+            from: { path: CORE, pathNot: [`${CORE}(?:engine|report)/`, `${CORE}index\\.ts$`] },
+            to: { path: `${CORE}report/` },
         },
     ],
     options: {

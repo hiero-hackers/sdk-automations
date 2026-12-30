@@ -212,11 +212,12 @@ function designPages(): string[] {
 }
 
 /** The root README and every one under a package. `CONTRIBUTING.md` is not a README. */
+function isReadme(path: string): boolean {
+    return path === "README.md" || (path.startsWith("packages/") && path.endsWith("/README.md"));
+}
+
 function readmePages(): string[] {
-    return repositoryFiles().filter(
-        (path) =>
-            path === "README.md" || (path.startsWith("packages/") && path.endsWith("/README.md")),
-    );
+    return repositoryFiles().filter(isReadme);
 }
 
 /** The lines a reader sees, as `wc -l` counts them: the trailing newline ends none. */
@@ -236,6 +237,13 @@ function sectionsOf(text: string): string[] {
     return lines(text)
         .filter((line) => line.startsWith("## "))
         .map((line) => line.slice(3).trim());
+}
+
+/** The pages carrying a not-built banner or a checked-against line. */
+function banneredPages(pages: readonly (readonly [string, string])[]): string[] {
+    return pages
+        .filter(([, text]) => /Not built yet|Checked against/.test(text))
+        .map(([path]) => path);
 }
 
 const FIXTURES = {
@@ -448,22 +456,23 @@ describe("a design page is four sections", () => {
     });
 
     it("carries no not-built banner and no checked-against line", () => {
-        const banners = pages
-            .map((page) => [page, read(page)] as const)
-            .filter(([, text]) => /Not built yet|Checked against/.test(text))
-            .map(([page]) => page);
-        expect(banners).toEqual([]);
+        expect(banneredPages(pages.map((page) => [page, read(page)] as const))).toEqual([]);
     });
 
     it("catches a banner", () => {
-        expect(/Not built yet|Checked against/.test("> **Not built yet:** the two writes.")).toBe(
-            true,
-        );
+        expect(
+            banneredPages([
+                ["a/design.md", "> **Not built yet:** the two writes."],
+                ["b/design.md", "*Checked against the tree.*"],
+                ["c/design.md", "## How it works"],
+            ]),
+        ).toEqual(["a/design.md", "b/design.md"]);
     });
 });
 
 describe("a README is a page", () => {
     const pages = readmePages();
+    const pageOf = (count: number): string => `# Title\n${"a line\n".repeat(count - 1)}`;
 
     it("finds the root README and the packages'", () => {
         expect(pages).toContain("README.md");
@@ -476,14 +485,19 @@ describe("a README is a page", () => {
 
     it("exempts CONTRIBUTING.md, which no rule here reaches", () => {
         expect(pages).not.toContain("CONTRIBUTING.md");
-        expect(lineCount(read("CONTRIBUTING.md"))).toBeGreaterThan(README_LINES);
+        const over = ["README.md", "CONTRIBUTING.md", "packages/core/README.md"]
+            .filter(isReadme)
+            .map((path) => [path, pageOf(README_LINES + 1)] as const);
+        expect(overlongPages(over)).toEqual([
+            `README.md: ${String(README_LINES + 1)}`,
+            `packages/core/README.md: ${String(README_LINES + 1)}`,
+        ]);
     });
 
     it("catches a README one line over", () => {
-        const page = (count: number) => `# Title\n${"a line\n".repeat(count - 1)}`;
-        expect(overlongPages([["packages/core/README.md", page(README_LINES + 1)]])).toEqual([
+        expect(overlongPages([["packages/core/README.md", pageOf(README_LINES + 1)]])).toEqual([
             `packages/core/README.md: ${String(README_LINES + 1)}`,
         ]);
-        expect(overlongPages([["packages/core/README.md", page(README_LINES)]])).toEqual([]);
+        expect(overlongPages([["packages/core/README.md", pageOf(README_LINES)]])).toEqual([]);
     });
 });

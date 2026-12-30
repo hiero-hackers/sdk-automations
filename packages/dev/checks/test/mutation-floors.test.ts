@@ -1,3 +1,9 @@
+/**
+ * The mutation gate's arithmetic in `mutation-floors.ts`: each mutated file is scored under its
+ * longest floor path, and a score below its floor, a file no floor names and a floor naming no file
+ * each fail.
+ */
+
 import { describe, expect, it } from "vitest";
 import { scored, shortfalls, type Report } from "./mutation-floors.ts";
 

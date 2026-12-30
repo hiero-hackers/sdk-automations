@@ -12,16 +12,9 @@ import {
     writeRequestFor,
     type CommentFact,
     type Effect,
-    type ItemRef,
+    type RepositoryConfig,
 } from "@hiero-hackers/automation-core";
-import {
-    fold,
-    Store,
-    type Fact,
-    type LandedWrite,
-    type LedgerState,
-    type StoredWarning,
-} from "../../../src/store/index.ts";
+import { fold, Store, type LedgerState, type StoredWarning } from "../../../src/store/index.ts";
 import {
     createApplier,
     type Applier,
@@ -57,6 +50,8 @@ import {
     WARNING_BODY,
     warningEffect,
     type FakeGitHub,
+    type FakeWorld,
+    type Faults,
 } from "./effect-harness.ts";
 
 let store: Store;
@@ -64,8 +59,9 @@ let store: Store;
 beforeEach(() => {
     store = new Store();
 });
+
 interface ApplierOverrides {
-    readonly externals?: EffectExternalsSource;
+    readonly externals?: EffectExternalsSource | undefined;
     readonly clock?: () => Date;
     readonly store?: Store;
 }
@@ -94,48 +90,58 @@ function openSends(): string[] {
         .filter((effectId) => standing(store, effectId).startsWith("open "));
 }
 
-/** One `sent` fact, as the applier appends one. */
-function sent(effectId: string, over: Partial<Fact> = {}): void {
-    store.ledger.record({
-        effectId,
-        seq: 1,
-        kind: "sent",
-        at: BASE.toISOString(),
-        revision: "rev-1",
-        capability: "triageQueue",
-        repository: REPOSITORY,
-        item: ITEM,
-        verb: "addLabel",
-        login: null,
-        code: null,
-        detail: null,
-        payload: null,
-        ...over,
-    });
-}
+const DAY = 24 * 60 * 60_000;
+const later = (days: number): Date => new Date(BASE.getTime() + days * DAY);
 
-/** The `landed` fact that closes one, carrying the same identity (D159). */
-function landed(effectId: string, over: Partial<Fact> = {}): void {
-    sent(effectId, { ...over, kind: "landed" });
-}
+/** The installation that may close a pull request as well as write to an issue. */
+const granted: EffectExternalsSource = () =>
+    stubbedExternals({ installationGrants: ["issues:write", "pull_requests:write"] });
 
-/** The `warned` fact an act's warning comment appends when it lands (architecture.md §5, D162). */
-function warn(effectId: string, item: ItemRef, snapshot: Omit<StoredWarning, "effectId">): void {
+/** What a graced act is applied under once its grace has run: a clock eight days past `BASE`. */
+const PAST_GRACE: ApplierOverrides = { clock: () => later(8), externals: granted };
+
+/**
+ * The `warned` fact a graced act's warning comment appends when it lands (D162).
+ * Dated `BASE`, after the act's causal observation: a warning that predates it promises nothing.
+ */
+function recordWarning(act: Effect): void {
+    const request = writeRequestFor(act.intent);
+    const snapshot: Omit<StoredWarning, "effectId"> = {
+        warnedAt: BASE.toISOString(),
+        gracePeriodHours: 7 * 24,
+        earliestActionAt: later(7).toISOString(),
+        cancelledBy: "a commit or a /working comment",
+        reversesWith: "re-assign / reopen",
+        actionClass: request.actionClass,
+        capability: request.capability,
+        causeObservedAt: request.causeObservedAt.toISOString(),
+        cause: request.cause,
+        item: request.target.item,
+        change: request.target.change,
+    };
     store.ledger.record({
-        effectId,
+        effectId: act.intent.idempotencyKey,
         seq: 0,
         kind: "warned",
         at: snapshot.warnedAt,
-        revision: "rev-1",
         capability: "triageQueue",
         repository: REPOSITORY,
-        item,
+        item: act.intent.item,
         verb: null,
         login: null,
         code: null,
         detail: null,
         payload: JSON.stringify(snapshot),
     });
+}
+
+/** A lock or an unlock of the item's conversation, which no fixture of the harness mints. */
+function moderationEffect(operation: "lockIssue" | "unlockIssue"): Effect {
+    const effect = labelEffect();
+    return {
+        ...effect,
+        intent: { ...effect.intent, operation, desired: { reason: "triage" } },
+    } as unknown as Effect;
 }
 
 const one = (outcomes: readonly EffectOutcome[]): EffectOutcome => {
@@ -146,7 +152,7 @@ const one = (outcomes: readonly EffectOutcome[]): EffectOutcome => {
 // ─── The fresh path ──────────────────────────────────────────────────
 
 describe("an effect nothing has started", () => {
-    it("re-gates, journals, sends and proves the postcondition", async () => {
+    it("re-gates, sends, proves the postcondition and settles as landed", async () => {
         const github = fakeGitHub();
         const effect = labelEffect({ meaning: "ready" });
 
@@ -241,28 +247,6 @@ describe("an effect nothing has started", () => {
         expect(github.world.labels).toEqual([]);
     });
 
-    it("leaves an add open when the item's labels cannot be read back", async () => {
-        const github = fakeGitHub();
-        const addLabel = github.writer.addLabel;
-        Object.assign(github.writer, {
-            addLabel: async (...args: Parameters<typeof addLabel>) => {
-                const result = await addLabel(...args);
-                github.faults.presence = "unknown";
-                return result;
-            },
-        });
-        const effect = labelEffect({ meaning: "ready" });
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({
-            outcome: "unknown",
-            code: "postconditionUnconfirmed",
-            detail: "GitHub accepted the addLabel but the read-back answered unknown",
-        });
-        expect(stateOf(keyOf(effect), 2)).toMatchObject({ kind: "open", seq: 2 });
-    });
-
     it("stops at the define when the repository's label list cannot be read", async () => {
         const github = fakeGitHub({ definedLabels: [] });
         github.faults.presence = "unknown";
@@ -274,25 +258,18 @@ describe("an effect nothing has started", () => {
         expect(github.calls).toEqual([]);
     });
 
-    it("says `already` when GitHub reports the postcondition already held", async () => {
+    it("says `already`, and why, when every call of the plan already held", async () => {
         const github = fakeGitHub({ labels: [READY_LABEL] });
         github.faults.scripted = [{ outcome: "already" }];
         const effect = labelEffect({ meaning: "ready" });
 
         const outcome = one(await applierOver(github).applyAll([effect], configFor()));
 
-        expect(outcome).toMatchObject({ outcome: "already", code: null });
-    });
-
-    it("says `already` when every call of the plan already held, and why", async () => {
-        const github = fakeGitHub({ labels: [READY_LABEL] });
-        github.faults.scripted = [{ outcome: "already" }];
-
-        const outcome = one(
-            await applierOver(github).applyAll([labelEffect({ meaning: "ready" })], configFor()),
-        );
-
-        expect(outcome.detail).toBe("every call in this plan already held");
+        expect(outcome).toMatchObject({
+            outcome: "already",
+            code: null,
+            detail: "every call in this plan already held",
+        });
     });
 
     it("never sends an effect twice in one run, whatever became of the first", async () => {
@@ -335,20 +312,6 @@ describe("an effect nothing has started", () => {
         expect(openSends()).toHaveLength(1);
     });
 
-    it("journals the configuration revision the decision was made under", async () => {
-        const github = fakeGitHub();
-        github.faults.scripted = [{ outcome: "retryLater", detail: "rate limited" }];
-        const effect = labelEffect({ meaning: "ready" });
-
-        await applierOver(github).applyAll([effect], configFor("active", "rev-abc"));
-
-        expect(store.ledger.factsOf(keyOf(effect))).toMatchObject([
-            { kind: "sent", verb: "defineLabel", revision: "rev-abc" },
-            { kind: "landed", verb: "defineLabel", revision: "rev-abc" },
-            { kind: "sent", verb: "addLabel", revision: "rev-abc" },
-        ]);
-    });
-
     it("applies each approved effect in turn, in the order it was approved", async () => {
         const github = fakeGitHub();
 
@@ -367,7 +330,7 @@ describe("an effect nothing has started", () => {
         ]);
     });
 
-    it("refuses a plan it cannot build, and journals nothing", async () => {
+    it("refuses a plan it cannot build, leaving the effect `neverStarted`", async () => {
         const github = fakeGitHub();
         const effect = labelEffect({ meaning: "inProgress" });
         // A parsed document maps every meaning (D203); a hand-built one may not.
@@ -408,26 +371,107 @@ describe("a send GitHub did not confirm", () => {
         expect(appComments(github)).toHaveLength(1);
     });
 
-    /**
-     * GitHub said it applied the change and the read-back says it is not
-     * there. Nothing may close on that: the send stays open in the run's
-     * summary, rather than the ledger recording a landing nobody saw.
-     */
-    it("will not close a call whose postcondition it could not see", async () => {
-        const github = fakeGitHub();
-        // Reported as applied, but the fake's world is left untouched.
-        github.faults.scripted = [{ outcome: "applied" }];
-        const effect = labelEffect({ meaning: "ready" });
+    interface AcceptedWrite {
+        /** The call the outcome names. */
+        readonly verb: string;
+        readonly effect: Effect;
+        /** That call's place in its plan; the fold is asked about the plan up to it. */
+        readonly seq: number;
+        readonly before: Partial<FakeWorld>;
+        /** What the write changes once GitHub makes it. */
+        readonly made: Partial<FakeWorld>;
+        /** The fault that leaves this operation's read-back unanswered once the write is sent. */
+        readonly unreadable: Partial<Faults>;
+    }
 
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
+    const WRITES: readonly AcceptedWrite[] = [
+        {
+            verb: "addLabel",
+            effect: labelEffect({ meaning: "ready" }),
+            seq: 2,
+            before: {},
+            made: { labels: [READY_LABEL] },
+            unreadable: { presenceUnknownAfterSend: true },
+        },
+        {
+            verb: "lockIssue",
+            effect: moderationEffect("lockIssue"),
+            seq: 1,
+            before: { locked: false },
+            made: { locked: true },
+            unreadable: { itemReadFailsAfterSend: true },
+        },
+        {
+            verb: "unlockIssue",
+            effect: moderationEffect("unlockIssue"),
+            seq: 1,
+            before: { locked: true },
+            made: { locked: false },
+            unreadable: { itemReadFailsAfterSend: true },
+        },
+        {
+            verb: "closePullRequest",
+            effect: closeEffect("draft"),
+            seq: 1,
+            before: { draft: true },
+            made: { closed: true },
+            unreadable: { itemReadFailsAfterSend: true },
+        },
+        {
+            verb: "releaseAssignment",
+            effect: releaseEffect(),
+            seq: 1,
+            before: { assignees: ["alice"] },
+            made: { assignees: [] },
+            unreadable: { assigneeReadFails: true },
+        },
+    ];
 
-        expect(outcome).toMatchObject({
-            outcome: "unknown",
-            code: "postconditionUnconfirmed",
-            detail: "GitHub accepted the addLabel but the read-back answered notHeld",
-        });
-        expect(openSends()).toHaveLength(1);
+    /** A graced act is tried with its warning on record and its grace run out. */
+    const applierFor = (github: FakeGitHub, effect: Effect): Applier => {
+        if (effect.intent.grace === null) return applierOver(github);
+        recordWarning(effect);
+        return applierOver(github, PAST_GRACE);
+    };
+
+    const unconfirmed = (verb: string, answered: "notHeld" | "unknown") => ({
+        outcome: "unknown",
+        code: "postconditionUnconfirmed",
+        detail: `GitHub accepted the ${verb} but the read-back answered ${answered}`,
     });
+
+    /** Nothing closes on GitHub's word alone: the send stays open and no notice follows it. */
+    it.each(WRITES)(
+        "leaves $verb open when GitHub accepted it and made no change",
+        async ({ verb, effect, seq, before }) => {
+            const github = fakeGitHub(before);
+            github.faults.scripted = [{ outcome: "applied" }];
+
+            const outcome = one(await applierFor(github, effect).applyAll([effect], configFor()));
+
+            expect(outcome).toMatchObject(unconfirmed(verb, "notHeld"));
+            expect(github.world).toEqual(fakeGitHub(before).world);
+            expect(appComments(github)).toEqual([]);
+            expect(stateOf(keyOf(effect), seq)).toMatchObject({ kind: "open", seq });
+            expect(openSends()).toHaveLength(1);
+        },
+    );
+
+    /** An unreadable read-back proves nothing about a write GitHub did make. */
+    it.each(WRITES)(
+        "leaves $verb open when its read-back could not be made",
+        async ({ verb, effect, seq, before, made, unreadable }) => {
+            const github = fakeGitHub(before);
+            Object.assign(github.faults, unreadable);
+
+            const outcome = one(await applierFor(github, effect).applyAll([effect], configFor()));
+
+            expect(outcome).toMatchObject(unconfirmed(verb, "unknown"));
+            expect(github.world).toMatchObject(made);
+            expect(appComments(github)).toEqual([]);
+            expect(stateOf(keyOf(effect), seq)).toMatchObject({ kind: "open", seq });
+        },
+    );
 
     it("leaves the row open when GitHub itself could not say what happened", async () => {
         const github = fakeGitHub();
@@ -445,11 +489,9 @@ describe("a send GitHub did not confirm", () => {
     });
 });
 
-// ─── Case 2: a run that died, seen by the run that replaces it ───────
-
 /** The next run's ledger is empty, so GitHub is all it has to go on (D257). */
-describe("a run that died after sending, seen by the run that replaces it", () => {
-    it("finds the comment the dead run posted, and sends nothing", async () => {
+describe("a comment create whose answer was lost", () => {
+    it("finds the comment the dead run posted, and no later run posts it again", async () => {
         const github = fakeGitHub();
         github.faults.crashOn = "createComment";
         const effect = commentEffect({ body: "hello" });
@@ -465,25 +507,12 @@ describe("a run that died after sending, seen by the run that replaces it", () =
         );
 
         expect(outcome).toMatchObject({ outcome: "already" });
-        expect(callsOf(github, "createComment")).toHaveLength(1);
         expect(stateOf(keyOf(effect), 1, next)).toMatchObject({
             kind: "settled",
             how: "landed",
         });
-    });
-});
 
-// ─── Case 3: the double post that cannot happen ──────────────────────
-
-describe("a comment create whose answer was lost", () => {
-    it("is never posted twice, however many runs decide it again", async () => {
-        const github = fakeGitHub();
-        github.faults.crashOn = "createComment";
-        const effect = commentEffect({ body: "hello" });
-        await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow();
-
-        github.faults.crashOn = null;
-        for (let retry = 0; retry < 3; retry += 1) {
+        for (let run = 0; run < 2; run += 1) {
             await applierOver(github, { store: new Store() }).applyAll([effect], configFor());
         }
 
@@ -492,31 +521,106 @@ describe("a comment create whose answer was lost", () => {
     });
 });
 
-// ─── Case 5, 11: the apply-time re-gate ──────────────────────────────
-
 describe("re-gating at apply time", () => {
-    it("refuses after a human closed the item in the gap, and journals nothing", async () => {
-        const github = fakeGitHub();
-        // Between decide() and here: someone closed the issue.
-        github.world.closed = true;
-        const effect = labelEffect({ meaning: "ready" });
+    /** Each row bends one thing the gate is handed, over an open item and an active document. */
+    interface Stop {
+        readonly stops: Partial<EffectOutcome>;
+        readonly world?: Partial<FakeWorld>;
+        readonly faults?: Partial<Faults>;
+        readonly effect?: Effect;
+        readonly config?: RepositoryConfig;
+        readonly externals?: EffectExternalsSource;
+    }
 
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
+    const READY = labelEffect({ meaning: "ready" });
 
-        expect(outcome).toMatchObject({ outcome: "refused", code: "itemClosed" });
+    it.each<[string, Stop]>([
+        [
+            "an item a human closed",
+            { world: { closed: true }, stops: { outcome: "refused", code: "itemClosed" } },
+        ],
+        [
+            "a claimed position the item does not hold",
+            {
+                effect: labelEffect({ meaning: "ready", displacing: "awaitingTriage" }),
+                stops: { outcome: "refused", code: "preconditionStale" },
+            },
+        ],
+        [
+            "an active kill switch",
+            {
+                externals: () => stubbedExternals({ killSwitchActive: true }),
+                stops: {
+                    outcome: "refused",
+                    code: "killSwitch",
+                    detail: "a kill switch is active",
+                },
+            },
+        ],
+        [
+            "a repository in dry-run mode",
+            {
+                config: configFor("dry-run"),
+                stops: { outcome: "refused", code: "modeRecordsOnly" },
+            },
+        ],
+        [
+            "a disabled repository",
+            { config: configFor("disabled"), stops: { outcome: "refused", code: "modeDisabled" } },
+        ],
+        [
+            "a capability turned off",
+            {
+                config: configWithCapabilityOff(),
+                stops: { outcome: "refused", code: "capabilityDisabled" },
+            },
+        ],
+        [
+            "a token that does not grant the write",
+            {
+                externals: () => stubbedExternals({ installationGrants: ["issues:read"] }),
+                stops: { outcome: "refused", code: "permissionMissing" },
+            },
+        ],
+        [
+            "an item it cannot read (it asks again)",
+            {
+                faults: { itemReadFails: true },
+                stops: { outcome: "retryLater", code: "itemUnreadable" },
+            },
+        ],
+        [
+            "externals that cannot be built (it asks again)",
+            {
+                externals: () => {
+                    throw new Error("live externals unavailable");
+                },
+                stops: { outcome: "retryLater", code: "externalsUnavailable" },
+            },
+        ],
+        [
+            "an ordering lookup that threw (a conflict, not an absence)",
+            {
+                externals: () =>
+                    stubbedExternals({
+                        latestHumanChangeAt: () => {
+                            throw new Error("the timeline read broke");
+                        },
+                    }),
+                stops: { outcome: "refused", code: "humanOrderingUnknown" },
+            },
+        ],
+    ])("sends and records nothing given %s", async (_given, row) => {
+        const { stops, world, faults, effect = READY, config = configFor(), externals } = row;
+        const github = fakeGitHub(world);
+        Object.assign(github.faults, faults);
+
+        const outcome = one(await applierOver(github, { externals }).applyAll([effect], config));
+
+        expect(outcome).toMatchObject(stops);
         expect(github.calls).toEqual([]);
+        expect(store.ledger.factsOf(keyOf(effect))).toEqual([]);
         expect(stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
-    });
-
-    it("refuses when the claim the capability made no longer matches the item", async () => {
-        // The capability claimed `awaitingTriage` was present; it is not.
-        const github = fakeGitHub();
-        const effect = labelEffect({ meaning: "ready", displacing: "awaitingTriage" });
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "preconditionStale" });
-        expect(github.calls).toEqual([]);
     });
 
     it("reads a pull request's own state, merge included", async () => {
@@ -544,39 +648,6 @@ describe("re-gating at apply time", () => {
         expect(merged.calls).toEqual([]);
     });
 
-    it("refuses a kill switch flipped between deciding and applying", async () => {
-        const github = fakeGitHub();
-        const effect = labelEffect({ meaning: "ready" });
-
-        const outcome = one(
-            await applierOver(github, {
-                externals: () => stubbedExternals({ killSwitchActive: true }),
-            }).applyAll([effect], configFor()),
-        );
-
-        expect(outcome).toMatchObject({
-            outcome: "refused",
-            code: "killSwitch",
-            detail: "a kill switch is active",
-        });
-        expect(github.calls).toEqual([]);
-    });
-
-    it.each([
-        ["the repository left active mode", configFor("dry-run"), "modeRecordsOnly"],
-        ["the repository is disabled", configFor("disabled"), "modeDisabled"],
-        ["the capability was turned off", configWithCapabilityOff(), "capabilityDisabled"],
-    ])("refuses when %s between deciding and applying", async (_label, config, code) => {
-        const github = fakeGitHub();
-        const effect = labelEffect({ meaning: "ready" });
-
-        const outcome = one(await applierOver(github).applyAll([effect], config));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code });
-        expect(github.calls).toEqual([]);
-        expect(store.ledger.factsOf(keyOf(effect))).toEqual([]);
-    });
-
     /** The gate runs core's rules, so its PRECEDENCE is core's too. */
     it("names the same code core would when two rules trip together", async () => {
         const disabledAndOff = {
@@ -594,70 +665,9 @@ describe("re-gating at apply time", () => {
         expect(outcome).toMatchObject({ outcome: "refused", code: "capabilityDisabled" });
     });
 
-    it("refuses when the token no longer grants the write", async () => {
-        const github = fakeGitHub();
-
-        const outcome = one(
-            await applierOver(github, {
-                externals: () => stubbedExternals({ installationGrants: ["issues:read"] }),
-            }).applyAll([labelEffect({ meaning: "ready" })], configFor()),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "permissionMissing" });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("asks again for a retry rather than acting on an item it could not read", async () => {
-        const github = fakeGitHub();
-        github.faults.itemReadFails = true;
-        const effect = labelEffect({ meaning: "ready" });
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "retryLater", code: "itemUnreadable" });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("asks again for a retry when the externals seam could not be built", async () => {
-        const github = fakeGitHub();
-        const effect = labelEffect({ meaning: "ready" });
-
-        const outcome = one(
-            await applierOver(github, {
-                externals: () => {
-                    throw new Error("live externals unavailable");
-                },
-            }).applyAll([effect], configFor()),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "retryLater", code: "externalsUnavailable" });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("treats an ordering lookup that threw as a conflict, not as an absence", async () => {
-        const github = fakeGitHub();
-        const effect = labelEffect({ meaning: "ready" });
-
-        const outcome = one(
-            await applierOver(github, {
-                externals: () =>
-                    stubbedExternals({
-                        latestHumanChangeAt: () => {
-                            throw new Error("the timeline read broke");
-                        },
-                    }),
-            }).applyAll([effect], configFor()),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "humanOrderingUnknown" });
-        expect(github.calls).toEqual([]);
-    });
-
     /**
-     * Case 11. The seam is a FACTORY, and this is why: a source built once at
-     * decision time answers with the instant that decision read, so the human
-     * change below would be invisible to it. Both sources are driven here, so
-     * the assertion is a difference rather than a hope.
+     * The seam is a factory because a source built at decision time answers with the instant
+     * that decision read. Both sources are driven, so the assertion is a difference.
      */
     it("sees a human change made after the decision, which a memoised source cannot", async () => {
         const humanChangedAt = new Date("2026-09-02T09:30:00.000Z");
@@ -709,57 +719,7 @@ describe("re-gating at apply time", () => {
             expect(asked).toEqual([payload]);
         },
     );
-
-    /**
-     * D159. GitHub names the ASSIGNEE as the actor of an `unassigned` event even
-     * when the App made the release, so the only record that the platform itself
-     * released `alice` is the landed fact below. The composition binds that record
-     * to the ordering read; what this pins is that the apply-time gate asks the
-     * BOUND seam about this item, and takes the answer it gives.
-     */
-    it("takes the ordering answer its composed seam gives for this item", async () => {
-        const releasedAt = new Date(CAUSE_AT.getTime() + 30 * 60_000);
-        sent("released-by-us", {
-            at: releasedAt.toISOString(),
-            verb: "releaseAssignment",
-            login: "alice",
-        });
-        landed("released-by-us", {
-            at: releasedAt.toISOString(),
-            verb: "releaseAssignment",
-            login: "alice",
-        });
-
-        let read: readonly LandedWrite[] | undefined;
-        /** Composed as `live.ts` composes it: the journal bound to the reader, not passed to it. */
-        const externals: EffectExternalsSource = () =>
-            stubbedExternals({
-                latestHumanChangeAt: (item) => {
-                    read = store.ledger.landedOn(REPOSITORY, item);
-                    return read.some(
-                        (write) => write.verb === "releaseAssignment" && write.login === "alice",
-                    )
-                        ? null
-                        : releasedAt;
-                },
-            });
-
-        const github = fakeGitHub();
-        const outcome = one(
-            await applierOver(github, { externals }).applyAll(
-                [labelEffect({ meaning: "ready" })],
-                configFor(),
-            ),
-        );
-
-        expect(read).toEqual([
-            { verb: "releaseAssignment", login: "alice", at: releasedAt.toISOString() },
-        ]);
-        expect(outcome).toMatchObject({ outcome: "applied" });
-    });
 });
-
-// ─── Case 6: the two-call label swap ─────────────────────────────────
 
 describe("a label move that displaces the position the item held", () => {
     const swap = labelEffect({ meaning: "ready", displacing: "awaitingTriage" });
@@ -821,8 +781,6 @@ describe("a label move that displaces the position the item held", () => {
         expect(stateOf(keyOf(swap), 3)).toEqual({ kind: "settled", how: "refused", seq: 3 });
     });
 });
-
-// ─── Case 7, 8: the managed comment already there ────────────────────
 
 /**
  * D1, the capability study's first defect: a comment's identity is its ITEM
@@ -941,7 +899,7 @@ describe("a managed comment this effect may already own", () => {
         expect(github.calls).toEqual([]);
     });
 
-    /** Case 8: a marker is evidence only under App authorship (D125). */
+    /** A marker is evidence only under App authorship (D125). */
     it("never claims a comment carrying a copied marker under a person's name", async () => {
         const effect = commentEffect({ body: "the summary" });
         const github = fakeGitHub({
@@ -1112,41 +1070,13 @@ describe("issue conversation moderation", () => {
         ["unlockIssue", true, false],
     ] as const)("sends and confirms %s", async (operation, before, after) => {
         const github = fakeGitHub({ locked: before });
-        const effect = labelEffect();
-        const moderation = {
-            ...effect,
-            intent: { ...effect.intent, operation, desired: { reason: "triage" } },
-        } as unknown as typeof effect;
+        const moderation = moderationEffect(operation);
 
         const outcome = one(await applierOver(github).applyAll([moderation], configFor()));
 
         expect(outcome).toMatchObject({ outcome: "applied", code: null });
         expect(github.calls).toEqual([`${operation} `]);
         expect(github.world.locked).toBe(after);
-    });
-
-    it.each([
-        ["lockIssue", false, "the state GitHub accepted is not the state it holds"],
-        ["unlockIssue", true, "the state GitHub accepted is not the state it holds"],
-        ["lockIssue", false, "the item cannot be read back"],
-        ["unlockIssue", true, "the item cannot be read back"],
-    ] as const)("does not confirm a %s from %s when %s", async (operation, before, why) => {
-        const github = fakeGitHub({ locked: before });
-        if (why === "the item cannot be read back") github.faults.itemReadFailsAfterSend = true;
-        else github.faults.scripted = [{ outcome: "applied" }];
-        const effect = labelEffect();
-        const moderation = {
-            ...effect,
-            intent: { ...effect.intent, operation, desired: { reason: "triage" } },
-        } as unknown as typeof effect;
-
-        const outcome = one(await applierOver(github).applyAll([moderation], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "unknown", code: "postconditionUnconfirmed" });
-        expect(outcome.detail).toContain(
-            why === "the item cannot be read back" ? "unknown" : "notHeld",
-        );
-        expect(stateOf(keyOf(moderation), 1)).toMatchObject({ kind: "open", seq: 1 });
     });
 });
 
@@ -1201,49 +1131,52 @@ describe("a write no confirmed endpoint carries yet", () => {
 describe("the mutation lane a caller hands down", () => {
     const effect = labelEffect({ meaning: "ready" });
 
-    it("spends one write on an effect that applied", async () => {
-        const github = fakeGitHub();
+    interface Spend {
+        readonly answers: Partial<EffectOutcome>;
+        /** The calls that reach GitHub, each charged one write. */
+        readonly spent: number;
+        readonly world?: Partial<FakeWorld>;
+        readonly faults?: Partial<Faults>;
+        readonly config?: RepositoryConfig;
+    }
+
+    it.each<[string, Spend]>([
+        ["one write on an effect that applied", { answers: { outcome: "applied" }, spent: 1 }],
+        [
+            "one where GitHub answered that the postcondition already held",
+            {
+                world: { labels: [READY_LABEL] },
+                faults: { scripted: [{ outcome: "already" }] },
+                answers: { outcome: "already" },
+                spent: 1,
+            },
+        ],
+        [
+            "nothing on a refusal, and nothing on a send that never happened",
+            {
+                config: configFor("disabled"),
+                answers: { outcome: "refused", code: "modeDisabled" },
+                spent: 0,
+            },
+        ],
+        [
+            "one where the call was sent and the answer was lost",
+            {
+                faults: { scripted: [{ outcome: "unknown", detail: "the connection dropped" }] },
+                answers: { outcome: "unknown", code: "writeUnknown" },
+                spent: 1,
+            },
+        ],
+    ])("spends %s", async (_what, { answers, spent, world, faults, config = configFor() }) => {
+        const github = fakeGitHub(world);
+        Object.assign(github.faults, faults);
         const allowance = spending({ mutations: 3 });
 
-        const outcome = one(await applierOver(github).applyAll([effect], configFor(), allowance));
+        const outcome = one(await applierOver(github).applyAll([effect], config, allowance));
 
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        expect(allowance.spent()).toEqual({ core: 1, graphql: 0, mutations: 1 });
-    });
-
-    it("spends one where GitHub answered that the postcondition already held", async () => {
-        const github = fakeGitHub({ labels: [READY_LABEL] });
-        github.faults.scripted = [{ outcome: "already" }];
-        const allowance = spending({ mutations: 3 });
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor(), allowance));
-
-        expect(outcome).toMatchObject({ outcome: "already" });
-        expect(allowance.spent().mutations).toBe(1);
-    });
-
-    it("spends nothing on a refusal, and nothing on a send that never happened", async () => {
-        const github = fakeGitHub();
-        const allowance = spending({ mutations: 3 });
-
-        const outcome = one(
-            await applierOver(github).applyAll([effect], configFor("disabled"), allowance),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "modeDisabled" });
-        expect(github.calls).toEqual([]);
-        expect(allowance.spent().mutations).toBe(0);
-    });
-
-    it("spends one where the call was sent and the answer was lost", async () => {
-        const github = fakeGitHub();
-        github.faults.scripted = [{ outcome: "unknown", detail: "the connection dropped" }];
-        const allowance = spending({ mutations: 3 });
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor(), allowance));
-
-        expect(outcome).toMatchObject({ outcome: "unknown", code: "writeUnknown" });
-        expect(allowance.spent().mutations).toBe(1);
+        expect(outcome).toMatchObject(answers);
+        expect(github.calls).toHaveLength(spent);
+        expect(allowance.spent()).toEqual({ core: spent, graphql: 0, mutations: spent });
     });
 
     it("refuses an effect at zero, recording nothing", async () => {
@@ -1282,7 +1215,7 @@ describe("the mutation lane a caller hands down", () => {
         expect(allowance.spent().mutations).toBe(0);
     });
 
-    it("does not journal a send when the fresh gate spends the last request", async () => {
+    it("records no send when the fresh gate spends the last request", async () => {
         const github = fakeGitHub();
         const allowance = spending({ mutations: 3 });
         const applier = applierOver(github, {
@@ -1467,60 +1400,22 @@ describe("a warning effect's comment, once it lands", () => {
 });
 
 /**
- * The apply-time re-gate takes the gate the decision took (architecture.md §5), so an
- * approval to release is permission to release NOW: the record is read again
- * here, and a grace still running refuses the act however long ago it was
- * approved.
- */
-/**
  * The mode arm of the re-gate. A pull request's mode is native state, so it is
  * claimed on its own and re-read here — and a close whose reason was a mode
  * gets exactly the treatment a close whose reason was a label gets: refused
  * under `preconditionStale` when the evidence moved.
  */
 describe("a close that claimed a native pull-request mode", () => {
-    const DAY = 24 * 60 * 60_000;
-    const later = (days: number) => new Date(BASE.getTime() + days * DAY);
-
-    /** The installation that may actually close a pull request. */
-    const granted: EffectExternalsSource = () =>
-        stubbedExternals({ installationGrants: ["issues:write", "pull_requests:write"] });
-
-    /**
-     * The record the close's own warning comment would have written, snapshot
-     * and all — taken from the ONE builder, so a change to what a close is
-     * called cannot leave this row silently unmatched.
-     */
-    const recordWarning = (mode: "draft" | "changesRequested"): void => {
-        const request = writeRequestFor(closeEffect(mode).intent);
-        warn(CLOSE_EFFECT_ID, PULL, {
-            warnedAt: BASE.toISOString(),
-            gracePeriodHours: 7 * 24,
-            earliestActionAt: later(7).toISOString(),
-            cancelledBy: "a commit or a /working comment",
-            reversesWith: "re-assign / reopen",
-            actionClass: request.actionClass,
-            capability: request.capability,
-            causeObservedAt: request.causeObservedAt.toISOString(),
-            cause: request.cause,
-            item: request.target.item,
-            change: request.target.change,
-        });
+    /** One close, tried with its warning on record and its grace run out. */
+    const applyWarned = async (github: FakeGitHub, close: Effect) => {
+        recordWarning(close);
+        return one(await applierOver(github, PAST_GRACE).applyAll([close], configFor()));
     };
 
-    const applyAt = async (github: FakeGitHub, effect: Effect) =>
-        one(
-            await applierOver(github, { clock: () => later(8), externals: granted }).applyAll(
-                [effect],
-                configFor(),
-            ),
-        );
-
     it("closes while the mode it claimed still holds, then posts its notice", async () => {
-        recordWarning("draft");
         const github = fakeGitHub({ draft: true });
 
-        const outcome = await applyAt(github, closeEffect("draft"));
+        const outcome = await applyWarned(github, closeEffect("draft"));
 
         expect(outcome).toMatchObject({ outcome: "applied", code: null });
         expect(github.calls[0]).toBe(`closePullRequest #${String(PULL.number)}`);
@@ -1531,115 +1426,38 @@ describe("a close that claimed a native pull-request mode", () => {
     });
 
     it("refuses `preconditionStale` when the pull request was marked ready for review", async () => {
-        recordWarning("draft");
-        // Between the warning and here: the author pressed Ready for review.
+        // The author pressed Ready for review after the warning.
         const github = fakeGitHub({ draft: false });
 
-        const outcome = await applyAt(github, closeEffect("draft"));
+        const outcome = await applyWarned(github, closeEffect("draft"));
 
         expect(outcome).toMatchObject({ outcome: "refused", code: "preconditionStale" });
         expect(github.calls).toEqual([]);
     });
 
     it("closes while the change request still stands", async () => {
-        recordWarning("changesRequested");
         const github = fakeGitHub({ changesRequested: true });
 
-        const outcome = await applyAt(github, closeEffect("changesRequested"));
+        const outcome = await applyWarned(github, closeEffect("changesRequested"));
 
         expect(outcome).toMatchObject({ outcome: "applied", code: null });
         expect(github.world.closed).toBe(true);
     });
 
-    /** The read-back is the state, so a close GitHub accepted and did not make is not done. */
-    it("answers `postconditionUnconfirmed` when the pull request is still open", async () => {
-        recordWarning("draft");
-        const github = fakeGitHub({ draft: true });
-        github.faults.scripted = [{ outcome: "applied" }];
-
-        const outcome = await applyAt(github, closeEffect("draft"));
-
-        expect(outcome).toMatchObject({ outcome: "unknown", code: "postconditionUnconfirmed" });
-        expect(outcome.detail).toContain("notHeld");
-        expect(appComments(github)).toEqual([]);
-    });
-
-    /** An unreadable pull request proves nothing about the close, so the row stays open. */
-    it("asks again when the close's read-back could not be made", async () => {
-        recordWarning("draft");
-        const github = fakeGitHub({ draft: true });
-        github.faults.itemReadFailsAfterSend = true;
-
-        const outcome = await applyAt(github, closeEffect("draft"));
-
-        expect(outcome).toMatchObject({ outcome: "unknown", code: "postconditionUnconfirmed" });
-        expect(outcome.detail).toContain("unknown");
-        expect(github.world.closed).toBe(true);
-        expect(appComments(github)).toEqual([]);
-    });
-
     it("refuses `preconditionStale` when a later review lifted the request", async () => {
-        recordWarning("changesRequested");
         const github = fakeGitHub({ changesRequested: false });
 
-        const outcome = await applyAt(github, closeEffect("changesRequested"));
+        const outcome = await applyWarned(github, closeEffect("changesRequested"));
 
         expect(outcome).toMatchObject({ outcome: "refused", code: "preconditionStale" });
         expect(github.calls).toEqual([]);
     });
 
-    /**
-     * The cancellation the mode reasons share with every other clock-triggered
-     * act: a push during the grace stops it. The mode is untouched by a
-     * commit, so this row reaches `activityCancelled` rather than stopping one
-     * gate earlier at the mode.
-     */
-    it("cancels on a push after the warning, with the mode still holding", async () => {
-        recordWarning("draft");
-        const github = fakeGitHub({ draft: true });
-
-        const outcome = await applyAt(github, closeEffect("draft", later(3)));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "activityCancelled" });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("cancels when a push happened after the decision was made", async () => {
-        recordWarning("draft");
-        const github = fakeGitHub({ draft: true, activityAt: later(3) });
-
-        const outcome = await applyAt(github, closeEffect("draft"));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "activityCancelled" });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("cancels on a push GitHub dates to the warning's own second", async () => {
-        recordWarning("draft");
-        const github = fakeGitHub({ draft: true, activityAt: BASE });
-
-        const outcome = await applyAt(github, closeEffect("draft"));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "activityCancelled" });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("uses newer live activity when the decision also saw activity", async () => {
-        recordWarning("draft");
-        const github = fakeGitHub({ draft: true, activityAt: later(3) });
-
-        const outcome = await applyAt(github, closeEffect("draft", later(2)));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "activityCancelled" });
-        expect(github.calls).toEqual([]);
-    });
-
     it("asks again when current pull-request activity cannot be read", async () => {
-        recordWarning("draft");
         const github = fakeGitHub({ draft: true });
         github.faults.activityReadFails = true;
 
-        const outcome = await applyAt(github, closeEffect("draft"));
+        const outcome = await applyWarned(github, closeEffect("draft"));
 
         expect(outcome).toMatchObject({ outcome: "retryLater", code: "itemUnreadable" });
         expect(outcome.detail).toContain("activity could not be read");
@@ -1647,11 +1465,10 @@ describe("a close that claimed a native pull-request mode", () => {
     });
 
     it("asks again rather than closing on a mode it could not read", async () => {
-        recordWarning("changesRequested");
         const github = fakeGitHub({ changesRequested: true });
         github.faults.reviewReadFails = true;
 
-        const outcome = await applyAt(github, closeEffect("changesRequested"));
+        const outcome = await applyWarned(github, closeEffect("changesRequested"));
 
         expect(outcome).toMatchObject({ outcome: "retryLater", code: "itemUnreadable" });
         expect(outcome.detail).toContain("the pull request's mode could not be read");
@@ -1659,32 +1476,11 @@ describe("a close that claimed a native pull-request mode", () => {
     });
 });
 
+/**
+ * An approval to release is permission to release now (architecture.md §5): the gate reads
+ * the warning's record again, and a grace still running refuses the act.
+ */
 describe("a graced act at the apply-time re-gate", () => {
-    /** A day, and the two instants these rows read the promise from. */
-    const DAY = 24 * 60 * 60_000;
-    const later = (days: number) => new Date(BASE.getTime() + days * DAY);
-
-    /**
-     * The record the warning comment would have written. `BASE` is after the
-     * intent's own causal observation, which is what the gate requires of any
-     * warning: one that predates its observation is not a promise about it.
-     */
-    const recordWarning = (): void => {
-        warn(ACT_EFFECT_ID, ITEM, {
-            warnedAt: BASE.toISOString(),
-            gracePeriodHours: 7 * 24,
-            earliestActionAt: later(7).toISOString(),
-            cancelledBy: "a commit or a /working comment",
-            reversesWith: "re-assign / reopen",
-            actionClass: "clockTriggeredDestructive",
-            capability: "triageQueue",
-            causeObservedAt: "2026-09-02T09:00:00.000Z",
-            cause: "issue opened",
-            item: "hiero-hackers/sdk-automations#164",
-            change: "release alice",
-        });
-    };
-
     const applyAt = async (at: Date, effect = releaseEffect(), github = fakeGitHub()) => ({
         github,
         outcome: one(
@@ -1700,7 +1496,7 @@ describe("a graced act at the apply-time re-gate", () => {
     });
 
     it("refuses with `graceRunning` while the promise still has time left", async () => {
-        recordWarning();
+        recordWarning(releaseEffect());
 
         const { outcome, github } = await applyAt(later(2));
 
@@ -1715,7 +1511,7 @@ describe("a graced act at the apply-time re-gate", () => {
      * the notice that says what the App did (architecture.md §5).
      */
     it("releases the assignment once the grace has run, then posts its notice", async () => {
-        recordWarning();
+        recordWarning(releaseEffect());
 
         const { outcome, github } = await applyAt(
             later(8),
@@ -1731,7 +1527,7 @@ describe("a graced act at the apply-time re-gate", () => {
     });
 
     it("holds a two-call act back whole when the cap has one write left", async () => {
-        recordWarning();
+        recordWarning(releaseEffect());
         const github = fakeGitHub({ assignees: ["alice"] });
         const applier = applierOver(github, { clock: () => later(8) });
 
@@ -1754,7 +1550,7 @@ describe("a graced act at the apply-time re-gate", () => {
 
     /** The release landed and its notice could not be posted: the outcome says so (D265). */
     it("says a release landed without its notice when the thread cannot be read", async () => {
-        recordWarning();
+        recordWarning(releaseEffect());
         const github = fakeGitHub({ assignees: ["alice"] });
         github.faults.commentReadFails = true;
 
@@ -1769,63 +1565,8 @@ describe("a graced act at the apply-time re-gate", () => {
         expect(appComments(github)).toEqual([]);
     });
 
-    /** An unreadable assignee list proves nothing, so the row stays open. */
-    it("asks again when the release's read-back could not be made", async () => {
-        recordWarning();
-        const unreadable = fakeGitHub({ assignees: ["alice"] });
-        unreadable.faults.assigneeReadFails = true;
-
-        const { outcome, github } = await applyAt(later(8), releaseEffect(), unreadable);
-
-        expect(outcome).toMatchObject({ outcome: "unknown", code: "postconditionUnconfirmed" });
-        expect(outcome.detail).toContain("unknown");
-        expect(appComments(github)).toEqual([]);
-    });
-
-    /** The read-back is the list, so a release GitHub accepted and did not make is not done. */
-    it("answers `postconditionUnconfirmed` when the login is still assigned", async () => {
-        recordWarning();
-        const unmoved = fakeGitHub({ assignees: ["alice"] });
-        unmoved.faults.scripted = [{ outcome: "applied" }];
-
-        const { outcome, github } = await applyAt(later(8), releaseEffect(), unmoved);
-
-        expect(outcome).toMatchObject({ outcome: "unknown", code: "postconditionUnconfirmed" });
-        expect(outcome.detail).toContain("notHeld");
-        expect(github.world.assignees).toEqual(["alice"]);
-        expect(appComments(github)).toEqual([]);
-    });
-
-    it("refuses when the person acted after they were warned", async () => {
-        recordWarning();
-        const effect = releaseEffect();
-        const active = {
-            ...effect,
-            intent: {
-                ...effect.intent,
-                grace: { ...effect.intent.grace!, activityAt: later(3) },
-            },
-        } as typeof effect;
-
-        const { outcome, github } = await applyAt(later(8), active);
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "activityCancelled" });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("refuses when the person said /working after the decision read the item", async () => {
-        recordWarning();
-        const github = fakeGitHub({ assignees: ["alice"], activityAt: later(3) });
-
-        const { outcome } = await applyAt(later(8), releaseEffect(), github);
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "activityCancelled" });
-        expect(github.activityReads).toEqual(["alice"]);
-        expect(github.calls).toEqual([]);
-    });
-
     it("still releases when the person's last /working came before the warning", async () => {
-        recordWarning();
+        recordWarning(releaseEffect());
         const github = fakeGitHub({ assignees: ["alice"], activityAt: later(-1) });
 
         const { outcome } = await applyAt(later(8), releaseEffect(), github);
@@ -1835,7 +1576,7 @@ describe("a graced act at the apply-time re-gate", () => {
     });
 
     it("asks again when the person's current activity cannot be read", async () => {
-        recordWarning();
+        recordWarning(releaseEffect());
         const github = fakeGitHub({ assignees: ["alice"] });
         github.faults.activityReadFails = true;
 
@@ -1846,43 +1587,78 @@ describe("a graced act at the apply-time re-gate", () => {
     });
 });
 
+/**
+ * A push or a /working after the warning cancels a graced act, whether the decision saw it
+ * or only the gate's own read does. A commit leaves a claimed mode holding, so the mode
+ * gate lets each close through to this one.
+ */
+describe("activity after a graced act's warning", () => {
+    interface Activity {
+        readonly effect: Effect;
+        readonly world: Partial<FakeWorld>;
+        /** Whose activity the gate reads: the login the act names, or nobody's in particular. */
+        readonly asks: string | null;
+    }
+
+    it.each<[string, Activity]>([
+        [
+            "a push the decision saw, with the claimed mode still holding",
+            { effect: closeEffect("draft", later(3)), world: { draft: true }, asks: null },
+        ],
+        [
+            "a push made after the decision",
+            {
+                effect: closeEffect("draft"),
+                world: { draft: true, activityAt: later(3) },
+                asks: null,
+            },
+        ],
+        [
+            "a push GitHub dates to the warning's own second",
+            { effect: closeEffect("draft"), world: { draft: true, activityAt: BASE }, asks: null },
+        ],
+        [
+            "a push newer than the one the decision saw",
+            {
+                effect: closeEffect("draft", later(2)),
+                world: { draft: true, activityAt: later(3) },
+                asks: null,
+            },
+        ],
+        [
+            "the person's own act, which the decision saw",
+            { effect: releaseEffect(later(3)), world: {}, asks: "alice" },
+        ],
+        [
+            "a /working the person said after the decision read the item",
+            {
+                effect: releaseEffect(),
+                world: { assignees: ["alice"], activityAt: later(3) },
+                asks: "alice",
+            },
+        ],
+    ])("cancels the act on %s", async (_activity, { effect, world, asks }) => {
+        recordWarning(effect);
+        const github = fakeGitHub(world);
+
+        const outcome = one(await applierOver(github, PAST_GRACE).applyAll([effect], configFor()));
+
+        expect(outcome).toMatchObject({ outcome: "refused", code: "activityCancelled" });
+        expect(github.activityReads).toEqual([asks]);
+        expect(github.calls).toEqual([]);
+    });
+});
+
 /** A close GitHub forbade ends the plan: the notice is never posted, in that pass or a later one. */
 describe("a close GitHub forbade", () => {
-    const DAY = 24 * 60 * 60_000;
-    const later = (days: number) => new Date(BASE.getTime() + days * DAY);
-
-    /** The installation that may actually close a pull request. */
-    const granted: EffectExternalsSource = () =>
-        stubbedExternals({ installationGrants: ["issues:write", "pull_requests:write"] });
-
-    /** The close's own warning, so the destructive gate is not what refuses below. */
-    const warnTheClose = (): void => {
-        const request = writeRequestFor(closeEffect("draft").intent);
-        warn(CLOSE_EFFECT_ID, PULL, {
-            warnedAt: BASE.toISOString(),
-            gracePeriodHours: 7 * 24,
-            earliestActionAt: later(7).toISOString(),
-            cancelledBy: "a commit or a /working comment",
-            reversesWith: "re-assign / reopen",
-            actionClass: request.actionClass,
-            capability: request.capability,
-            causeObservedAt: request.causeObservedAt.toISOString(),
-            cause: request.cause,
-            item: request.target.item,
-            change: request.target.change,
-        });
-    };
-
-    const closing = (github: FakeGitHub): Applier =>
-        applierOver(github, { clock: () => later(8), externals: granted });
-
     it("answers `already` after a close GitHub forbade, and posts no notice", async () => {
-        warnTheClose();
+        const close = closeEffect("draft");
+        recordWarning(close);
         const github = fakeGitHub({ draft: true });
         github.faults.scripted = [{ outcome: "forbidden", detail: "denied" }];
 
-        const first = one(await closing(github).applyAll([closeEffect("draft")], configFor()));
-        const second = one(await closing(github).applyAll([closeEffect("draft")], configFor()));
+        const first = one(await applierOver(github, PAST_GRACE).applyAll([close], configFor()));
+        const second = one(await applierOver(github, PAST_GRACE).applyAll([close], configFor()));
 
         expect(first).toMatchObject({ outcome: "refused", code: "writeForbidden" });
         expect(second).toEqual({

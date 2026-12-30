@@ -56,7 +56,6 @@ const hydrate = (comments: readonly CommentFact[]) =>
         reader: readerOf(comments),
         repository: REPOSITORY,
         item: ITEM,
-        revision: "rev-1",
     });
 
 describe("warnings read back from an item's comments", () => {
@@ -113,7 +112,6 @@ describe("warnings read back from an item's comments", () => {
             reader,
             repository: REPOSITORY,
             item: ITEM,
-            revision: "rev-1",
         });
         expect(offered).toBe(0);
     });

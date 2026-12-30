@@ -1,242 +1,199 @@
 /**
- * The job summary and its annotations, read from a store a real one-shot run decided into.
+ * The job summary, its machine-readable rows and its workflow commands, rendered from a store
+ * holding the rows a decided pass writes. The run that decides them is the composition's to test.
  */
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-    deriveManagedMarker,
-    type EngineCapability,
-    type EngineHandle,
-    type ReadBack,
-} from "@hiero-hackers/automation-core";
-import { triageQueueDeclaration } from "@hiero-hackers/automation-capabilities";
-import { capture, configFor } from "@hiero-hackers/automation-testkit";
-import { hydrateWarnings } from "../../../src/shell/decide/warnings.ts";
-import {
-    parseActionEnvironment,
-    type ActionRun,
-} from "../../../src/shell/compose/action/inputs.ts";
-import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
+import { describe, expect, it } from "vitest";
+import { finding, type Finding, type ItemRef, type Severity } from "@hiero-hackers/automation-core";
+import type { RunOutcome } from "../../../src/shell/compose/action/run.ts";
+import { decisionsOf } from "../../../src/shell/decide/decisions.ts";
+import type { EffectOutcome } from "../../../src/shell/effects.ts";
+import { standing } from "../../../src/shell/observe/standing.ts";
 import {
     annotations,
     appendSummary,
     renderSummary,
     ROW_MARKER,
     rowLines,
+    type SummaryRun,
 } from "../../../src/shell/observe/summary.ts";
-import { scriptedGitHub } from "../compose/scripted-github.ts";
+import { Store } from "../../../src/store/index.ts";
 
-const START = new Date("2026-09-15T10:00:00.000Z");
+const AT = "2026-09-15T10:00:00.000Z";
+const REPOSITORY = { owner: "scrubbed-1", repo: "scrubbed-2" } as const;
+const RUN: SummaryRun = { repository: REPOSITORY, eventName: "issues", runUrl: null };
+const ISSUE = { kind: "issue", number: 37 } as const;
+const pull = (number: number): ItemRef => ({ kind: "pullRequest", number });
 
-const ENVIRONMENT = {
-    GITHUB_REPOSITORY: "scrubbed-1/scrubbed-2",
-    GITHUB_EVENT_NAME: "issues",
-    GITHUB_EVENT_PATH: "/tmp/event.json",
-    INPUT_TOKEN: "runner-token",
-    GITHUB_RUN_ID: "42",
-    GITHUB_RUN_ATTEMPT: "1",
-    GITHUB_SERVER_URL: "https://github.com",
+/** The two opening notices, word for word: the Action's smoke check reads both. */
+const LOWERED =
+    "The configuration asked for `active`; it was decided as `dry-run` because the workflow did not arm writes.";
+const ABSENT =
+    "No `sdk-automations.yml` at the default branch: nothing is enabled, so nothing was decided.";
+
+const UNEVENTFUL: Omit<RunOutcome, "exitCode"> = {
+    kind: "delivery",
+    items: [],
+    effects: [],
+    modeLowered: false,
+    configAbsent: false,
+    pullRequestEvents: null,
+    undecided: null,
+    failure: null,
+    swept: null,
 };
 
-afterEach(() => {
-    vi.unstubAllGlobals();
+/** An uneventful delivery with what one test changes; the exit code follows the failure. */
+function outcomeOf(over: Partial<Omit<RunOutcome, "exitCode">> = {}): RunOutcome {
+    const outcome = { ...UNEVENTFUL, ...over };
+    return { ...outcome, exitCode: outcome.failure === null ? 0 : 1 };
+}
+
+const effect = (over: Partial<EffectOutcome> = {}): EffectOutcome => ({
+    effectId: "effect-a",
+    capability: "triageQueue",
+    operation: "applyMappedLabel",
+    item: ISSUE,
+    outcome: "applied",
+    code: null,
+    detail: null,
+    ...over,
 });
 
-function runOf(overrides: Partial<ActionRun> = {}): ActionRun {
-    const parsed = parseActionEnvironment(ENVIRONMENT);
-    if (!parsed.ok) throw new Error(parsed.errors.join("; "));
-    return { ...parsed.run, ...overrides };
+/** A finding still to be filed on the item its pass decides. */
+type Filing = (item: ItemRef) => Finding;
+
+/** A verdict or an explanation about the item, for one capability. */
+const filed =
+    (capability: string, severity: Severity, code: string, summary: string): Filing =>
+    (item) =>
+        finding(severity, code, summary, { kind: "item", capability, item });
+
+/** A skip, an exemption or a throw: filed on the capability, written on the item decided. */
+const onCapability =
+    (severity: Severity, code: string, summary: string, ...lines: string[]): Filing =>
+    () =>
+        finding(severity, code, summary, { kind: "capability", capability: "triageQueue" }, lines);
+
+/** What a dry-run pass files for one effect it would have applied. */
+const DRY_RUN = [
+    filed("triageQueue", "info", "capabilityExplained", "Placed the new issue in triage."),
+    filed("triageQueue", "notice", "modeRecordsOnly", "the mode is dry-run: recorded, not applied"),
+    filed("triageQueue", "info", "wouldApply", "dry-run: triageQueue would applyMappedLabel"),
+];
+
+/** What a pass files when the file's `since` holds a capability back on the item. */
+const heldBack = (capability: string): Filing[] => [
+    filed(capability, "info", "capabilityExplained", "Welcomed the author."),
+    filed(capability, "notice", "beforeSince", "the item predates since: recorded, not applied"),
+];
+
+/** Appends the rows one decided pass writes for its findings and effects (`decisionsOf`). */
+function decide(
+    store: Store,
+    item: ItemRef,
+    filings: readonly Filing[],
+    effects: readonly EffectOutcome[] = [],
+): void {
+    const findings = filings.map((file) => file(item));
+    const rows = decisionsOf({
+        passId: "pass-1",
+        source: "webhook",
+        sourceId: "pass-1",
+        repository: REPOSITORY,
+        item,
+        at: AT,
+        report: { revision: "rev", mode: "dry-run", repository: REPOSITORY, findings },
+        effects,
+    });
+    for (const row of rows) store.ledger.decide(row);
 }
 
-async function decided(
-    run: ActionRun,
-    mode: string,
-    since?: string,
-): Promise<{ store: ReturnType<typeof runStore>; outcome: RunOutcome }> {
-    const config = configFor("triageQueue", mode);
-    scriptedGitHub({
-        now: () => START,
-        config: () => (since === undefined ? config : `since: ${since}\n${config}`),
-    });
-    const store = runStore();
-    const outcome = await runAction(run, {
-        payload: capture("issues.opened.json").bytes(),
-        store,
-        clock: () => START,
-        log: () => undefined,
-    });
-    return { store, outcome };
-}
+/** The summary's sentences: every line that is not blank, a heading, a table row or a list item. */
+const prose = (text: string): string[] =>
+    text.split("\n").filter((line) => line !== "" && !/^(#|\||- )/.test(line));
+
+/** The summary's section headings, below the run's own. */
+const sections = (text: string): string[] => text.match(/^### .*$/gm) ?? [];
 
 describe("the job summary", () => {
-    it("names the repository, event and item, and lists the decision rows", async () => {
-        const run = runOf();
-        const { store, outcome } = await decided(run, "dry-run");
-        const text = renderSummary(store, run, outcome);
-        expect(text).toContain("scrubbed-1/scrubbed-2");
-        expect(text).toContain("issues");
-        expect(text).toContain("delivery");
-        expect(text).toContain("issue#37");
+    it("names the repository, event and item, and lists the decision rows and nothing else", () => {
+        const store = new Store();
+        decide(store, ISSUE, [...DRY_RUN, ...DRY_RUN]);
+        const outcome = outcomeOf({ items: [ISSUE] });
+        const runUrl = "https://github.com/scrubbed-1/scrubbed-2/actions/runs/42";
+        const text = renderSummary(store, RUN, outcome);
+
+        expect(text.split("\n")[0]).toBe("## scrubbed-1/scrubbed-2: issues (delivery)");
+        expect(renderSummary(store, { ...RUN, runUrl }, outcome)).toContain(`](${runUrl})`);
+        expect(sections(text)).toEqual(["### issue#37"]);
         expect(text.match(/modeRecordsOnly/g)).toHaveLength(2);
-        expect(text).not.toContain("dry-run because");
-        expect(text).not.toContain("Items decided with no rows");
+        expect(prose(text)).toEqual([]);
+        expect(text).not.toContain("\n\n\n");
+        expect(text).not.toContain("Left alone by an exemption");
         expect(annotations(outcome)).toEqual([]);
     });
 
-    it("counts the items since left alone, per capability, and says nothing without since", async () => {
-        const run = runOf();
-        const held = await decided(run, "dry-run", "2099-01-01");
-        const text = renderSummary(held.store, run, held.outcome);
-        expect(text).toMatch(/- `triageQueue`: 1 older item left alone/);
-        expect(text).not.toContain("beforeSince");
-        expect(text).not.toContain("issue#37");
-        expect(text).not.toContain("Items decided with no rows");
-        expect(rowLines(held.store, run.repository, held.outcome).join("\n")).toContain(
-            '"code":"beforeSince"',
-        );
+    it("counts the items since left alone, per capability, and says nothing without since", () => {
+        const held = new Store();
+        decide(held, ISSUE, heldBack("triageQueue"));
+        const outcome = outcomeOf({ items: [ISSUE] });
+        const text = renderSummary(held, RUN, outcome);
 
-        const open = await decided(run, "dry-run");
-        expect(renderSummary(open.store, run, open.outcome)).not.toContain("left alone");
+        expect(text).toContain("- `triageQueue`: 1 older item left alone (before `since`)");
+        expect(text).not.toContain("beforeSince");
+        expect(sections(text)).toEqual([]);
+        expect(prose(text)).toEqual([]);
+        expect(rowLines(held, REPOSITORY, outcome).join("\n")).toContain('"code":"beforeSince"');
+
+        const open = new Store();
+        decide(open, ISSUE, DRY_RUN);
+        expect(renderSummary(open, RUN, outcome)).not.toContain("left alone");
     });
 
     it("lists an item since held back only in part, and counts the rest by capability", () => {
-        const run = runOf();
-        const store = runStore();
-        const decide = (number: number, capability: string, verdict: string, code: string) =>
-            store.ledger.decide({
-                passId: "pass-1",
-                source: "sweep",
-                sourceId: "sweep-1",
-                at: START.toISOString(),
-                repository: run.repository,
-                item: { kind: "pullRequest", number },
-                capability,
-                verdict,
-                code,
-                detail: null,
-                effectId: null,
-            });
-        for (const number of [1, 2]) {
-            decide(number, "prDashboard", "info", "capabilityExplained");
-            decide(number, "prDashboard", "notice", "beforeSince");
-        }
-        decide(2, "inactivity", "notice", "beforeSince");
-        decide(3, "inactivity", "notice", "beforeSince");
-        decide(3, "inactivity", "refused", "itemBlocked");
-        const outcome: RunOutcome = {
-            kind: "sweep",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [1, 2, 3, 4].map((number) => ({ kind: "pullRequest", number })),
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        const text = renderSummary(store, run, outcome);
+        const store = new Store();
+        const blocked = filed("inactivity", "notice", "itemBlocked", "a label blocks the item");
+        decide(store, pull(1), heldBack("prDashboard"));
+        decide(store, pull(2), [...heldBack("prDashboard"), ...heldBack("inactivity")]);
+        decide(store, pull(3), [...heldBack("inactivity"), blocked]);
+        const outcome = outcomeOf({ kind: "sweep", items: [1, 2, 3, 4].map(pull) });
+        const text = renderSummary(store, RUN, outcome);
+
         expect(text).toContain(
             [
                 "- `inactivity`: 1 older item left alone (before `since`)",
                 "- `prDashboard`: 2 older items left alone (before `since`)",
             ].join("\n"),
         );
-        expect(text).not.toMatch(/### pullRequest#[12]/);
-        expect(text).toContain("### pullRequest#3");
+        expect(sections(text)).toEqual(["### pullRequest#3"]);
         expect(text.match(/beforeSince/g)).toHaveLength(1);
-        expect(text).toContain("Items decided with no rows: 1.");
+        expect(prose(text)).toEqual([expect.stringMatching(/\b1\b/)]);
     });
 
-    it("says active was decided as dry-run when writes were not armed", async () => {
-        const run = runOf({ armWrites: false });
-        const { store, outcome } = await decided(run, "active");
-        const text = renderSummary(store, run, outcome);
-        expect(text).toContain("dry-run");
-        expect(text).toContain("did not arm writes");
-        expect(annotations(outcome)[0]).toMatch(/^::notice::/);
-        expect(annotations(outcome)).toHaveLength(1);
-    });
-
-    it("says pull-request runs are refused, as a warning, and only notes them where unconfirmed", () => {
-        const store = runStore();
-        const swept = (pullRequestEvents: RunOutcome["pullRequestEvents"]): RunOutcome => ({
-            kind: "sweep",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents,
-            exitCode: 0,
-        });
-        const run = runOf();
-        const refused = renderSummary(store, run, swept("refused"));
-        const unconfirmed = renderSummary(store, run, swept("unconfirmed"));
-        const handled = "pull requests are handled on the sweep, up to one interval late.";
-
-        expect(refused).toContain("GitHub is refusing this workflow's `pull_request_target` runs");
-        expect(refused).toContain(`Until one allows it, ${handled}`);
-        expect(unconfirmed).toContain("This repository is public");
-        expect(unconfirmed).toContain(`If it does, ${handled}`);
-        expect(renderSummary(store, run, swept(null))).not.toContain("pull_request_target");
-        expect(annotations(swept("refused"))).toEqual([
-            expect.stringMatching(/^::warning::GitHub is refusing this workflow's/),
+    it("lists a capability's skip as one info row carrying its reason and lines", () => {
+        const store = new Store();
+        decide(store, ISSUE, [
+            onCapability("info", "capabilityExplained", "Skipped: scripted.", "line a", "line b"),
         ]);
-        expect(annotations(swept("unconfirmed"))).toEqual([]);
-    });
+        const text = renderSummary(store, RUN, outcomeOf({ items: [ISSUE] }));
 
-    it("lists a capability's skip as one info row carrying its reason and lines", async () => {
-        const skipping: EngineCapability = {
-            declaration: triageQueueDeclaration,
-            evaluate: async (_facts: never, _view: never, platform: never) =>
-                (platform as EngineHandle).skip("Skipped: scripted.", "line a", "line b"),
-        };
-        scriptedGitHub({ now: () => START, config: () => configFor("triageQueue") });
-        const run = runOf();
-        const store = runStore();
-        const outcome = await runAction(run, {
-            payload: capture("issues.opened.json").bytes(),
-            store,
-            clock: () => START,
-            log: () => undefined,
-            capabilities: [skipping],
-        });
-        const text = renderSummary(store, run, outcome);
         expect(text).toContain(
             "| triageQueue | info | capabilitySkipped | Skipped: scripted. (line a; line b) |",
         );
         expect(text.match(/\| triageQueue \|/g)).toHaveLength(1);
-        const item = { kind: "issue", number: 37 } as const;
-        expect(store.ledger.decisionsOn(run.repository, item).map(({ code }) => code)).toContain(
-            "capabilitySkipped",
-        );
     });
 
-    it("gathers every exemption into one table naming the item and the rule", async () => {
-        const exempting: EngineCapability = {
-            declaration: triageQueueDeclaration,
-            evaluate: async (_facts: never, _view: never, platform: never) => {
-                (platform as EngineHandle).exempt("Exempt under a rule.", "line a");
-                return await Promise.resolve([]);
-            },
-        };
-        scriptedGitHub({ now: () => START, config: () => configFor("triageQueue") });
-        const run = runOf();
-        const store = runStore();
-        const outcome = await runAction(run, {
-            payload: capture("issues.opened.json").bytes(),
-            store,
-            clock: () => START,
-            log: () => undefined,
-            capabilities: [exempting],
-        });
-        const text = renderSummary(store, run, outcome);
+    it("gathers every exemption into one table naming the item and the rule", () => {
+        const store = new Store();
+        decide(store, ISSUE, [
+            onCapability("notice", "capabilityExempted", "Exempt under a rule.", "line a"),
+        ]);
+        const text = renderSummary(store, RUN, outcomeOf({ items: [ISSUE] }));
+
         expect(text).toContain("| triageQueue | notice | capabilityExempted |");
         expect(text).toContain(
             [
@@ -249,642 +206,272 @@ describe("the job summary", () => {
         );
     });
 
-    it("adds no exemption table when nothing was exempted", async () => {
-        const run = runOf();
-        const { store, outcome } = await decided(run, "dry-run");
-        expect(renderSummary(store, run, outcome)).not.toContain("Left alone by an exemption");
+    it("lists a capability that threw as one problem row on its item", () => {
+        const store = new Store();
+        const threw = '"triageQueue" failed during evaluation: boom';
+        decide(store, ISSUE, [onCapability("problem", "capabilityFailed", threw)]);
+        const text = renderSummary(store, RUN, outcomeOf({ items: [ISSUE] }));
+
+        expect(text).toContain(`| triageQueue | problem | capabilityFailed | ${threw} |`);
     });
 
-    it("lists a capability that threw as one problem row on its item", async () => {
-        const throwing: EngineCapability = {
-            declaration: triageQueueDeclaration,
-            evaluate: async () => {
-                throw new Error("boom");
-            },
-        };
-        scriptedGitHub({ now: () => START, config: () => configFor("triageQueue") });
-        const run = runOf();
-        const store = runStore();
-        const outcome = await runAction(run, {
-            payload: capture("issues.opened.json").bytes(),
-            store,
-            clock: () => START,
-            log: () => undefined,
-            capabilities: [throwing],
-        });
-        expect(outcome.exitCode).toBe(0);
-        const text = renderSummary(store, run, outcome);
-        expect(text).toContain(
-            '| triageQueue | problem | capabilityFailed | "triageQueue" failed during evaluation: boom |',
-        );
-    });
-
-    it("carries what became of each effect an armed run applied, and logs only applied or refused", async () => {
-        const run = runOf({ armWrites: true });
-        const { outcome } = await decided(run, "active");
-        expect(outcome.modeLowered).toBe(false);
-        expect(
-            outcome.effects.map(({ operation, outcome: fate, code }) => [operation, fate, code]),
-        ).toEqual([
-            // The scripted GitHub keeps no state: the label cannot be read back, and the comment waits.
-            ["applyMappedLabel", "unknown", "postconditionUnconfirmed"],
-            ["postManagedComment", "retryLater", "writeRetryLater"],
-        ]);
-        expect(annotations(outcome)).toEqual([]);
-    });
-
-    it("warns of an effect cut after it changed GitHub, whatever answer stopped it", () => {
-        const effect = {
-            effectId: "effect-a",
-            capability: "inactivity",
-            operation: "releaseAssignment",
-            item: { kind: "issue", number: 12 },
-            detail: "releaseAssignment landed; postComment did not (writeRetryLater: weather)",
-        } as const;
-        const cut: RunOutcome = {
-            kind: "sweep",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [],
-            effects: [
-                { ...effect, outcome: "retryLater", code: "partlyApplied" },
-                { ...effect, outcome: "retryLater", code: "writeRetryLater" },
-                { ...effect, outcome: "applied", code: null, detail: null },
-            ],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-
-        expect(annotations(cut)).toEqual([
-            "::warning::inactivity releaseAssignment issue#12 retryLater partlyApplied",
-            "::notice::inactivity releaseAssignment issue#12 applied",
-        ]);
-    });
-
-    it("closes with the event that made the run exit non-zero", async () => {
-        const run = runOf({ repository: { owner: "other", repo: "place" } });
-        const { store, outcome } = await decided(run, "dry-run");
-        expect(outcome.exitCode).toBe(1);
-        const text = renderSummary(store, run, outcome);
-        expect(text).toContain("exited non-zero");
-        expect(text).toContain("repositoryMismatch");
-        const lines = annotations(outcome);
-        expect(lines).toHaveLength(1);
-        expect(lines[0]).toMatch(/^::warning::deliveryCompleted \(repositoryMismatch\)/);
-    });
-});
-
-describe("the machine-readable rows", () => {
-    const parsed = (line: string): unknown => JSON.parse(line.slice(`${ROW_MARKER} `.length));
-
-    it("prints one line per decision row on each decided item, in the store's order", async () => {
-        const run = runOf();
-        const { store, outcome } = await decided(run, "dry-run");
-        const item = { kind: "issue", number: 37 } as const;
-        const rows = store.ledger.decisionsOn(run.repository, item);
-        const lines = rowLines(store, run.repository, outcome);
-        expect(rows.length).toBeGreaterThan(1);
-        expect(lines).toHaveLength(rows.length);
-        expect(lines[0]).toMatch(
-            /^sdk-automations\.row \{"item":\{"kind":"issue","number":37\},"capability":"triageQueue","verdict":"info","code":"capabilityExplained","detail":"[^\n]*"\}$/,
-        );
-        expect(lines.map(parsed)).toEqual(
-            rows.map(({ capability, verdict, code, detail }) => ({
-                item,
-                capability,
-                verdict,
-                code,
-                detail,
-            })),
-        );
-    });
-
-    it("keeps a detail carrying a newline and a pipe on one line, and round-trips it", async () => {
-        const skipping: EngineCapability = {
-            declaration: triageQueueDeclaration,
-            evaluate: async (_facts: never, _view: never, platform: never) =>
-                (platform as EngineHandle).skip("Skipped: a | b.", "c\nd"),
-        };
-        scriptedGitHub({ now: () => START, config: () => configFor("triageQueue") });
-        const run = runOf();
-        const store = runStore();
-        const outcome = await runAction(run, {
-            payload: capture("issues.opened.json").bytes(),
-            store,
-            clock: () => START,
-            log: () => undefined,
-            capabilities: [skipping],
-        });
-        const lines = rowLines(store, run.repository, outcome);
-        expect(lines).toHaveLength(1);
-        expect(lines[0]).not.toContain("\n");
-        expect(lines[0]).toContain("|");
-        expect(parsed(lines[0]!)).toMatchObject({
-            code: "capabilitySkipped",
-            detail: "Skipped: a | b. (c\nd)",
-        });
-    });
-
-    it("prints nothing for a run that decided no item, and an item once however often decided", () => {
-        const store = runStore();
-        const repository = { owner: "o", repo: "r" } as const;
-        const item = { kind: "pullRequest", number: 7 } as const;
-        const idle: RunOutcome = {
-            kind: "idle",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        expect(rowLines(store, repository, idle)).toEqual([]);
-        store.ledger.decide({
-            passId: "pass-1",
-            source: "webhook",
-            sourceId: "d",
-            at: "2026-09-15T10:00:00.000Z",
-            repository,
-            item,
-            capability: "prDashboard",
-            verdict: "info",
-            code: "wouldApply",
-            detail: null,
-            effectId: null,
-        });
-        const twice: RunOutcome = { ...idle, kind: "delivery", items: [item, item] };
-        expect(rowLines(store, repository, twice)).toEqual([
-            `${ROW_MARKER} {"item":{"kind":"pullRequest","number":7},"capability":"prDashboard","verdict":"info","code":"wouldApply","detail":null}`,
-        ]);
-    });
-});
-
-describe("appendSummary", () => {
-    it("lists an effect that stands on the item, and carries a failure's detail", async () => {
-        const store = runStore();
+    it("lists an effect that stands on the item, and carries a failure's detail", () => {
+        const store = new Store();
         const item = { kind: "issue", number: 12 } as const;
-        const repository = { owner: "scrubbed-1", repo: "scrubbed-2" } as const;
-        const marker = deriveManagedMarker(
-            { capability: "inactivity", item, kind: "warning", topic: "ada" },
-            {
-                effectId: "planted",
-                actionClass: "clockTriggeredDestructive",
-                capability: "inactivity",
-                causeObservedAt: "2026-09-14T10:00:00.000Z",
-                cause: "assignmentWentStale",
-                item: "scrubbed-1/scrubbed-2#12",
-                change: "release ada",
-                gracePeriodHours: 168,
-                cancelledBy: "a /working comment",
-                reversesWith: "re-assign",
-            },
-        );
-        await hydrateWarnings({
-            ledger: store.ledger,
-            reader: {
-                comments: () =>
-                    Promise.resolve({
-                        ok: true,
-                        value: [
-                            {
-                                id: 1,
-                                body: marker,
-                                authoredByApp: true,
-                                createdAt: "2026-09-14T12:00:00Z",
-                            },
-                        ],
-                    }),
-            } as unknown as ReadBack,
-            repository,
+        store.ledger.record({
+            effectId: "effect-a",
+            seq: 1,
+            kind: "sent",
+            at: AT,
+            capability: "inactivity",
+            repository: REPOSITORY,
             item,
-            revision: "rev-1",
+            verb: "postComment",
+            login: null,
+            code: null,
+            detail: null,
+            payload: null,
         });
-        const outcome: RunOutcome = {
-            kind: "delivery",
-            undecided: null,
-            failure: {
-                kind: "deliveryAttemptFailed",
-                detail: "GitHub answered 502",
-            },
-            swept: null,
-            items: [item, item],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 1,
-        };
-        const text = renderSummary(
-            store,
-            { repository, eventName: "schedule", runUrl: null },
-            outcome,
-        );
-        expect(text).toContain("| planted |");
-        expect(text.match(/### issue#12/g)).toHaveLength(1);
-        expect(text).toContain("`deliveryAttemptFailed`, GitHub answered 502.");
+        const failure = { kind: "deliveryAttemptFailed", detail: "GitHub answered 502" } as const;
+        const outcome = outcomeOf({ items: [item, item], failure });
+        const text = renderSummary(store, RUN, outcome);
+
+        expect(sections(text)).toEqual(["### issue#12"]);
+        expect(text).toContain(`| effect-a | ${standing(store, "effect-a")} |`);
+        expect(prose(text)).toEqual([expect.stringContaining("GitHub answered 502")]);
+        expect(text).toContain("The run exited non-zero: `deliveryAttemptFailed`");
         expect(annotations(outcome)).toEqual([
             "::warning::deliveryAttemptFailed GitHub answered 502",
         ]);
     });
 
     it("renders only the items with a row, then counts the rest once", () => {
-        const store = runStore();
-        const repository = { owner: "o", repo: "r" } as const;
+        const store = new Store();
         const decided = { kind: "issue", number: 5 } as const;
-        store.ledger.decide({
-            passId: "pass-1",
-            source: "sweep",
-            sourceId: "pass-1",
-            at: "2026-09-15T10:00:00.000Z",
-            repository,
-            item: decided,
-            capability: "inactivity",
-            verdict: "info",
-            code: "wouldApply",
-            detail: "dry-run: inactivity would postManagedComment",
-            effectId: null,
-        });
-        const outcome: RunOutcome = {
-            kind: "sweep",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [{ kind: "issue", number: 6 }, decided, { kind: "pullRequest", number: 7 }],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        const text = renderSummary(
-            store,
-            { repository, eventName: "schedule", runUrl: null },
-            outcome,
-        );
-        expect(text.match(/^### .*$/gm)).toEqual(["### issue#5"]);
-        expect(text).toContain("| inactivity | info | wouldApply |");
-        expect(text).toContain("\nItems decided with no rows: 2.\n");
+        decide(store, decided, [filed("inactivity", "info", "wouldApply", "would remind")]);
+        const items = [{ kind: "issue", number: 6 }, decided, pull(7)] as const;
+        const text = renderSummary(store, RUN, outcomeOf({ kind: "sweep", items }));
+
+        expect(sections(text)).toEqual(["### issue#5"]);
+        expect(text).toContain("| inactivity | info | wouldApply | would remind |");
+        expect(prose(text)).toEqual([expect.stringMatching(/\b2\b/)]);
     });
 
     it("escapes a cell so no value can close it, and spells an empty one as a dash", () => {
-        const store = runStore();
-        const repository = { owner: "o", repo: "r" } as const;
-        const item = { kind: "issue", number: 5 } as const;
-        const decision = (capability: string, detail: string) => ({
-            passId: `pass-${capability}`,
-            source: "sweep" as const,
-            sourceId: `pass-${capability}`,
-            at: "2026-09-15T10:00:00.000Z",
-            repository,
-            item,
-            capability,
-            verdict: "info",
-            code: null,
-            detail,
-            effectId: null,
-        });
-        store.ledger.decide(decision("escaped", "a|b\\c\n d"));
-        store.ledger.decide(decision("empty", ""));
-        const outcome: RunOutcome = {
-            kind: "sweep",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [item],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        const text = renderSummary(
-            store,
-            { repository, eventName: "schedule", runUrl: null },
-            outcome,
-        );
-        expect(text).toContain("| escaped | info | - | a\\|b\\\\c d |");
-        expect(text).toContain("| empty | info | - | - |");
+        const store = new Store();
+        const escaped = filed("escaped", "info", "wouldApply", "a|b\\c\n d");
+        const empty = filed("empty", "info", "wouldApply", "");
+        decide(store, ISSUE, [escaped, empty], [effect()]);
+        const text = renderSummary(store, RUN, outcomeOf({ items: [ISSUE] }));
+
+        expect(text).toContain("| escaped | info | wouldApply | a\\|b\\\\c d |");
+        expect(text).toContain("| empty | info | wouldApply | - |");
+        expect(text).toContain("| triageQueue | applied | - | - |");
+    });
+});
+
+describe("the opening notices", () => {
+    it("says active was decided as dry-run when writes were not armed", () => {
+        const outcome = outcomeOf({ modeLowered: true });
+
+        expect(prose(renderSummary(new Store(), RUN, outcome))).toEqual([LOWERED]);
+        expect(annotations(outcome)).toEqual([`::notice::${LOWERED}`]);
     });
 
-    it("names a failure that carries no detail, in the line and the warning", () => {
-        const store = runStore();
-        const outcome: RunOutcome = {
-            kind: "delivery",
-            undecided: null,
-            failure: { kind: "repositoryMismatch", detail: null },
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 1,
-        };
-        const repository = { owner: "o", repo: "r" } as const;
-        const text = renderSummary(
-            store,
-            { repository, eventName: "issues", runUrl: null },
-            outcome,
-        );
-        expect(text).toContain(
+    it("says when no configuration file was found, in a line and a warning", () => {
+        const outcome = outcomeOf({ configAbsent: true });
+
+        expect(prose(renderSummary(new Store(), RUN, outcome))).toEqual([ABSENT]);
+        expect(annotations(outcome)).toEqual([`::warning::${ABSENT}`]);
+    });
+
+    it("says pull-request runs are refused, as a warning, and only notes them where unconfirmed", () => {
+        const swept = (pullRequestEvents: RunOutcome["pullRequestEvents"]): RunOutcome =>
+            outcomeOf({ kind: "sweep", pullRequestEvents });
+        const said = (outcome: RunOutcome): string[] =>
+            prose(renderSummary(new Store(), RUN, outcome));
+        const [refused, ...more] = said(swept("refused"));
+        const [unconfirmed] = said(swept("unconfirmed"));
+
+        expect(more).toEqual([]);
+        for (const notice of [refused, unconfirmed]) {
+            expect(notice).toContain("pull_request_target");
+            expect(notice).toContain("sweep");
+        }
+        expect(unconfirmed).not.toBe(refused);
+        expect(said(swept(null))).toEqual([]);
+        expect(annotations(swept("refused"))).toEqual([`::warning::${refused}`]);
+        expect(annotations(swept("unconfirmed"))).toEqual([]);
+    });
+});
+
+describe("the stop a run ended on", () => {
+    /** Every stop is named as the log line that says it, with the record or the read it was. */
+    it.each([
+        [
+            { kind: "configRejected", detail: "documentUnparseable: not found" },
+            "deliveryCompleted (configRejected)",
+        ],
+        [
+            { kind: "modeUnsupported", detail: "active needs a write path" },
+            "deliveryCompleted (modeUnsupported)",
+        ],
+        [
+            { kind: "repositoryMismatch", detail: "expected other/place, observed o/r" },
+            "deliveryCompleted (repositoryMismatch)",
+        ],
+        [{ kind: "deliveryAttemptFailed", detail: "GitHub answered 502" }, "deliveryAttemptFailed"],
+        [{ kind: "sweepFailed", detail: "boom" }, "sweepFailed"],
+        [{ kind: "sweepUnreadable", detail: "502" }, "sweepUnreadable"],
+        [
+            { kind: "configurationUnavailable", reason: "rejected", detail: "unknownKey: x" },
+            "configurationUnavailable (rejected)",
+        ],
+        [
+            { kind: "configurationUnavailable", reason: "unreadable", detail: "502" },
+            "configurationUnavailable (unreadable)",
+        ],
+    ] as const)("names %j as %s, whether it left the run undecided or failed it", (stop, name) => {
+        const store = new Store();
+        const undecided = outcomeOf({ undecided: stop });
+        const failed = outcomeOf({ failure: stop });
+        const completed = prose(renderSummary(store, RUN, undecided));
+        const exited = prose(renderSummary(store, RUN, failed));
+
+        expect(completed).toHaveLength(1);
+        expect(completed[0]).toContain(name);
+        expect(completed[0]).toContain(stop.detail);
+        expect(completed[0]).not.toContain("The run exited non-zero");
+        expect(exited).toHaveLength(1);
+        expect(exited[0]).toContain(`The run exited non-zero: \`${name}\``);
+        expect(exited[0]).toContain(stop.detail);
+        expect(annotations(undecided)).toEqual([`::warning::${name} ${stop.detail}`]);
+        expect(annotations(failed)).toEqual([`::warning::${name} ${stop.detail}`]);
+    });
+
+    it("names a stop that carries no detail, in the line and the warning", () => {
+        const store = new Store();
+        const failed = outcomeOf({ failure: { kind: "repositoryMismatch", detail: null } });
+        const undecided = outcomeOf({ undecided: { kind: "configRejected", detail: null } });
+
+        expect(prose(renderSummary(store, RUN, failed))).toEqual([
             "The run exited non-zero: `deliveryCompleted (repositoryMismatch)`.",
-        );
-        expect(annotations(outcome)).toEqual(["::warning::deliveryCompleted (repositoryMismatch)"]);
+        ]);
+        expect(annotations(failed)).toEqual(["::warning::deliveryCompleted (repositoryMismatch)"]);
+        expect(prose(renderSummary(store, RUN, undecided))).toEqual([
+            expect.stringMatching(/`deliveryCompleted \(configRejected\)`\.$/),
+        ]);
+        expect(annotations(undecided)).toEqual(["::warning::deliveryCompleted (configRejected)"]);
     });
 
     it("keeps the first line of a failure's detail, leaving the stack to the log", () => {
-        const store = runStore();
-        const outcome: RunOutcome = {
-            kind: "delivery",
-            undecided: null,
-            failure: {
-                kind: "deliveryAttemptFailed",
-                detail: "Error: configuration unavailable\n    at loadConfig (action.js:1:1)",
-            },
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 1,
-        };
-        const repository = { owner: "o", repo: "r" } as const;
-        const text = renderSummary(
-            store,
-            { repository, eventName: "issues", runUrl: null },
-            outcome,
-        );
-        expect(text).toContain(
-            "The run exited non-zero: `deliveryAttemptFailed`, Error: configuration unavailable.",
-        );
+        const detail = "Error: configuration unavailable\n    at loadConfig (action.js:1:1)";
+        const outcome = outcomeOf({ failure: { kind: "deliveryAttemptFailed", detail } });
+        const text = renderSummary(new Store(), RUN, outcome);
+
+        expect(text).toContain("The run exited non-zero: `deliveryAttemptFailed`");
+        expect(text).toContain("Error: configuration unavailable");
         expect(text).not.toContain("at loadConfig");
         expect(annotations(outcome)).toEqual([
             "::warning::deliveryAttemptFailed Error: configuration unavailable",
         ]);
     });
+});
 
-    it("says when no configuration file was found, in a line and a warning", () => {
-        const store = runStore();
-        const outcome: RunOutcome = {
-            kind: "delivery",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [{ kind: "issue", number: 7 }],
-            effects: [],
-            modeLowered: false,
-            configAbsent: true,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        const repository = { owner: "o", repo: "r" } as const;
-        const text = renderSummary(
-            store,
-            { repository, eventName: "issues", runUrl: null },
-            outcome,
-        );
-        expect(text).toContain("No `sdk-automations.yml` at the default branch");
-        expect(annotations(outcome)).toEqual([
-            "::warning::No `sdk-automations.yml` at the default branch: nothing is enabled, so nothing was decided.",
-        ]);
-    });
-
-    it("says why a sweep found no configuration, as a line when rejected and a failure when unreadable", () => {
-        const store = runStore();
-        const repository = { owner: "o", repo: "r" } as const;
-        const run = { repository, eventName: "schedule", runUrl: null };
-        const rejected: RunOutcome = {
-            kind: "idle",
-            undecided: {
-                kind: "configurationUnavailable",
-                reason: "rejected",
-                detail: "unknownKey: x",
-            },
-            failure: null,
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        expect(renderSummary(store, run, rejected)).toContain(
-            "No decision: `configurationUnavailable (rejected)`, unknownKey: x.",
-        );
-        expect(annotations(rejected)).toEqual([
-            "::warning::configurationUnavailable (rejected) unknownKey: x",
-        ]);
-        const unreadable: RunOutcome = {
-            ...rejected,
-            undecided: null,
-            failure: { kind: "configurationUnavailable", reason: "unreadable", detail: "502" },
-            exitCode: 1,
-        };
-        expect(renderSummary(store, run, unreadable)).toContain(
-            "The run exited non-zero: `configurationUnavailable (unreadable)`, 502.",
-        );
-        expect(annotations(unreadable)).toEqual([
-            "::warning::configurationUnavailable (unreadable) 502",
-        ]);
-    });
-
-    it("says a sweep could not read the open items, in a line and a warning", () => {
-        const store = runStore();
-        const outcome: RunOutcome = {
-            kind: "sweep",
-            undecided: { kind: "sweepUnreadable", detail: "502" },
-            failure: null,
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        const repository = { owner: "o", repo: "r" } as const;
-        const text = renderSummary(
-            store,
-            { repository, eventName: "schedule", runUrl: null },
-            outcome,
-        );
-        expect(text).toContain("No decision: `sweepUnreadable`, 502.");
-        expect(annotations(outcome)).toEqual(["::warning::sweepUnreadable 502"]);
-    });
-
-    /** Every stop is named as the log line that says it, with the record or the read it was. */
-    it.each([
-        [{ kind: "configRejected", detail: "x" }, "deliveryCompleted (configRejected)"],
-        [{ kind: "modeUnsupported", detail: "x" }, "deliveryCompleted (modeUnsupported)"],
-        [{ kind: "repositoryMismatch", detail: "x" }, "deliveryCompleted (repositoryMismatch)"],
-        [{ kind: "deliveryAttemptFailed", detail: "x" }, "deliveryAttemptFailed"],
-        [{ kind: "sweepFailed", detail: "x" }, "sweepFailed"],
-        [{ kind: "sweepUnreadable", detail: "x" }, "sweepUnreadable"],
-        [
-            { kind: "configurationUnavailable", reason: "rejected", detail: "x" },
-            "configurationUnavailable (rejected)",
-        ],
-        [
-            { kind: "configurationUnavailable", reason: "unreadable", detail: "x" },
-            "configurationUnavailable (unreadable)",
-        ],
-    ] as const)("names %j as %s, whether it left the run undecided or failed it", (stop, name) => {
-        const store = runStore();
-        const run = { repository: { owner: "o", repo: "r" }, eventName: "issues", runUrl: null };
-        const quiet = {
-            kind: "delivery",
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-        } as const;
-        const undecided: RunOutcome = { ...quiet, undecided: stop, failure: null, exitCode: 0 };
-        expect(renderSummary(store, run, undecided)).toBe(
-            `## o/r: issues (delivery)\n\nNo decision: \`${name}\`, x.\n\n`,
-        );
-        expect(annotations(undecided)).toEqual([`::warning::${name} x`]);
-        const failed: RunOutcome = { ...quiet, undecided: null, failure: stop, exitCode: 1 };
-        expect(renderSummary(store, run, failed)).toBe(
-            `## o/r: issues (delivery)\n\nThe run exited non-zero: \`${name}\`, x.\n`,
-        );
-        expect(annotations(failed)).toEqual([`::warning::${name} x`]);
-    });
-
-    it("says why a delivery completed with no decision, in a line and a warning", () => {
-        const store = runStore();
-        const outcome: RunOutcome = {
-            kind: "delivery",
-            undecided: {
-                kind: "configRejected",
-                detail: "documentUnparseable: unreadable before parsing: not found",
-            },
-            failure: null,
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        const repository = { owner: "o", repo: "r" } as const;
-        const text = renderSummary(
-            store,
-            { repository, eventName: "issues", runUrl: null },
-            outcome,
-        );
-        expect(text).toContain(
-            "No decision: `deliveryCompleted (configRejected)`, documentUnparseable: unreadable before parsing: not found.",
-        );
-        expect(text).not.toContain("exited non-zero");
-        expect(annotations(outcome)).toEqual([
-            "::warning::deliveryCompleted (configRejected) documentUnparseable: unreadable before parsing: not found",
-        ]);
-    });
-
-    it("closes with no cause when a non-zero run logged none it recognises", () => {
-        const store = runStore();
-        const outcome: RunOutcome = {
-            kind: "idle",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 1,
-        };
-        const repository = { owner: "o", repo: "r" } as const;
-        const text = renderSummary(
-            store,
-            { repository, eventName: "schedule", runUrl: null },
-            outcome,
-        );
-        expect(text).toBe("## o/r: schedule (idle)\n\n");
-        expect(annotations(outcome)).toEqual([]);
-    });
-
+describe("the effect annotations", () => {
     it("logs one notice per applied effect and one warning per refused, in run order", () => {
-        const item = { kind: "issue", number: 164 } as const;
-        const effect = (
-            over: Partial<RunOutcome["effects"][number]>,
-        ): RunOutcome["effects"][number] => ({
-            effectId: "e",
-            capability: "triageQueue",
-            operation: "applyMappedLabel",
-            item,
-            outcome: "applied",
-            code: null,
-            detail: null,
-            ...over,
+        const effects = [
+            effect({ outcome: "refused", operation: "postManagedComment", code: "writeForbidden" }),
+            effect({ outcome: "already" }),
+            effect(),
+            effect({ outcome: "unknown", code: "postconditionUnconfirmed" }),
+        ];
+
+        expect(annotations(outcomeOf({ items: [ISSUE], effects }))).toEqual([
+            "::warning::triageQueue postManagedComment issue#37 refused writeForbidden",
+            "::notice::triageQueue applyMappedLabel issue#37 applied",
+        ]);
+    });
+
+    it("warns of an effect cut after it changed GitHub, whatever answer stopped it", () => {
+        const cut = effect({
+            capability: "inactivity",
+            operation: "releaseAssignment",
+            outcome: "retryLater",
+            detail: "releaseAssignment landed; postComment did not (writeRetryLater: weather)",
         });
-        const outcome: RunOutcome = {
-            kind: "delivery",
-            undecided: null,
-            failure: null,
-            swept: null,
-            items: [item],
-            effects: [
-                effect({
-                    outcome: "refused",
-                    operation: "postManagedComment",
-                    code: "writeForbidden",
-                }),
-                effect({ outcome: "already" }),
-                effect({}),
-                effect({ outcome: "unknown", code: "postconditionUnconfirmed" }),
-            ],
-            modeLowered: false,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 0,
-        };
-        expect(annotations(outcome)).toEqual([
-            "::warning::triageQueue postManagedComment issue#164 refused writeForbidden",
-            "::notice::triageQueue applyMappedLabel issue#164 applied",
+        const effects = [
+            { ...cut, code: "partlyApplied" },
+            { ...cut, code: "writeRetryLater" },
+            { ...cut, outcome: "applied", code: null, detail: null },
+        ] as const;
+
+        expect(annotations(outcomeOf({ kind: "sweep", effects }))).toEqual([
+            "::warning::inactivity releaseAssignment issue#37 retryLater partlyApplied",
+            "::notice::inactivity releaseAssignment issue#37 applied",
         ]);
     });
 
     it("escapes a message so a percent sign or a carriage return cannot end the command", () => {
-        const outcome: RunOutcome = {
-            kind: "delivery",
-            undecided: null,
-            failure: {
-                kind: "deliveryAttemptFailed",
-                detail: "GitHub answered 502\r100% of the time",
-            },
-            swept: null,
-            items: [],
-            effects: [],
-            modeLowered: true,
-            configAbsent: false,
-            pullRequestEvents: null,
-            exitCode: 1,
-        };
-        expect(annotations(outcome)).toEqual([
-            `::notice::${"The configuration asked for `active`; it was decided as `dry-run` because the workflow did not arm writes."}`,
+        const detail = "GitHub answered 502\r100% of the time";
+        const failure = { kind: "deliveryAttemptFailed", detail } as const;
+
+        expect(annotations(outcomeOf({ modeLowered: true, failure }))).toEqual([
+            `::notice::${LOWERED}`,
             "::warning::deliveryAttemptFailed GitHub answered 502%0D100%25 of the time",
         ]);
     });
+});
 
+describe("the machine-readable rows", () => {
+    it("prints one line per decision row on each decided item, in the store's order", () => {
+        const store = new Store();
+        decide(store, ISSUE, DRY_RUN, [effect()]);
+
+        expect(rowLines(store, REPOSITORY, outcomeOf({ items: [ISSUE] }))).toEqual([
+            'sdk-automations.row {"item":{"kind":"issue","number":37},"capability":"triageQueue","verdict":"info","code":"capabilityExplained","detail":"Placed the new issue in triage."}',
+            'sdk-automations.row {"item":{"kind":"issue","number":37},"capability":"triageQueue","verdict":"notice","code":"modeRecordsOnly","detail":"the mode is dry-run: recorded, not applied"}',
+            'sdk-automations.row {"item":{"kind":"issue","number":37},"capability":"triageQueue","verdict":"info","code":"wouldApply","detail":"dry-run: triageQueue would applyMappedLabel"}',
+            'sdk-automations.row {"item":{"kind":"issue","number":37},"capability":"triageQueue","verdict":"applied","code":null,"detail":null}',
+        ]);
+    });
+
+    it("keeps a detail carrying a newline and a pipe on one line, and round-trips it", () => {
+        const store = new Store();
+        decide(store, ISSUE, [
+            onCapability("info", "capabilityExplained", "Skipped: a | b.", "c\nd"),
+        ]);
+        const lines = rowLines(store, REPOSITORY, outcomeOf({ items: [ISSUE] }));
+
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).not.toContain("\n");
+        expect(lines[0]).toContain("|");
+        expect(JSON.parse(lines[0]!.slice(`${ROW_MARKER} `.length))).toMatchObject({
+            code: "capabilitySkipped",
+            detail: "Skipped: a | b. (c\nd)",
+        });
+    });
+
+    it("prints nothing for a run that decided no item, and an item once however often decided", () => {
+        const store = new Store();
+        const item = pull(7);
+
+        expect(rowLines(store, REPOSITORY, outcomeOf({ kind: "idle" }))).toEqual([]);
+        decide(store, item, [filed("prDashboard", "info", "wouldApply", "would post")]);
+        expect(rowLines(store, REPOSITORY, outcomeOf({ items: [item, item] }))).toEqual([
+            `${ROW_MARKER} {"item":{"kind":"pullRequest","number":7},"capability":"prDashboard","verdict":"info","code":"wouldApply","detail":"would post"}`,
+        ]);
+    });
+});
+
+describe("appendSummary", () => {
     it("writes nothing without a path and appends with one", () => {
         const dir = mkdtempSync(join(tmpdir(), "summary-"));
         try {
             const file = join(dir, "step-summary.md");
             writeFileSync(file, "first\n");
             appendSummary(undefined, "ignored\n");
+            appendSummary("", "ignored\n");
             expect(readFileSync(file, "utf8")).toBe("first\n");
             appendSummary(file, "second\n");
             expect(readFileSync(file, "utf8")).toBe("first\nsecond\n");

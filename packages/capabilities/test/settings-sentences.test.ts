@@ -1,7 +1,7 @@
 /**
  * Every key a shipped spec admits carries a sentence a maintainer can read.
  *
- * The repository-level rule is `packages/dev/checks/test/settings-sentences.test.ts`
+ * The repository-level rule is `packages/dev/checks/test/capabilities.test.ts`
  * and it stays there. What it cannot do is run in this package's mutation
  * sandbox, which runs one package's own suite — so an emptied `doc:`, or a
  * dropped options object, has nothing here to notice it. Hence the same walk.

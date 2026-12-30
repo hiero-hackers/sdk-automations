@@ -242,11 +242,7 @@ describe("the requests an allowance turned away", () => {
     });
 });
 
-/**
- * The two lanes of one process, as `compose/live.ts` builds them: the sweep's
- * share and the rest. One pool, two ledgers — what the webhook lane spends of
- * its 0.6 must leave the sweep's 0.4 exactly where it was.
- */
+/** Two allowances over one pool, each holding its share: what one spends leaves the other where it was. */
 describe("two allowances over one installation", () => {
     const spend = (allowance: ReturnType<typeof createAllowance>, requests: number): void => {
         for (let sent = 0; sent < requests; sent += 1) allowance.charge(exchange());

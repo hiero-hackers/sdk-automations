@@ -21,7 +21,6 @@ const fact = (over: Partial<Fact> = {}): Fact => ({
     seq: 1,
     kind: "sent",
     at: AT,
-    revision: "revision-1",
     capability: "inactivity",
     repository: REPOSITORY,
     item: ITEM,

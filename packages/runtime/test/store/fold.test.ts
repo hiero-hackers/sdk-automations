@@ -29,7 +29,6 @@ const factAt = (seq: number, kind: FactKind): Fact => ({
     seq,
     kind,
     at: AT,
-    revision: "revision-1",
     capability: "inactivity",
     repository: REPOSITORY,
     item: ITEM,
