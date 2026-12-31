@@ -18,6 +18,7 @@ const declaration = declareCapability({
         "assigneesOf",
         "openAssignments",
         "configAtHead",
+        "changesRequested",
     ],
     intents: [],
 });
@@ -65,6 +66,8 @@ const VALID = [
     ["linkedIssues", [{ kind: "issue", number: 1 }]],
     ["commitAttestations", [commit]],
     ["openAssignments", [assignment]],
+    ["changesRequested", null],
+    ["changesRequested", new Date("2026-07-02T00:00:00.000Z")],
     ["configAtHead", { touched: false }],
     ["configAtHead", proposed],
     ["configAtHead", rejected],

@@ -87,9 +87,10 @@ const list = (items: readonly unknown[], headers?: Record<string, string>) =>
     success(JSON.stringify(items), headers);
 
 describe("the matrix gate over the resolver surface", () => {
-    it("names every read the matrix confirmed, which since 6.9 is all seven", () => {
+    it("names every read the matrix confirmed, which is every resolver there is", () => {
         expect([...CONFIRMED_RESOLVER_READS].sort()).toEqual([
             "assigneesOf",
+            "changesRequested",
             "commitAttestations",
             "configAtHead",
             "isAutomationActor",
@@ -101,6 +102,7 @@ describe("the matrix gate over the resolver surface", () => {
 
     it.each([
         ["assigneesOf", { item: PULL }, "assigneesOf requires a valid issue item"],
+        ["changesRequested", { item: ITEM }, "changesRequested requires a valid pull request item"],
         [
             "commitAttestations",
             { item: ITEM },
@@ -543,5 +545,65 @@ describe("the assignee reader", () => {
             value: ["alice"],
         });
         expect(calls[0]?.url).toContain(`/issues/${String(ITEM.number)}`);
+    });
+});
+
+describe("changesRequested", () => {
+    const review = (login: string, state: string, at: string) => ({
+        id: 1,
+        state,
+        user: { login },
+        submitted_at: at,
+    });
+
+    it("answers when the newest change request still standing was made", async () => {
+        const { resolve, calls } = source([
+            list([
+                review("ana", "CHANGES_REQUESTED", "2026-08-20T00:00:00Z"),
+                review("bo", "CHANGES_REQUESTED", "2026-08-22T00:00:00Z"),
+                review("cy", "COMMENTED", "2026-08-25T00:00:00Z"),
+            ]),
+        ]);
+
+        expect(await resolve("changesRequested", { item: PULL })).toEqual({
+            ok: true,
+            value: new Date("2026-08-22T00:00:00Z"),
+        });
+        expect(calls[0]?.url).toContain("/repos/Hiero-Hackers/SDK-Automations/pulls/34/reviews");
+    });
+
+    it("answers null once the reviewer who asked has approved, which is not a failure", async () => {
+        const { resolve } = source([
+            list([
+                review("ana", "CHANGES_REQUESTED", "2026-08-20T00:00:00Z"),
+                review("ana", "APPROVED", "2026-08-23T00:00:00Z"),
+            ]),
+        ]);
+
+        expect(await resolve("changesRequested", { item: PULL })).toEqual({
+            ok: true,
+            value: null,
+        });
+    });
+
+    it("answers unavailable, in the read's own words, when the list cannot be read", async () => {
+        const { resolve } = source([failure(403, "no")]);
+
+        expect(await resolve("changesRequested", { item: PULL })).toEqual({
+            ok: false,
+            reason: "unavailable",
+            detail: expect.stringContaining("#34 reviews page 1"),
+        });
+    });
+
+    it("answers unavailable for a change request GitHub did not date", async () => {
+        const { resolve } = source([
+            list([{ id: 1, state: "CHANGES_REQUESTED", user: { login: "ana" } }]),
+        ]);
+
+        expect(await resolve("changesRequested", { item: PULL })).toMatchObject({
+            ok: false,
+            reason: "unavailable",
+        });
     });
 });

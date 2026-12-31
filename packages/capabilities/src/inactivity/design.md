@@ -77,11 +77,11 @@ capabilities:
           enabled: true
           reap:
             enabled: true # inherits the ladder's 60d
-        changesRequested: # GitHub review state
+        changesRequested: # GitHub review state; governs first where a pull request is in more than one
           enabled: true
           reap:
             enabled: true
-        needsRevision: # the label pr-dashboard's label mode applies for DCO, GPG, linked-issue and assignment failures
+        needsRevision: # the label prDashboard's label mode applies: a failing check, or a reviewer's change request
           enabled: true
           remindAfter: 2d # reason override — quality failures reap fast
           reap:
@@ -130,15 +130,23 @@ Reminds and acts on contributor staleness only:
 - assigned issues with no open pull request
 - pull requests where the ball is with the contributor — linked or not, assigned or not: in draft
   mode, in changes-requested mode (a review asked for changes and no commit has answered it since),
-  or carrying the `needsRevision` label — which, with pr-dashboard's label mode, may also indicate
-  persistent DCO, GPG, linked-issue and assignment failures
+  or carrying the `needsRevision` label — which prDashboard's label mode applies for a failing
+  check or a reviewer's standing change request
+
+One reason governs a pull request in more than one enabled state: changes-requested, then
+`needsRevision`, then draft. A reviewed pull request therefore keeps the change-request clock and
+reminder when prDashboard marks it `needsRevision`, and the label reason governs only what has no
+change request standing — in practice a failing check, which is why its clock may be short. Where
+`changesRequested` is not enabled, the label reason governs a reviewed pull request too.
 
 Never acts on maintainer staleness or paused work:
 
 - a pull request in `needsReview`, or in ready-for-review mode without the `needsRevision` label —
   that wait is the maintainers'. Not while a review's request for changes is outstanding: then the
-  wait is the author's whatever the label still says, and the review fact decides (D240). A commit
-  newer than the request hands the wait back (D241). Any newer commit lifts the request until
+  wait is the author's whatever the label still says, and the review fact decides (D240).
+  prDashboard's label mode moves that label to `needsRevision` at its next evaluation; until then,
+  and where no label mode runs, the fact alone decides. A commit newer than the request hands the
+  wait back (D241). Any newer commit lifts the request until
   someone reviews again, a maintainer's "Update branch" merge, a merge from main or a bot autofix
   included, so such a pull request leaves the changes-requested ladder: it fails safe, as nothing
   acts. Committer dates are set by the client
@@ -164,7 +172,7 @@ flowchart LR
     X -->|yes| N["nothing"]
     X -->|no| C{"whose staleness?"}
     C -->|"issue, no open linked PR — per assignee"| I1["remind → release the stale assignee"]
-    C -->|"PR in draft mode, changes-requested mode, or needsRevision"| P1["remind → close; its linked issues rejoin the issue ladder"]
+    C -->|"PR in changes-requested mode, needsRevision, or draft mode — the first enabled one"| P1["remind → close; its linked issues rejoin the issue ladder"]
 ```
 
 | Target | Remind | Act | Guard |
@@ -198,7 +206,7 @@ left alone.
 |---|---|
 | `triggers` | `schedule` — no webhook resets a clock; the sweep reads the timeline instead |
 | `facts` / `needs` | `issue` needing `assignees` (each with `assignedAt` and last `/working`) and `links`; `pullRequest` needing `assignees`, `review` (the newest standing change request, `reapableSince`, last commit) and `readiness` (draft) — the pull-request ladder never reads `links` (D214). A producer that reads less — a webhook — is a `factsUnread` skip |
-| `resolvers` | `isAutomationActor` — the entry carries the links, so no per-item question is asked; quality-failure detection is pr-dashboard's job, arriving as `needsRevision` |
+| `resolvers` | `isAutomationActor` — the entry carries the links, so no per-item question is asked; a failing check is prDashboard's to detect, arriving as `needsRevision`, and a change request is read here as a fact, whatever the label says |
 | `intents` | `postManagedComment` · `releaseAssignment` · `closePullRequest`. Every act claims what it saw: the assignee ladder and the label reason claim meanings and closure, and each mode reason claims its own `pullRequestMode` |
 | `requiredMappings` | none — the label reason demands `needsRevision` in a guard, only where it is switched on |
 | Permissions | repository: `issues:read`, `pull_requests:read`, `issues:write`, `pull_requests:write` — the close's own, and the only write on the pull surface · organization: none |
@@ -229,8 +237,11 @@ left alone.
 | Ladder enabled with no `reap` block | reminded on its own clock, never released; the reminder promises no date |
 | A parked `reap` block beside an enabled ladder | the same: `enabled: false` is a release kept for later, not one running |
 | `needsRevision` override of `2d`/`5d` | the quality-failure PR reaps on the fast clock; an ordinary stale PR keeps the ladder's `60d` |
+| `needsRevision` and a change request standing, both reasons enabled, the label reason on `2d`/`5d` | the change-request reason governs — its clock, reminder and claim — whether the label is there for the review, a failing check or both |
+| `needsRevision` and a change request standing, `changesRequested` not enabled | the label reason governs, on its own clock |
+| prDashboard moves a reviewed pull request from `needsReview` to `needsRevision`, `changesRequested` enabled | nothing changes here: the same reason, the same clock from the request, the same reminder |
 | Review flips a PR `needsReview` → `needsRevision` | its clock starts; the reverse flip stops it |
-| pr-dashboard labels a failing PR `needsRevision` | the reaper's clock runs on it — detection is composed, not duplicated |
+| prDashboard labels a failing PR `needsRevision` | the reaper's clock runs on it — detection is composed, not duplicated |
 | Item gains the `blocked` meaning mid-cycle | all clocks pause, including linked PRs |
 | A blocked issue or pull request past its reminder | the summary names `exemptBlocked` and the action it prevented |
 | A blocked issue before its reminder is due | no exemption recorded |

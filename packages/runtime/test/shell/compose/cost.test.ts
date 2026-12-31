@@ -162,6 +162,7 @@ describe("request cost through the composed client and reader", () => {
                 "/pulls/38",
                 "/graphql",
                 "/issues/37",
+                "/pulls/38/reviews",
                 "/issues/38/timeline",
             ],
         },
@@ -237,6 +238,20 @@ describe("request cost through the composed client and reader", () => {
             { decided: 2, unread: 0, reused: 0, writes: 0 },
         ]);
         expect(run.events.some(({ event }) => event === "sweepFailed")).toBe(false);
+    });
+
+    /** The sweep's review group and the dashboard's question are one URL, so the second is a 304. */
+    it("asks for a pull request's reviews twice with the dashboard beside inactivity, and is charged once", async () => {
+        const run = rehearsal();
+        run.state.enabled = true;
+        run.state.deliveryCapabilities = `  prDashboard:\n    enabled: true\n${DASHBOARD_CHECKS}`;
+
+        const cold = await run.fire();
+
+        expect(cold).toMatchObject({ decided: 2, unread: 0 });
+        const reviews = run.calls.filter(({ path }) => path.endsWith("/pulls/34/reviews"));
+        expect(reviews.map(({ status }) => status)).toEqual([200, 304]);
+        expect(run.built.allowance.spent().core).toBe(run.cost().core);
     });
 
     it("stops a sweep at the first secondary limit and reads again after it", async () => {

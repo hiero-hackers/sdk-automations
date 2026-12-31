@@ -78,7 +78,7 @@ capabilities:
 
 mappings:
   labels:
-    needsReview: "status: needs review" # something must APPLY it — a human, or prDashboard's label mode once built
+    needsReview: "status: needs review" # something must APPLY it — a human, or prDashboard's label mode
     needsRevision: "status: changes requested"
     communityReviewWelcome: "community review welcome" # required when communityReview is enabled; created in the repository if missing
 
@@ -117,10 +117,13 @@ capability honours it itself: a pull request carrying it is never reminded about
 Reminds the people whose turn it is, after a pull request has sat waiting for review for a
 configured length of time, and again on a cadence for as long as nobody reviews it. The wait is the
 reviewers': a pull request offered for review that no reviewer has answered. This is the mirror of
-`inactivity`, which acts on the contributor's wait. A repository that wants the two partitioned by
-one meaning says so with `onlyWhen: [needsReview]` — `inactivity` already steps aside for anything
-carrying it — and owes that label a writer: nothing ships today that applies it, so a mapping alone
-would silence this capability, which is why the handoff is a stated setting and never inferred.
+`inactivity`, which acts on the contributor's wait, and the two split a pull request by one rule,
+the platform's: a reviewer's change request stands until a commit or a review request newer than
+it, and while it stands the wait is the author's (D241, which reads the commit alone until this
+capability's facts exist). A repository that also wants the split by one meaning says
+so with `onlyWhen: [needsReview]` and owes that label a writer — a human, or prDashboard's label
+mode, which applies it only while no change request stands. A mapping alone would silence this
+capability, which is why the handoff is a stated setting and never inferred.
 
 Never closes, never sets a position, never addresses the author. Never touches a draft, a paused
 item, or a pull request waiting on its author — that clock is `inactivity`'s. Nothing this
@@ -141,8 +144,9 @@ reviews — two approvals, a code owner's — GitHub computes `reviewDecision`, 
 no rule and no CODEOWNERS file: while the decision is "review required", a qualifying review
 RESTARTS the clock rather than stopping it, and the reminder restates how many approvals stand (per
 reviewer, their latest deciding review); "approved" stops it; "changes requested" is the author's
-wait. Where no rule requires reviews the decision is null, whatever reviews exist, and a qualifying
-review stops the clock.
+wait until a commit or a review request answers it, whatever the decision still says. Where no rule
+requires reviews the decision is null, whatever reviews exist, and a qualifying review stops the
+clock.
 
 **The community is a repository's opt-in, and a stage, not a default.** With `communityReview`
 enabled, a pull request whose reminders have gone unanswered `afterReminders` times earns, with the
@@ -165,7 +169,7 @@ changed the signal, not the wait.
 
 ```mermaid
 flowchart LR
-    S["schedule → pull-request facts"] --> D{"draft, or needsRevision, or changes requested with no review re-requested since?"}
+    S["schedule → pull-request facts"] --> D{"draft, or needsRevision, or a change request with no commit and no review request since?"}
     D -->|yes| N["nothing"]
     D -->|no| H{"an onlyWhen meaning not carried?"}
     H -->|yes| N
@@ -182,7 +186,7 @@ flowchart LR
 
 | Clock | Starts | Stops | Read from |
 |---|---|---|---|
-| waiting for review | the newest of: opened, marked ready for review, a review requested — a re-request after changes were requested puts the ball back with the reviewers — and, while the decision is "review required", the newest qualifying review | a qualifying review after the start where no rule requires review; the decision "approved" where one does. A commit does not restart it: a push while nobody asked for changes is the author working ahead, and the reviewers are re-asked by a review request, not by a push | `review.awaitingReviewSince` · `review.lastReviewAt` · `review.decision` · `review.approvals` |
+| waiting for review | the newest of: opened, marked ready for review, a review requested, the first commit after a change request — either answers the request and puts the ball back with the reviewers (D241) — and, while the decision is "review required", the newest qualifying review | a qualifying review after the start where no rule requires review; the decision "approved" where one does. No other commit restarts it: a push while no change request stands is the author working ahead | `review.awaitingReviewSince` · `review.lastReviewAt` · `review.decision` · `review.approvals` |
 
 Windows open at the clock's start plus `remindAfter`, then every `remindEvery`. Each window's
 reminder is a new comment whose topic is the window's opening instant — never an ordinal, which a
@@ -205,7 +209,7 @@ this pull request.", "Marked this pull request as welcoming community review." a
 
 | Phase | Ships | Needs first |
 |---|---|---|
-| 1 | everything above | **Four fields on the `review` group**, a fact-shape change from reads the sweep already makes: `awaitingReviewSince`, folded from `ready_for_review` and `review_requested` on the timeline call that fills `reapableSince` (`packages/runtime/src/adapter/reads/facts.ts`, `readReapableSince`); `lastReviewAt` and `approvals`, from the reviews call that fills `changesRequested`; `decision`, from the GraphQL query that reads the closing issues — the first three under their existing rows in `packages/dev/lab/endpoint-permission-matrix.md`. **Two fields on `LinkedIssue`**, `priority` and `type`: the same `closingIssuesReferences` query asks `reviewDecision`, `issueType { name }` and the Priority value, and the changed query is a lab probe before a matrix row — which grant answers `issueFieldValues`, and whether a field edit delivers a webhook. **A list of teams on one comment**: `mention` widens to a string or a list, joined in `addressManagedComment`, and the toolkit gains a `principals()` reader — one constructor, its rule stated in `packages/capabilities/authoring.md` §2. **A marker meaning**: `communityReviewWelcome` in `MEANING_FACTS` with a new flow, `marker`, which the projection carries beside the position instead of refusing as a second one and `meaningsOf` reports; `addMarkerLabel` and `removeMarkerLabel` over the add and remove endpoints the matrix already confirms; and one probe — whether adding a label the repository lacks creates it, which the documentation does not say. If not, `POST /repos/{o}/{r}/labels` needs its own matrix row and a create before the first add |
+| 1 | everything above | **Four fields on the `review` group**, a fact-shape change from reads the sweep already makes: `awaitingReviewSince`, folded from `ready_for_review` and `review_requested` on the timeline call that fills `reapableSince` (`packages/runtime/src/adapter/reads/items.ts`, `readReapableSince`) and from the commits call that fills `lastCommitAt` — the oldest commit newer than a standing change request; `lastReviewAt` and `approvals`, from the reviews call that fills `changesRequested`; `decision`, from the GraphQL query that reads the closing issues — the first three under their existing rows in `packages/dev/lab/endpoint-permission-matrix.md`. **The outstanding rule reads the review request too**: `changesOutstanding` is the platform's one rule (D241) and `inactivity` and prDashboard read it, so it widens with these facts or a re-requested pull request with no new commit sits on both clocks. **Two fields on `LinkedIssue`**, `priority` and `type`: the same `closingIssuesReferences` query asks `reviewDecision`, `issueType { name }` and the Priority value, and the changed query is a lab probe before a matrix row — which grant answers `issueFieldValues`, and whether a field edit delivers a webhook. **A list of teams on one comment**: `mention` widens to a string or a list, joined in `addressManagedComment`, and the toolkit gains a `principals()` reader — one constructor, its rule stated in `packages/capabilities/authoring.md` §2. **A marker meaning**: `communityReviewWelcome` in `MEANING_FACTS` with a new flow, `marker`, which the projection carries beside the position instead of refusing as a second one and `meaningsOf` reports; `addMarkerLabel` and `removeMarkerLabel` over the add and remove endpoints the matrix already confirms; and one probe — whether adding a label the repository lacks creates it, which the documentation does not say. If not, `POST /repos/{o}/{r}/labels` needs its own matrix row and a create before the first add |
 
 Not planned: addressing the reviewers GitHub requested, reading a rule's required count, business-day
 clocks, and a weekly digest — each a read the platform does not have, and none needed for the job.
@@ -233,7 +237,12 @@ clocks, and a weekly digest — each a read the platform does not have, and none
 | An account with no affiliation approved | the reminder — GitHub counts that approval for nothing, and by default so does this |
 | A review submitted while the pull request was still a draft | the reminder — it predates the wait |
 | Changes requested, nothing since | nothing — the wait is the author's, `inactivity`'s clock |
-| Changes requested, then a review re-requested, no review since | the reminder — the re-request put the ball back with the reviewers |
+| Changes requested, then a review re-requested, no commit, no review since | the reminder — the re-request put the ball back with the reviewers, and `inactivity`'s changes-requested ladder stops on the same rule |
+| Changes requested, then a commit, nothing re-requested, `remindAfter` since the commit | the reminder — the commit answered the request (D241), so the pull request is never on nobody's clock |
+| Changes requested, a commit, then a second commit | the clock still runs from the first — a push while no change request stands restarts nothing |
+| Changes requested, a commit, then a review re-requested two days later | the clock runs from the re-request, the newer of the two |
+| A rule requires review; GitHub still says changes requested after the answering commit | the reminder in time — the commit hands the wait back, whatever the decision says |
+| A pull request `inactivity` holds as the author's wait | never reminded about here, and the reverse — one rule, the platform's (D241) |
 | Ready 27 days, `remindEvery: 21d` | the first reminder alone — the second window opens at 28 |
 | Ready 28 days, `remindEvery: 21d` | a second reminder, a NEW comment saying 28 days; the first stands |
 | Ready 49 days when the capability is first enabled, or after a restart | the current window's reminder alone, once — windows slept through are not posted |

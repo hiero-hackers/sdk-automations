@@ -7,8 +7,8 @@ import { HOUR_MS, isPaused } from "@hiero-hackers/automation-core/author";
 import type { InactivitySettings } from "./context.ts";
 import type { InactivityFacts } from "./declaration.ts";
 
-/** The three contributor-side modes a pull request can be stale in, in the order the design reads them. */
-export const REAP_REASONS = ["needsRevision", "changesRequested", "draft"] as const;
+/** The three contributor-side modes a pull request can be stale in; the first enabled one that holds governs. */
+export const REAP_REASONS = ["changesRequested", "needsRevision", "draft"] as const;
 
 export type ReapReason = (typeof REAP_REASONS)[number];
 

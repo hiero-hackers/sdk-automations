@@ -27,27 +27,6 @@ export interface Row {
 
 export const determined = (row: Row): boolean => row.outcome === "pass" || row.outcome === "fail";
 
-/** The positions the dashboard's verdict may set, and no other (`design.md` phase 2). */
-export const VERDICT_POSITIONS = ["needsRevision", "needsReview"] as const;
-
-export type VerdictPosition = (typeof VERDICT_POSITIONS)[number];
-
-/**
- * Any failure asks for revision. Review is asked only when every row passes on a
- * ready pull request that holds no position or `needsRevision` — never from
- * `readyToMerge`, which is the maintainers' own step past review.
- */
-export function positionFor(
-    rows: readonly Row[],
-    draft: boolean,
-    current: string | null,
-): VerdictPosition | null {
-    if (rows.some((row) => row.outcome === "fail")) return "needsRevision";
-    const reviewable = current === null || current === "needsRevision";
-    if (!draft && reviewable && rows.every((row) => row.outcome === "pass")) return "needsReview";
-    return null;
-}
-
 /** How many failing commits or issues one row names before it counts the rest. */
 const MAX_LISTED = 20;
 

@@ -30,6 +30,9 @@ const ISSUE_11 = { kind: "issue", number: 11 } as const;
 const ISSUE_9 = { kind: "issue", number: 9 } as const;
 const OPENED = new Date("2026-07-01T00:00:00.000Z");
 const COMMITTED = new Date("2026-07-03T00:00:00.000Z");
+/** A change request the one commit answers, and one made after it. */
+const ANSWERED = new Date("2026-07-02T00:00:00.000Z");
+const STANDING = new Date("2026-07-04T00:00:00.000Z");
 
 const view = (settings: Readonly<Record<string, unknown>>) =>
     projectCapabilityView(
@@ -90,13 +93,18 @@ const COMMITS = [commit("abc1234def", "fix: handle empty payload")];
 
 /**
  * A source answering each resolver by name; an unlisted one is rate limited.
- * The two every evaluation asks default to a person and one clean commit.
+ * The three every evaluation asks default to a person, one clean commit and no change request.
  */
 function answers(
     scripted: Partial<Record<ResolverName, unknown>>,
     asked: { query: string; input: unknown }[] = [],
 ): ResolverSource {
-    const script = { isAutomationActor: false, commitAttestations: COMMITS, ...scripted };
+    const script = {
+        isAutomationActor: false,
+        commitAttestations: COMMITS,
+        changesRequested: null,
+        ...scripted,
+    };
     return async (query, input) => {
         asked.push({ query, input });
         const answer = script[query];
@@ -166,8 +174,8 @@ describe("prDashboard", () => {
                     kind: "summary",
                     body: [
                         "Hey @opener 👋 Thanks for the PR!",
+                        "**Waiting on you** — This repository requires all of these checks to pass before review.",
                         "❌ **Issue link** — This pull request does not reference an issue. Adding a closing reference keeps the issue and the pull request in step.",
-                        "This repository requires all of these checks to pass before review.",
                     ].join("\n\n"),
                 },
                 claims: { meaningsPresent: [], meaningsAbsent: [], closed: false },
@@ -190,12 +198,12 @@ describe("prDashboard", () => {
         expect(body).toBe(
             [
                 "Hey @opener 👋 Thanks for the PR!",
+                "**Waiting on reviewers** — Every check passes.",
                 "✅ **DCO sign-off** — Every commit carries a sign-off.",
                 "✅ **GPG signature** — Every commit has a verified signature.",
                 "✅ **Merge conflicts** — This branch merges cleanly.",
                 "✅ **Issue link** — Linked to #11.",
                 "✅ **Assignment** — You are assigned to every linked issue.",
-                "✅ Every check passes.",
             ].join("\n\n"),
         );
         expect(handle.explanations).toEqual([]);
@@ -222,11 +230,11 @@ describe("prDashboard", () => {
         expect(body).toBe(
             [
                 "Hey @opener 👋 Thanks for the PR!",
+                "**Waiting on you** — This repository requires all of these checks to pass before review.",
                 // The merge commit is GitHub's own and exempt from DCO.
                 "❌ **DCO sign-off** — These commits carry no `Signed-off-by` trailer:\n`1111111` feat: hi @​bob \\`rm -rf\\` \\*now\\*\nSee the guide: https://example.test/signing",
                 // Merges are judged for a signature like any other commit.
                 "❌ **GPG signature** — These commits have no verified signature:\n`1111111` feat: hi @​bob \\`rm -rf\\` \\*now\\*",
-                "This repository requires all of these checks to pass before review.",
             ].join("\n\n"),
         );
     });
@@ -256,6 +264,7 @@ describe("prDashboard", () => {
             { query: "mergeability", input: { item: ITEM } },
             { query: "linkedIssues", input: { item: ITEM } },
             { query: "assigneesOf", input: { item: ISSUE_11 } },
+            { query: "changesRequested", input: { item: ITEM } },
         ]);
     });
 
@@ -300,7 +309,7 @@ describe("prDashboard", () => {
             "⏳ **Merge conflicts** — GitHub has not said yet whether this branch merges cleanly.",
         );
         expect(body).toContain(
-            "⏳ A check could not run this time. It runs again on the next update to this pull request.",
+            "**Still checking** — A check could not run this time. It runs again on the next update to this pull request.",
         );
         expect(body).not.toContain("Every check passes");
         expect(handle.explanations).toEqual([
@@ -331,23 +340,25 @@ describe("prDashboard", () => {
                         ? { ok: true, value: false }
                         : query === "commitAttestations"
                           ? { ok: true, value: COMMITS }
-                          : query === "linkedIssues"
-                            ? { ok: true, value: [ISSUE_9, ISSUE_11] }
-                            : {
-                                  ok: true,
-                                  value:
-                                      (input as { item: { number: number } }).item.number === 11
-                                          ? ["opener"]
-                                          : ["someone"],
-                              }) as never,
+                          : query === "changesRequested"
+                            ? { ok: true, value: null }
+                            : query === "linkedIssues"
+                              ? { ok: true, value: [ISSUE_9, ISSUE_11] }
+                              : {
+                                    ok: true,
+                                    value:
+                                        (input as { item: { number: number } }).item.number === 11
+                                            ? ["opener"]
+                                            : ["someone"],
+                                }) as never,
                 ),
         );
         expect(body).toBe(
             [
                 "Hey @opener 👋 Thanks for the PR!",
+                "**Waiting on you** — This repository requires all of these checks to pass before review.",
                 "✅ **Issue link** — Linked to #9, #11.",
                 "❌ **Assignment** — You are not assigned to #9.\nSee the guide: https://example.test/assign",
-                "This repository requires all of these checks to pass before review.",
             ].join("\n\n"),
         );
     });
@@ -373,6 +384,7 @@ describe("prDashboard", () => {
             "isAutomationActor",
             "commitAttestations",
             "linkedIssues",
+            "changesRequested",
         ]);
         expect(handle.explanations).toEqual([]);
     });
@@ -428,9 +440,11 @@ describe("prDashboard", () => {
     });
 
     /** A dashboard of question marks helps nobody: nothing is posted, and the operator is told. */
-    it("skips, posting nothing, when no enabled check could run", async () => {
-        const { intents, handle } = await evaluate(linksOnly, answers({}));
+    it("skips, posting nothing and never asking the reviews, when no enabled check could run", async () => {
+        const asked: { query: string; input: unknown }[] = [];
+        const { intents, handle } = await evaluate(linksOnly, answers({}, asked));
         expect(intents).toEqual([]);
+        expect(asked.map(({ query }) => query)).not.toContain("changesRequested");
         expect(handle.skipped).toBe(false);
         expect(handle.explanations).toEqual([
             {
@@ -643,6 +657,16 @@ describe("prDashboard", () => {
             expect(label).toBeNull();
         });
 
+        it("asks nothing, and says nothing, of a pull request already in needsReview", async () => {
+            const { label, handle } = await evaluate(
+                labelling(BOTH, LINKS),
+                answers({ linkedIssues: [ISSUE_11] }),
+                pullRequest({ meaning: "needsReview" }),
+            );
+            expect(label).toBeNull();
+            expect(handle.explanations).toEqual([]);
+        });
+
         it("withholds needsReview while a check is undetermined, and still fails on a failure", async () => {
             const checks = { mergeConflicts: on, linkedIssues: on };
             const undetermined = await evaluate(
@@ -743,6 +767,276 @@ describe("prDashboard", () => {
             expect(result.ok ? [] : result.errors.map((e) => `${e.code} @ ${e.path}`)).toEqual([
                 "settingInvalid @ capabilities.prDashboard.applyLabels.0",
             ]);
+        });
+    });
+
+    describe("the review (phase 4)", () => {
+        const GREETING = "Hey @opener 👋 Thanks for the PR!";
+        const LINKED = "✅ **Issue link** — Linked to #11.";
+        const WAITING_ON_REVIEWERS = "**Waiting on reviewers** — Every check passes.";
+        const CHANGES_REQUESTED = "**Waiting on you** — A reviewer has requested changes.";
+        const CHECKS_FAILED =
+            "**Waiting on you** — This repository requires all of these checks to pass before review.";
+        const REVIEWS_UNREAD =
+            "**Still checking** — The reviews could not be read this time. They are read again on the next update to this pull request.";
+        const STANDING_ROW =
+            "💬 **Review** — Changes were requested on 2026-07-04. Push a commit that addresses them and this pull request goes back to the reviewers.";
+        const ANSWERED_ROW =
+            "💬 **Review** — Changes were requested on 2026-07-02, and commits have been pushed since. Re-request the review so the reviewer knows it is ready for another look.";
+        const passing = (review: Date | null | undefined) =>
+            answers({ linkedIssues: [ISSUE_11], changesRequested: review });
+
+        it("heads a standing change request Waiting on you, and asks for needsRevision by the review's cause", async () => {
+            const { intents, body, label } = await evaluate(
+                labelling(BOTH, LINKS),
+                passing(STANDING),
+            );
+            expect(body).toBe([GREETING, CHANGES_REQUESTED, LINKED, STANDING_ROW].join("\n\n"));
+            // From no position: the edge names the review, never a failed check.
+            expect(label).toEqual({ meaning: "needsRevision", cause: "reviewRequestedChanges" });
+            expect(intents.map((intent) => intent.explanation)).toEqual([
+                {
+                    capability: "prDashboard",
+                    summary: "Reported the quality checks on this pull request.",
+                    detail: ["linkedIssues: pass", "review: standing"],
+                },
+                {
+                    capability: "prDashboard",
+                    summary: "Set the position to needsRevision from a reviewer's change request.",
+                    detail: [],
+                },
+            ]);
+        });
+
+        it("moves a pull request out of needsReview on the same cause", async () => {
+            const { label } = await evaluate(
+                labelling(BOTH, LINKS),
+                passing(STANDING),
+                pullRequest({ meaning: "needsReview" }),
+            );
+            expect(label).toEqual({ meaning: "needsRevision", cause: "reviewRequestedChanges" });
+        });
+
+        it("hands the wait back once a commit is newer than the request", async () => {
+            const { intents, body, label } = await evaluate(
+                labelling(BOTH, LINKS),
+                passing(ANSWERED),
+                pullRequest({ meaning: "needsRevision" }),
+            );
+            expect(body).toBe([GREETING, WAITING_ON_REVIEWERS, LINKED, ANSWERED_ROW].join("\n\n"));
+            expect(label).toEqual({ meaning: "needsReview", cause: "revisionResolved" });
+            expect(intents[0]?.explanation.detail).toEqual([
+                "linkedIssues: pass",
+                "review: answered",
+            ]);
+        });
+
+        /** D241: only a NEWER commit answers; a tie leaves the wait with the author. */
+        it("leaves a request standing against a commit dated the same instant, or no commit at all", async () => {
+            const tied = await evaluate(labelling(BOTH, LINKS), passing(COMMITTED));
+            expect(tied.label).toEqual({
+                meaning: "needsRevision",
+                cause: "reviewRequestedChanges",
+            });
+            const empty = await evaluate(
+                labelling(BOTH, LINKS),
+                answers({
+                    linkedIssues: [ISSUE_11],
+                    commitAttestations: [],
+                    changesRequested: ANSWERED,
+                }),
+            );
+            expect(empty.body).toContain(CHANGES_REQUESTED);
+        });
+
+        it("judges by the newest commit, wherever GitHub lists it", async () => {
+            const old = commit("a1", "one", { committedAt: OPENED });
+            const fresh = commit("b2", "two", {
+                committedAt: new Date("2026-07-09T00:00:00.000Z"),
+            });
+            for (const commits of [
+                [old, fresh],
+                [fresh, old],
+            ]) {
+                const { body } = await evaluate(
+                    linksOnly,
+                    answers({
+                        linkedIssues: [ISSUE_11],
+                        commitAttestations: commits,
+                        changesRequested: STANDING,
+                    }),
+                );
+                expect(body).toContain(WAITING_ON_REVIEWERS);
+                expect(body).toContain("and commits have been pushed since");
+            }
+        });
+
+        it("reports no review once none stands, in the comment or to the operator", async () => {
+            const { intents, body } = await evaluate(linksOnly, passing(null));
+            expect(body).not.toContain("**Review**");
+            expect(intents[0]?.explanation.detail).toEqual(["linkedIssues: pass"]);
+        });
+
+        it("renders the headline and the review row for a repository that applies no label", async () => {
+            const { intents, body } = await evaluate(linksOnly, passing(STANDING));
+            expect(intents).toHaveLength(1);
+            expect(body).toContain(CHANGES_REQUESTED);
+            expect(body).toContain(STANDING_ROW);
+        });
+
+        it("lets a failing check outrank the review: its cause, its headline, both rows", async () => {
+            const { body, label } = await evaluate(
+                labelling(BOTH, LINKS),
+                answers({ linkedIssues: [], changesRequested: STANDING }),
+                pullRequest({ meaning: "needsReview" }),
+            );
+            expect(label).toEqual({ meaning: "needsRevision", cause: "checksFailed" });
+            expect(body).toContain(CHECKS_FAILED);
+            expect(body).not.toContain(CHANGES_REQUESTED);
+            expect(body).toContain("❌ **Issue link**");
+            expect(body).toContain(STANDING_ROW);
+        });
+
+        it("lets a standing change request outrank an undetermined check", async () => {
+            const { body, label } = await evaluate(
+                labelling(BOTH, { mergeConflicts: on, linkedIssues: on }),
+                passing(STANDING),
+            );
+            expect(body).toContain(CHANGES_REQUESTED);
+            expect(label).toEqual({ meaning: "needsRevision", cause: "reviewRequestedChanges" });
+        });
+
+        /** A maintainer's step past review is theirs: only a failing check moves it. */
+        it("leaves readyToMerge alone under a change request, heading it Ready to merge", async () => {
+            const { body, label, handle } = await evaluate(
+                labelling(BOTH, LINKS),
+                passing(STANDING),
+                pullRequest({ meaning: "readyToMerge" }),
+            );
+            expect(body).toBe(
+                [
+                    GREETING,
+                    "**Ready to merge** — This pull request has been marked ready to merge.",
+                    LINKED,
+                    STANDING_ROW,
+                ].join("\n\n"),
+            );
+            expect(label).toBeNull();
+            expect(handle.explanations).toEqual([]);
+        });
+
+        it("says so when a change request finds the pull request already in needsRevision", async () => {
+            const { label, handle } = await evaluate(
+                labelling(BOTH, LINKS),
+                passing(STANDING),
+                pullRequest({ meaning: "needsRevision" }),
+            );
+            expect(label).toBeNull();
+            expect(handle.explanations.map((e) => e.summary)).toEqual([
+                "Left the position alone: no edge on the workflow map moves this pull request to needsRevision.",
+            ]);
+        });
+
+        it("labels a draft a reviewer sent back, and heads a clean draft Draft", async () => {
+            const sentBack = await evaluate(
+                labelling(BOTH, LINKS),
+                passing(STANDING),
+                pullRequest({}, true),
+            );
+            expect(sentBack.label).toEqual({
+                meaning: "needsRevision",
+                cause: "reviewRequestedChanges",
+            });
+            const clean = await evaluate(
+                labelling(BOTH, LINKS),
+                passing(null),
+                pullRequest({}, true),
+            );
+            expect(clean.body).toBe(
+                [
+                    GREETING,
+                    "**Draft** — Every check passes. Mark this pull request ready for review when you want a review.",
+                    LINKED,
+                ].join("\n\n"),
+            );
+            expect(clean.label).toBeNull();
+        });
+
+        it("heads a draft Still checking while a check is undetermined, and Ready to merge past a draft", async () => {
+            const waiting = await evaluate(
+                view({ checks: { mergeConflicts: on, linkedIssues: on } }),
+                passing(null),
+                pullRequest({}, true),
+            );
+            expect(waiting.body).toContain("**Still checking** — A check could not run this time.");
+            expect(waiting.body).not.toContain("**Draft**");
+            const marked = await evaluate(
+                linksOnly,
+                passing(null),
+                pullRequest({ meaning: "readyToMerge" }, true),
+            );
+            expect(marked.body).toContain("**Ready to merge**");
+        });
+
+        /** D51: reviews nobody could read are not "no change request". */
+        it("withholds needsReview while the reviews cannot be read, and tells the operator", async () => {
+            const { intents, body, label, handle } = await evaluate(
+                labelling(BOTH, LINKS),
+                passing(undefined),
+            );
+            expect(body).toBe([GREETING, REVIEWS_UNREAD, LINKED].join("\n\n"));
+            expect(label).toBeNull();
+            expect(intents[0]?.explanation.detail).toEqual([
+                "linkedIssues: pass",
+                "review: unread",
+            ]);
+            expect(handle.explanations).toEqual([
+                {
+                    capability: "prDashboard",
+                    summary: "The review could not be read: a resolver could not answer.",
+                    detail: [
+                        "resolver reason: rateLimited",
+                        "secondary rate limit on this installation",
+                    ],
+                },
+            ]);
+        });
+
+        it("still fails a failing check while the reviews cannot be read", async () => {
+            const { body, label } = await evaluate(
+                labelling(BOTH, LINKS),
+                answers({ linkedIssues: [], changesRequested: undefined }),
+            );
+            expect(body).toContain(CHECKS_FAILED);
+            expect(label).toEqual({ meaning: "needsRevision", cause: "checksFailed" });
+        });
+
+        it("names the check, not the reviews, when neither could be read", async () => {
+            const { body } = await evaluate(
+                view({ checks: { mergeConflicts: on, linkedIssues: on } }),
+                passing(undefined),
+            );
+            expect(body).toContain("**Still checking** — A check could not run this time.");
+            expect(body).not.toContain(REVIEWS_UNREAD);
+        });
+
+        /** Whether a request was answered is the commits' to say; unread commits leave it unread. */
+        it("reads a change request it cannot date against the commits as unread, and none as none", async () => {
+            const requested = await evaluate(
+                linksOnly,
+                answers({
+                    linkedIssues: [ISSUE_11],
+                    commitAttestations: undefined,
+                    changesRequested: STANDING,
+                }),
+            );
+            expect(requested.body).toContain(REVIEWS_UNREAD);
+            expect(requested.body).not.toContain("**Review**");
+            const none = await evaluate(
+                linksOnly,
+                answers({ linkedIssues: [ISSUE_11], commitAttestations: undefined }),
+            );
+            expect(none.body).toContain(WAITING_ON_REVIEWERS);
         });
     });
 

@@ -2,6 +2,7 @@
 
 import { mentions } from "@hiero-hackers/automation-core/author";
 import { type CheckName, type Row } from "./checks.ts";
+import { type Review, type Verdict } from "./verdict.ts";
 
 const TITLE: Readonly<Record<CheckName, string>> = {
     dcoSignoff: "DCO sign-off",
@@ -41,10 +42,19 @@ const NOTHING_LINKED =
 
 const MARK = { pass: "✅", fail: "❌", undetermined: "⏳" } as const;
 
-const ALL_PASS = "✅ Every check passes.";
-const SOME_FAIL = "This repository requires all of these checks to pass before review.";
-const SOME_UNDETERMINED =
-    "⏳ A check could not run this time. It runs again on the next update to this pull request.";
+const HEADLINE: Readonly<Record<Exclude<Verdict, "undetermined">, string>> = {
+    checksFailed:
+        "**Waiting on you** — This repository requires all of these checks to pass before review.",
+    readyToMerge: "**Ready to merge** — This pull request has been marked ready to merge.",
+    changesRequested: "**Waiting on you** — A reviewer has requested changes.",
+    draft: "**Draft** — Every check passes. Mark this pull request ready for review when you want a review.",
+    awaitingReview: "**Waiting on reviewers** — Every check passes.",
+};
+
+const CHECK_UNDETERMINED =
+    "**Still checking** — A check could not run this time. It runs again on the next update to this pull request.";
+const REVIEW_UNREAD =
+    "**Still checking** — The reviews could not be read this time. They are read again on the next update to this pull request.";
 
 /** A failing row's account: commits one per line, issues inline, or the sentence alone. */
 function failed(row: Row): string {
@@ -75,18 +85,44 @@ function sentence(row: Row): string {
     }
 }
 
-const closing = (rows: readonly Row[]): string => {
-    if (rows.some((row) => row.outcome === "fail")) return SOME_FAIL;
-    if (rows.every((row) => row.outcome === "pass")) return ALL_PASS;
-    return SOME_UNDETERMINED;
-};
+/** Whose move it is; an undetermined verdict names the checks first, else the reviews. */
+function headline(verdict: Verdict, rows: readonly Row[]): string {
+    if (verdict !== "undetermined") return HEADLINE[verdict];
+    return rows.every((row) => row.outcome === "pass") ? REVIEW_UNREAD : CHECK_UNDETERMINED;
+}
 
-/** The whole dashboard: a greeting, one paragraph per enabled check, a closing line. */
-export function dashboard(author: string, rows: readonly Row[]): string {
+const day = (at: Date): string => at.toISOString().slice(0, 10);
+
+/** The review row, present only while a change request exists to report. */
+function reviewRows(review: Review): string[] {
+    switch (review.state) {
+        case "standing":
+            return [
+                `💬 **Review** — Changes were requested on ${day(review.requestedAt)}. Push a commit that addresses them and this pull request goes back to the reviewers.`,
+            ];
+        case "answered":
+            return [
+                `💬 **Review** — Changes were requested on ${day(review.requestedAt)}, and commits have been pushed since. Re-request the review so the reviewer knows it is ready for another look.`,
+            ];
+        default:
+            return [];
+    }
+}
+
+/** The whole dashboard: a greeting, the headline, one paragraph per enabled check, the review row. */
+export function dashboard(
+    author: string,
+    rows: readonly Row[],
+    verdict: Verdict,
+    review: Review,
+): string {
     const paragraphs = rows.map(
         (row) => `${MARK[row.outcome]} **${TITLE[row.check]}** — ${sentence(row)}`,
     );
-    return [`Hey ${mentions([author])} 👋 Thanks for the PR!`, ...paragraphs, closing(rows)].join(
-        "\n\n",
-    );
+    return [
+        `Hey ${mentions([author])} 👋 Thanks for the PR!`,
+        headline(verdict, rows),
+        ...paragraphs,
+        ...reviewRows(review),
+    ].join("\n\n");
 }

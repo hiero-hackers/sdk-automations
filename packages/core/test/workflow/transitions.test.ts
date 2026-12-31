@@ -108,6 +108,7 @@ describe("pull request flow (reference.md §6)", () => {
             [
                 "null->needsReview:checksPassed",
                 "null->needsRevision:checksFailed",
+                "null->needsRevision:reviewRequestedChanges",
                 "needsReview->needsRevision:checksFailed",
                 "needsReview->needsRevision:reviewRequestedChanges",
                 "needsRevision->needsReview:revisionResolved",
@@ -150,6 +151,12 @@ describe("pull request flow (reference.md §6)", () => {
                 to: "needsRevision",
                 cause: "reviewRequestedChanges",
             }),
+        ).toEqual({ allowed: true });
+    });
+
+    it("a requested-changes review reaches needsRevision from no position too", () => {
+        expect(
+            canTransitionPr({ from: null, to: "needsRevision", cause: "reviewRequestedChanges" }),
         ).toEqual({ allowed: true });
     });
 

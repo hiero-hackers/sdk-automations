@@ -273,7 +273,7 @@
                                     "blocked"
                                 ]
                             },
-                            "description": "The positions the dashboard may set: needsRevision on any failure, needsReview when every check passes on a pull request that is ready for review."
+                            "description": "The positions the dashboard may set: needsRevision on any failure or while a reviewer's change request stands, needsReview when every check passes on a pull request that is ready for review."
                         }
                     }
                 },

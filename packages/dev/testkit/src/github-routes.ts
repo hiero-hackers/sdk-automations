@@ -108,6 +108,7 @@ const ROUTES: Record<string, unknown> = {
     "/issues/37/timeline": [],
     "/issues/38/timeline": [],
     "/pulls/38": { number: 38, mergeable: true, head: { sha: "a".repeat(40) } },
+    "/pulls/38/reviews": [],
     "/pulls/38/files": [{ filename: "sdk-automations.yml", status: "modified" }],
     "/pulls/34/files": [{ filename: "sdk-automations.yml", status: "modified" }],
     "/actions/workflows/refused.yml/runs": { workflow_runs: [{ conclusion: "startup_failure" }] },

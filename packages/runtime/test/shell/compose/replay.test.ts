@@ -147,10 +147,18 @@ describe("Analytics' history, replayed", () => {
         ]);
     }, 120_000);
 
-    it("writes what the 2026-11-12 06:31 sweep wrote (run 43168752008), then nothing", async () => {
+    it("writes what the 2026-11-12 06:31 sweep wrote (run 43168752008) and each dashboard's headline, then nothing", async () => {
         const { sweep } = replay(history("analytics-2026-11-12T0630Z"));
 
-        expect(await sweep("2026-11-12T06:31:35Z")).toEqual(["#550 comment inactivity"]);
+        // The recording's five dashboards end in a closing line, so each is rewritten once.
+        expect(await sweep("2026-11-12T06:31:35Z")).toEqual([
+            "#391 edit prDashboard",
+            "#549 edit prDashboard",
+            "#550 comment inactivity",
+            "#613 edit prDashboard",
+            "#654 edit prDashboard",
+            "#664 edit prDashboard",
+        ]);
         expect(await sweep("2026-11-12T07:31:35Z")).toEqual([]);
     }, 120_000);
 });

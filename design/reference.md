@@ -30,6 +30,7 @@ Every table is generated from the code by `pnpm contracts`.
 | `assigneesOf` | `item` | `string[]` |
 | `openAssignments` | `login` | `{ item, meanings }[]` |
 | `configAtHead` | `item` | `ConfigAtHead` |
+| `changesRequested` | `item` | `Date | null` |
 
 ## 4. Intents
 
@@ -72,7 +73,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> needsReview: checksPassed
-    [*] --> needsRevision: checksFailed
+    [*] --> needsRevision: checksFailed, reviewRequestedChanges
     needsReview --> needsRevision: checksFailed, reviewRequestedChanges
     needsRevision --> needsReview: revisionResolved
     needsReview --> readyToMerge: reviewPolicySatisfied

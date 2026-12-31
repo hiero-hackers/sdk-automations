@@ -1,8 +1,8 @@
 /** What prDashboard is woken for, reads, asks and may do — the declaration alone, so `rows.ts` and `capability.ts` share it without a cycle. */
 
 import { declareCapability, type PlatformHandle } from "@hiero-hackers/automation-core/author";
-import { VERDICT_POSITIONS } from "./checks.ts";
 import { PR_DASHBOARD_SETTINGS } from "./settings.ts";
+import { VERDICT_POSITIONS } from "./verdict.ts";
 
 export const prDashboardDeclaration = declareCapability({
     name: "prDashboard",
@@ -19,6 +19,7 @@ export const prDashboardDeclaration = declareCapability({
         "commitAttestations",
         "mergeability",
         "assigneesOf",
+        "changesRequested",
     ],
     intents: ["postManagedComment", "applyMappedLabel"],
 });
