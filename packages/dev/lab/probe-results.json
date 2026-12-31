@@ -1,5 +1,5 @@
 {
-    "probedAt": "2026-12-01T09:09:51.609Z",
+    "probedAt": "2026-12-31T14:38:54.613Z",
     "sandbox": "exploreriii/automation-sandbox",
     "results": [
         {
@@ -48,6 +48,10 @@
         },
         {
             "name": "openAssignments",
+            "ok": true
+        },
+        {
+            "name": "completedAssignments",
             "ok": true
         },
         {
