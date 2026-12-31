@@ -43,7 +43,7 @@ export const TRIAGE_QUEUE_SETTINGS = spec({
             skill: flag({
                 default: false,
                 needs: "skills",
-                doc: "Exactly one mapped skill label, from mappings.skills; the repository creates those labels",
+                doc: "Show in the welcome's checklist whether the issue carries exactly one mapped skill label, from mappings.skills; the repository creates those labels",
             }),
         },
         {

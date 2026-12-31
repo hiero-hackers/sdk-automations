@@ -29,6 +29,8 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
+    # A run this long is stuck. Stopping it frees the sweep's group before the next hour's run.
+    timeout-minutes: 20
     steps:
       # The sweep's place in a list longer than one run can read, carried as an artifact of the
       # previous scheduled run of this workflow. Only that run can upload its own artifacts; a

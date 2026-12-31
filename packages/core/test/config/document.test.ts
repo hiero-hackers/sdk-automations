@@ -16,7 +16,7 @@ import {
 } from "../../src/config/index.ts";
 // Not via the barrel: `lineOfPath` is the rule `line` is resolved by, and the
 // only caller that matters is `parseConfigDocument` in the same file.
-import { lineOfPath } from "../../src/config/document.ts";
+import { lineOfPath, MAX_CONFIG_CHARS } from "../../src/config/document.ts";
 import {
     DOCUMENT_ADMISSIONS,
     DOCUMENT_REJECTIONS,
@@ -376,5 +376,34 @@ describe("no document, however hostile, escapes as an exception", () => {
         expect(result.ok).toBe(false);
         if (result.ok) return;
         expect(result.errors.map((e) => e.code)).toEqual(["unknownKey"]);
+    });
+
+    /** A key a line: at the limit every one is read, and one character more reads none (D284). */
+    const padded = (length: number): string => {
+        const keys = Array.from({ length: Math.ceil(length / 8) }, (_, n) => `k${String(n)}: 1\n`);
+        return keys
+            .join("")
+            .slice(0, length - 1)
+            .concat("\n");
+    };
+
+    it("a file one character over the limit is refused without being read", () => {
+        const result = parse(padded(MAX_CONFIG_CHARS + 1));
+
+        expect(result.ok ? [] : result.errors).toEqual([
+            {
+                code: "documentUnparseable",
+                message: expect.stringContaining(String(MAX_CONFIG_CHARS + 1)),
+                path: null,
+            },
+        ]);
+    });
+
+    it("a file at the limit is read, key by key", () => {
+        const result = parse(padded(MAX_CONFIG_CHARS));
+
+        expect(result.ok ? [] : new Set(result.errors.map((error) => error.code))).toEqual(
+            new Set(["unknownKey"]),
+        );
     });
 });

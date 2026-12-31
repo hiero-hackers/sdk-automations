@@ -68,7 +68,7 @@
                             "properties": {
                                 "skill": {
                                     "type": "boolean",
-                                    "description": "Exactly one mapped skill label, from mappings.skills; the repository creates those labels.",
+                                    "description": "Show in the welcome's checklist whether the issue carries exactly one mapped skill label, from mappings.skills; the repository creates those labels.",
                                     "default": false
                                 }
                             },

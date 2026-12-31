@@ -20,11 +20,16 @@ interface Step {
     readonly with?: Readonly<Record<string, unknown>>;
 }
 
+interface Job {
+    readonly steps?: readonly Step[];
+    readonly "timeout-minutes"?: unknown;
+}
+
 interface Workflow {
     readonly on?: Readonly<Record<string, unknown>>;
     readonly permissions?: unknown;
     readonly concurrency?: Readonly<Record<string, unknown>>;
-    readonly jobs?: Readonly<Record<string, { readonly steps?: readonly Step[] } | null>>;
+    readonly jobs?: Readonly<Record<string, Job | null>>;
 }
 
 const PATH = "docs/examples/sdk-automations.workflow.yml";
@@ -64,6 +69,15 @@ const hasExactCeiling = (workflow: Workflow): boolean =>
 
 const queuesRuns = (workflow: Workflow): boolean =>
     workflow.concurrency?.["cancel-in-progress"] === false;
+
+/** Sweeps share one group and queue, so a stuck run must end before the next hour's (D284). */
+const stopsAStuckRun = (workflow: Workflow): boolean => {
+    const limits = Object.values(workflow.jobs ?? {}).map((job) => job?.["timeout-minutes"]);
+    return (
+        limits.length > 0 &&
+        limits.every((limit) => typeof limit === "number" && limit > 0 && limit < 60)
+    );
+};
 
 /** The two artifact steps that carry the sweep's cursor between scheduled runs (D248), SHA-pinned. */
 const CURSOR_ARTIFACT = /^actions\/(download|upload)-artifact@[0-9a-f]{40}$/;
@@ -160,6 +174,10 @@ describe("the example workflow stays safe to copy", () => {
         expect(queuesRuns(example)).toBe(true);
     });
 
+    it("stops a run that outlasts its hour", () => {
+        expect(stopsAStuckRun(example)).toBe(true);
+    });
+
     it("uses the action at a major tag or a full commit SHA, once", () => {
         expect(pinsTheAction(example)).toBe(true);
     });
@@ -204,6 +222,10 @@ describe("the example workflow stays safe to copy", () => {
         ).toBe(false);
         expect(queuesRuns(bad("concurrency:\n  cancel-in-progress: true\n"))).toBe(false);
         expect(queuesRuns(bad("name: x\n"))).toBe(false);
+        expect(stopsAStuckRun(job("      - uses: x@v1"))).toBe(false);
+        expect(stopsAStuckRun(bad("jobs:\n  a:\n    timeout-minutes: 360\n"))).toBe(false);
+        expect(stopsAStuckRun(bad("jobs:\n  a:\n    timeout-minutes: 20\n"))).toBe(true);
+        expect(stopsAStuckRun(bad("name: x\n"))).toBe(false);
         expect(pinsTheAction(job("      - uses: hiero-hackers/sdk-automations@main"))).toBe(false);
         expect(pinsTheAction(job("      - uses: hiero-hackers/sdk-automations@abc123"))).toBe(
             false,

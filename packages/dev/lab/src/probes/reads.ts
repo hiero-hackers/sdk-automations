@@ -81,6 +81,23 @@ const CONTRIBUTION_COUNTS_QUERY = `query ContributionCounts($authored: String!, 
   reviewed: search(query: $reviewed, type: ISSUE) { issueCount }
 }`;
 
+/** The query `configAtHead` sends for a pull request's test merge (protocol 6.19). */
+const TEST_MERGE_QUERY = `query TestMerge($owner: String!, $repo: String!, $number: Int!, $path: String!) {
+  rateLimit { cost }
+  repository(owner: $owner, name: $repo) {
+    defaultBranchRef { name target { ... on Commit { file(path: $path) { object { ... on Blob { oid } } } } } }
+    pullRequest(number: $number) {
+      number
+      baseRefName
+      headRefOid
+      potentialMergeCommit {
+        file(path: $path) { object { ... on Blob { oid isTruncated isBinary text } } }
+        parents(first: 1) { nodes { oid file(path: $path) { object { ... on Blob { oid isTruncated isBinary text } } } } }
+      }
+    }
+  }
+}`;
+
 const PULLS = "repo:{o}/{r} is:pr";
 
 const LINKED = "data.repository.pullRequest.closingIssuesReferences";
@@ -89,7 +106,7 @@ const LINKED_BATCH = "data.repository.p0.closingIssuesReferences";
 
 /**
  * One record per name of `CONFIRMED_SWEEP_READS` and `CONFIRMED_RESOLVER_READS`, plus the
- * default-branch config read. `linkedIssues` and `changesRequested` are each on both lists and one record;
+ * default-branch config read and `configAtHead`'s second request, `configTestMerge`. `linkedIssues` and `changesRequested` are each on both lists and one record;
  * `reviewActivity` also reads the reviews list, which `changesRequested` records.
  */
 export const SHAPE_RECORDS: readonly ShapeRecord[] = [
@@ -352,6 +369,31 @@ export const SHAPE_RECORDS: readonly ShapeRecord[] = [
             pagination: "none",
             conditional: "etag-only",
             fields: ["sha", "type", "content", "encoding"],
+        },
+    },
+    {
+        name: "configTestMerge",
+        row: "Read a pull request's test merge",
+        request: {
+            method: "POST",
+            path: "/graphql",
+            body: TEST_MERGE_QUERY,
+            variables: { path: CONFIG_PATH },
+        },
+        fixture: "PR_READY",
+        shape: {
+            status: 200,
+            permission: "contents:read+pull_requests:read",
+            headers: [],
+            pagination: "none",
+            conditional: "none",
+            fields: [
+                "data.repository.defaultBranchRef.name",
+                "data.repository.pullRequest.number",
+                "data.repository.pullRequest.baseRefName",
+                "data.repository.pullRequest.headRefOid",
+                "data.repository.pullRequest.potentialMergeCommit.parents.nodes[].oid",
+            ],
         },
     },
     {

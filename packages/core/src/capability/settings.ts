@@ -461,8 +461,8 @@ export function section<const F extends Spec>(
 
 /**
  * An enabled-block: consent is `enabled: true` and nothing else. Absent, or
- * anything but `true`, is parked — `{ enabled: false }`, no other field read.
- * `needs` names a family that must map something before the block may be enabled.
+ * anything but `true`, is parked — `{ enabled: false }`, no other field read; keys with no
+ * `enabled` beside them park it marked `lacksEnabled` (D285). `needs` names a family to map first.
  */
 export function block<const F extends Spec>(
     fields: F,
@@ -486,7 +486,12 @@ export function block<const F extends Spec>(
             if (Object.hasOwn(raw, "enabled") && typeof raw.enabled !== "boolean") {
                 return problem(dot(path, "enabled"), "must be true or false");
             }
-            if (raw.enabled !== true) return parked;
+            if (raw.enabled !== true) {
+                const silent = !Object.hasOwn(raw, "enabled") && Object.keys(raw).length > 0;
+                return silent
+                    ? { ok: true, value: { enabled: false, lacksEnabled: true } }
+                    : parked;
+            }
             const family = options.needs;
             if (family !== undefined && scope.view.mapped[family].length === 0) {
                 return problem(

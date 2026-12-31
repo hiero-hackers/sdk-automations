@@ -170,14 +170,15 @@ describe("parseConfig properties", () => {
                     if (!first.ok) return; // covered by the property above
                     /**
                      * A parsed configuration is not itself a valid document,
-                     * in three places. `revision` is metadata ABOUT the
+                     * in four places. `revision` is metadata ABOUT the
                      * document rather than a key IN it (D77); a resolved
                      * capability is `{ enabled, settings }` where the document
-                     * writes those keys beside `enabled`; and a resolved
+                     * writes those keys beside `enabled`; a resolved
                      * `duration` is a number of HOURS where the document
-                     * writes `14d` (D147's recorded limit, one kind wider).
-                     * Undoing all three is what leaves something that can be
-                     * parsed a second time.
+                     * writes `14d` (D147's recorded limit, one kind wider);
+                     * and `lacksEnabled` records an `enabled` the document
+                     * left out (D285). Undoing all four is what leaves
+                     * something that can be parsed a second time.
                      */
                     const { revision: _stamped, ...rest } = first.config;
                     const asDocument = {
@@ -185,7 +186,10 @@ describe("parseConfig properties", () => {
                         capabilities: Object.fromEntries(
                             Object.entries(rest.capabilities).map(([name, block]) => [
                                 name,
-                                { enabled: block.enabled, ...written(block.settings) },
+                                {
+                                    ...(block.lacksEnabled ? {} : { enabled: block.enabled }),
+                                    ...written(block.settings),
+                                },
                             ]),
                         ),
                     };
@@ -323,6 +327,24 @@ describe("parseConfig acceptances (docs/configuration.md)", () => {
         expect(result.ok).toBe(true);
         if (result.ok) expect(result.config.capabilities.triageQueue?.enabled).toBe(false);
     });
+
+    /** Off either way; only keys with no `enabled` beside them are marked for a report (D285). */
+    it.each([
+        ["an empty block", {}, undefined],
+        ["a block that says false", { enabled: false, mode: "observe" }, undefined],
+        ["a block of keys and no enabled", { mode: "observe" }, true],
+    ])(
+        "marks %s as lacking enabled only where keys were written without it",
+        (_what, block, mark) => {
+            const result = parseConfig(
+                { schemaVersion: 2, capabilities: { triageQueue: block } },
+                { revision: "rev-test", knownCapabilities: admitting(["triageQueue"]) },
+            );
+
+            expect(result.ok && result.config.capabilities.triageQueue?.enabled).toBe(false);
+            expect(result.ok && result.config.capabilities.triageQueue?.lacksEnabled).toBe(mark);
+        },
+    );
 
     /**
      * The other side of D55: the fold decides COLLISION only. Distinct labels

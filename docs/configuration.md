@@ -115,6 +115,9 @@ not.
 
 A real boolean: `"true"` in quotes, `yes` and `1` are errors.
 
+A block with settings and no `enabled: true` is off, and the file still parses. The report on a pull
+request that edits this file says so: `off`, written without `enabled: true`.
+
 ### `capabilities.<name>.mode`
 
 | | |
@@ -260,6 +263,10 @@ tier's, and a setting that names an alert you did not map is an error.
   every error is reported at once.
 - **Only the default branch's file is the configuration.** A pull request's copy is parsed for the
   report on that pull request, and nothing is ever decided under it.
+- **The report compares, where GitHub can merge.** It lists what merging the pull request would
+  start, change and stop, against the file on the default branch. A pull request that does not merge
+  cleanly gets its own copy described, with a line saying nothing was compared.
+- **A file over 64 KB is rejected unread.** The full example is under 6 KB.
 - **The editor schema checks shape and spelling only.** Rules that span keys stay the parser's: two
   meanings sharing a label, a setting naming a meaning or principal the file does not map, one clock
   against another, a block's `mode` against the file's, and a mapping an enabled capability requires.
@@ -270,7 +277,7 @@ The exact codes the App reports, and what to fix.
 
 | Code | What it means |
 |---|---|
-| `documentUnparseable` | The YAML itself is broken; the message names the line and column |
+| `documentUnparseable` | The YAML itself is broken; the message names the line and column. Or the file is over 64 KB, and was not read |
 | `duplicateKey` | The same key appears twice; delete one |
 | `notAMapping` | Something is a list or a bare value where `key: value` pairs belong |
 | `unknownKey` | A key the schema does not have — usually a typo. Includes a setting name the capability never declared |

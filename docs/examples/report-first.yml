@@ -1,0 +1,32 @@
+# Report first: writes are armed and the file is `active`, and every capability
+# but the configuration report still rehearses. A pull request that deletes one
+# block's `mode: dry-run` promotes that capability, and the report on that pull
+# request lists what starts.
+
+mode: active
+since: 2026-11-04 # the day writing begins: older pull requests are left alone
+
+capabilities:
+  configReport:
+    enabled: true # no `mode` of its own, so it writes
+
+  triageQueue:
+    enabled: true
+    mode: dry-run # delete this line to promote the capability
+    welcome: true
+
+  prDashboard:
+    enabled: true
+    mode: dry-run
+    checks:
+      dcoSignoff:
+        enabled: true
+
+  inactivity:
+    enabled: true
+    mode: dry-run
+    remindAfter: 14d
+    issues:
+      enabled: true
+      reap:
+        enabled: true # the report names a release first, and says when one begins

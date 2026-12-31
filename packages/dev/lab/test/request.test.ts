@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CONFIG_PATH } from "@hiero-hackers/automation-core";
 import { shapeOf, type WireRead } from "../src/probes/reads.ts";
 import { graphqlBody, urlOf } from "../src/probes/request.ts";
 
@@ -52,6 +53,13 @@ describe("the request a shape record sends", () => {
                 merged: "repo:some one/sand box is:pr is:merged author:ada",
                 reviewed: "repo:some one/sand box is:pr reviewed-by:ada -author:ada",
             },
+        });
+    });
+
+    it("sends a variable written with no placeholder as it stands", () => {
+        expect(bodyOf("configTestMerge", { number: 180 })).toMatchObject({
+            operationName: "TestMerge",
+            variables: { owner: "some one", repo: "sand box", number: 180, path: CONFIG_PATH },
         });
     });
 

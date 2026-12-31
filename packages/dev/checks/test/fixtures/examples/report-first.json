@@ -1,0 +1,94 @@
+{
+    "revision": "report-first.yml",
+    "schemaVersion": 2,
+    "mode": "active",
+    "since": "2026-11-04",
+    "capabilities": {
+        "configReport": {
+            "enabled": true,
+            "settings": {}
+        },
+        "triageQueue": {
+            "enabled": true,
+            "mode": "dry-run",
+            "settings": {
+                "welcome": true,
+                "lockUntilTriaged": false,
+                "confirmUnlock": false,
+                "requirements": {
+                    "skill": false
+                },
+                "issueHeaderAndFooter": {
+                    "enabled": false
+                }
+            }
+        },
+        "prDashboard": {
+            "enabled": true,
+            "mode": "dry-run",
+            "settings": {
+                "checks": {
+                    "dcoSignoff": {
+                        "enabled": true,
+                        "guide": null
+                    },
+                    "gpgSignature": {
+                        "enabled": false
+                    },
+                    "mergeConflicts": {
+                        "enabled": false
+                    },
+                    "linkedIssues": {
+                        "enabled": false
+                    }
+                },
+                "applyLabels": [],
+                "remindReviewers": {
+                    "enabled": false
+                },
+                "authorRecord": {
+                    "enabled": false
+                }
+            }
+        },
+        "inactivity": {
+            "enabled": true,
+            "mode": "dry-run",
+            "settings": {
+                "exemptBlocked": true,
+                "exemptMaintainers": [],
+                "exemptBots": false,
+                "remindAfter": 336,
+                "reap": {
+                    "after": 1440
+                },
+                "issues": {
+                    "enabled": true,
+                    "remindAfter": 336,
+                    "reap": {
+                        "enabled": true,
+                        "after": 1440
+                    }
+                },
+                "pullRequests": {
+                    "enabled": false
+                }
+            }
+        }
+    },
+    "mappings": {
+        "labels": {
+            "awaitingTriage": "status: triage",
+            "ready": "status: ready",
+            "inProgress": "status: in progress",
+            "needsReview": "status: needs review",
+            "needsRevision": "status: needs revision",
+            "readyToMerge": "status: ready to merge",
+            "blocked": "status: blocked"
+        },
+        "commands": {},
+        "skills": {},
+        "alerts": {}
+    },
+    "principals": {}
+}

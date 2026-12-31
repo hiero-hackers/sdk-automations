@@ -69,6 +69,7 @@ const GRAPHQL_OPERATIONS: Readonly<Record<string, readonly PermissionGrant[]>> =
     LinkedIssues: ["issues:read", "pull_requests:read"],
     LinkedIssuesBatch: ["issues:read", "pull_requests:read"],
     ContributionCounts: ["issues:read", "pull_requests:read"],
+    TestMerge: ["contents:read", "pull_requests:read"],
 };
 
 /** The declared operation of a POST body, or `null` when the body does not name one. */

@@ -12,11 +12,14 @@ import {
     isAutomationLogin,
     meaningsOfLabels,
     parseConfig,
+    revisionOf,
     skillsOfLabels,
     parseConfigDocument,
     type AdmittedCapability,
     type CommitAttestation,
     type ConfigAtHead,
+    type ConfigBefore,
+    type ConfigResult,
     type ContributionCounts,
     type ItemRef,
     type RepositoryConfig,
@@ -40,6 +43,7 @@ import type { RepositoryReads } from "./facts.ts";
 import { httpFailure, unavailable, type ResolverFailure } from "./failures.ts";
 import { instant, MAX_COMMITS, readChangesRequestedAt, readReviewActivity } from "./items.ts";
 import { readLinkedIssues } from "./links.ts";
+import { readTestMerge, type FileAt } from "./test-merge.ts";
 import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.ts";
 
 export interface ResolverSourceOptions {
@@ -68,7 +72,7 @@ export const CONFIRMED_RESOLVER_READS = [
     "openAssignments",
     // The same list with `state=closed` — Issues R — `2026-07-23T19-36-29-346Z#1–6`
     "completedAssignments",
-    // files, pull, contents (with `ref`) — Pull requests R, Contents R — `2026-07-23T20-16-41-190Z#7`, `2026-07-23T19-41-18-911Z#3`, `2026-07-23T19-09-37-225Z#2`
+    // files, the test merge by GraphQL, contents (with `ref`) — Pull requests R, Contents R — `2026-07-23T20-16-41-190Z#7`, protocol 6.19, run 53042973456, `2026-07-23T19-09-37-225Z#2`
     "configAtHead",
     // `GET /repos/{o}/{r}/pulls/{n}/commits` — Pull requests R — `2026-09-12T06-31-36-229Z#23`
     "commitAttestations",
@@ -449,8 +453,8 @@ async function completedAssignments(
  */
 type ConfigFileChange = { readonly ok: true; readonly status: string | null } | ResolverFailure;
 
-/** GitHub's object names, and the one shape that may be spliced into a URL. */
-const COMMIT_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+/** How much of a commit's name a report prints. */
+const SHORT_SHA = 7;
 
 /**
  * Did this pull request change the configuration file, and how?
@@ -492,68 +496,29 @@ async function configFileChange(
     return unavailable(`GitHub pull request files exceeded ${String(MAX_LIST_PAGES)} pages`);
 }
 
-/**
- * The commit this pull request currently proposes.
- * The shape is checked before the value reaches a URL.
- */
-async function headShaOf(
-    { http, repository, allowance }: RepositoryReads,
-    number: number,
-): Promise<{ readonly ok: true; readonly sha: string } | ResolverFailure> {
-    const outcome = await http.request(
-        { url: `${repoPath(repository)}/pulls/${String(number)}`, method: "GET" },
-        allowance,
-    );
-    if (!outcome.ok) return httpFailure(outcome, allowance);
-    const body = jsonRecordOf(outcome.body);
-    if (body === null) return unavailable("GitHub returned malformed pull request data");
-    if (body["number"] !== number)
-        return unavailable("GitHub answered about a different pull request");
-    const sha = field(field(body, "head"), "sha");
-    return typeof sha === "string" && COMMIT_SHA.test(sha)
-        ? { ok: true, sha }
-        : unavailable("GitHub reported no usable head commit for this pull request");
+/** One copy of the file, parsed; `null` is no file, which reads as the parser's own no-file answer. */
+function parsedAt(
+    text: string | null,
+    knownCapabilities: readonly AdmittedCapability[],
+): { readonly revision: string; readonly result: ConfigResult } {
+    if (text === null) {
+        const revision = ABSENT_CONFIG_REVISION;
+        return { revision, result: parseConfig(null, { revision, knownCapabilities }) };
+    }
+    const revision = revisionOf(text);
+    return { revision, result: parseConfigDocument(text, { revision, knownCapabilities }) };
 }
 
-/**
- * What `sdk-automations.yml` would mean if this pull request were merged — a report input only.
- * A 404 is absence only where the pull request's own file list said so (D51, D122).
- */
-async function configAtHead(
-    options: ResolverSourceOptions,
-    input: unknown,
-): Promise<ResolverAnswer<ConfigAtHead>> {
-    const { http, repository, knownCapabilities, allowance } = options;
-    const number = itemNumber(input, "pullRequest");
-    if (number === null) return unavailable("configAtHead requires a valid pull request item");
+const textOf = (file: FileAt): string | null => (file.present ? file.text : null);
 
-    const change = await configFileChange(options, number);
-    if (!change.ok) return change;
-    if (change.status === null) return { ok: true, value: { touched: false } };
-    if (change.status === "removed") {
-        return {
-            ok: true,
-            value: {
-                touched: true,
-                revision: ABSENT_CONFIG_REVISION,
-                // The parser's own no-file answer, so a deleted and an absent file agree by construction.
-
-                result: parseConfig(null, {
-                    revision: ABSENT_CONFIG_REVISION,
-                    knownCapabilities,
-                }),
-            },
-        };
-    }
-
-    const head = await headShaOf(options, number);
-    if (!head.ok) return head;
-
+/** The pull request's own copy at its head commit, for when GitHub holds no test merge. */
+async function configAtCommit(
+    { http, repository, allowance }: RepositoryReads,
+    sha: string,
+): Promise<ResolverAnswer<string>> {
     const outcome = await http.request(
         {
-            url:
-                `${repoPath(repository)}/contents/${CONFIG_PATH}` +
-                `?ref=${encodeURIComponent(head.sha)}`,
+            url: `${repoPath(repository)}/contents/${CONFIG_PATH}?ref=${encodeURIComponent(sha)}`,
             method: "GET",
         },
         allowance,
@@ -567,15 +532,71 @@ async function configAtHead(
                 : "GitHub returned an unrecognized contents response",
         );
     }
+    return { ok: true, value: decoded.text };
+}
+
+/** GitHub's words for a file the pull request's list says was not at the path before. */
+const ARRIVES = ["added", "renamed", "copied"];
+
+/**
+ * What `sdk-automations.yml` would mean if this pull request were merged, and the file it was
+ * merged onto — report inputs only. A file missing from one side is absence only where the
+ * pull request's own file list said so (D51, D122); the comparison is the test merge's (D283).
+ */
+async function configAtHead(
+    options: ResolverSourceOptions,
+    input: unknown,
+): Promise<ResolverAnswer<ConfigAtHead>> {
+    const { knownCapabilities } = options;
+    const number = itemNumber(input, "pullRequest");
+    if (number === null) return unavailable("configAtHead requires a valid pull request item");
+
+    const change = await configFileChange(options, number);
+    if (!change.ok) return change;
+    if (change.status === null) return { ok: true, value: { touched: false } };
+    const removed = change.status === "removed";
+
+    const read = await readTestMerge(options, number, CONFIG_PATH);
+    if (!read.ok) return read;
+    const { merge, baseBranch, defaultBranch } = read.value;
+    const elsewhere: ConfigBefore | null =
+        baseBranch === defaultBranch
+            ? null
+            : { compared: false, why: "notDefaultBranch", branch: baseBranch };
+
+    if (merge === null) {
+        const own = removed
+            ? ({ ok: true, value: null } as const)
+            : await configAtCommit(options, read.value.headSha);
+        if (!own.ok) return own;
+        return {
+            ok: true,
+            value: {
+                touched: true,
+                ...parsedAt(own.value, knownCapabilities),
+                before: elsewhere ?? { compared: false, why: "noTestMerge" },
+            },
+        };
+    }
+
+    const { before, after } = merge;
+    if (after.present === removed || (!before.present && !ARRIVES.includes(change.status))) {
+        return unavailable(
+            "the test merge and the pull request's file list disagree about the file",
+        );
+    }
     return {
         ok: true,
         value: {
             touched: true,
-            revision: decoded.revision,
-            result: parseConfigDocument(decoded.text, {
-                revision: decoded.revision,
-                knownCapabilities,
-            }),
+            ...parsedAt(textOf(after), knownCapabilities),
+            before: elsewhere ?? {
+                compared: true,
+                branch: defaultBranch,
+                commit: merge.base.slice(0, SHORT_SHA),
+                stale: read.value.tipBlob !== (before.present ? before.blob : null),
+                result: parsedAt(textOf(before), knownCapabilities).result,
+            },
         },
     };
 }

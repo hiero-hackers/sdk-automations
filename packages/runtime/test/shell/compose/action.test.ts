@@ -274,11 +274,11 @@ describe("one run", () => {
         });
         expect(
             github.calls
-                .filter(({ path }) => path.includes("/pulls/34"))
+                .filter(({ path }) => path.includes("/pulls/34") || path === "/graphql")
                 .map(
                     ({ path, status }) => `${path.replace(/^.*\/pulls\/34/, "")} ${String(status)}`,
                 ),
-        ).toEqual([" 200", "/files 200", " 304", "/commits 200"]);
+        ).toEqual([" 200", "/files 200", "/graphql 200", "/commits 200"]);
         expect(
             store.ledger
                 .decisionsOn(REPOSITORY, { kind: "pullRequest", number: 34 })

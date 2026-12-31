@@ -44,20 +44,24 @@ const assignment = {
     meanings: ["ready"],
 };
 
+const REJECTION = {
+    ok: false,
+    errors: [{ code: "modeInvalid", message: "no", path: "mode", line: 2 }],
+};
+
 /** The shape `configAtHead` answers with when the pull request changed the file. */
 const proposed = {
     touched: true,
     revision: "sha256:abc",
     result: { ok: true, config: { mode: "observe" } },
+    before: { compared: true, branch: "main", commit: "36af1f4", stale: false, result: REJECTION },
 };
 
 const rejected = {
     touched: true,
     revision: "sha256:abc",
-    result: {
-        ok: false,
-        errors: [{ code: "modeInvalid", message: "no", path: "mode", line: 2 }],
-    },
+    result: REJECTION,
+    before: { compared: false, why: "notDefaultBranch", branch: "release/1.x" },
 };
 
 /** One answer per resolver, passed through untouched (D209). */
@@ -85,6 +89,7 @@ const VALID = [
                 ok: false,
                 errors: [{ code: "documentUnparseable", message: "no", path: null }],
             },
+            before: { compared: false, why: "noTestMerge" },
         },
     ],
 ] as const satisfies readonly (readonly [ResolverName, unknown])[];

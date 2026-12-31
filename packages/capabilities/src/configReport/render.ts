@@ -1,37 +1,25 @@
 /**
- * The comment's two bodies: what a parsed `sdk-automations.yml` would mean, and
- * why a rejected one was rejected. Pure functions over a `ConfigResult`.
+ * The comment's bodies: what a pull request's `sdk-automations.yml` would change
+ * or do, and why a rejected one was rejected. Pure functions over parsed results.
  *
  * Every string that came out of the file is rendered through `inert()`, and
  * nothing here opens a fenced code block.
  */
 
 import {
-    describeSpec,
     effectiveMode,
     inert,
     LABEL_DEFAULTS,
     writeDuration,
+    type ConfigBefore,
     type ConfigError,
     type FieldDescription,
     type MappableMeaning,
     type ConfigResult,
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core/author";
-import { ASSIGNMENT_SETTINGS } from "../assignment/settings.ts";
-import { INACTIVITY_SETTINGS } from "../inactivity/settings.ts";
-import { PR_DASHBOARD_SETTINGS } from "../prDashboard/settings.ts";
-import { TRIAGE_QUEUE_SETTINGS } from "../triageQueue/settings.ts";
-import { CONFIG_REPORT_SETTINGS } from "./settings.ts";
-
-/** Each shipped capability's field descriptions, so a duration renders with its unit. */
-export const DESCRIBED: Readonly<Record<string, Readonly<Record<string, FieldDescription>>>> = {
-    triageQueue: describeSpec(TRIAGE_QUEUE_SETTINGS),
-    prDashboard: describeSpec(PR_DASHBOARD_SETTINGS),
-    configReport: describeSpec(CONFIG_REPORT_SETTINGS),
-    inactivity: describeSpec(INACTIVITY_SETTINGS),
-    assignment: describeSpec(ASSIGNMENT_SETTINGS),
-};
+import { DESCRIBED, fileValues, standings, type Act, type Standing, type State } from "./acts.ts";
+import { compare, type Described, type Difference, type Line } from "./compare.ts";
 
 /** Two spaces a level, the indentation every example in `docs/` uses. */
 const indent = (depth: number): string => "  ".repeat(depth);
@@ -48,14 +36,34 @@ const SHORTENED = "_Report shortened to fit in a GitHub comment._";
 /** The lines as one body. Blank entries are markdown's paragraph breaks. */
 const join = (lines: readonly string[]): string => lines.join("\n");
 
-/** The body within GitHub's limit, cut on a whole character and never inside an escape. */
-function fitComment(body: string): string {
-    if (body.length <= MAX_COMMENT_CHARS) return body;
+/** `text` up to `end`, on a whole character and never inside an escape. */
+function cut(text: string, end: number): string {
+    let at = Math.max(0, Math.min(end, text.length));
+    if (text.charCodeAt(at - 1) >= 0xd800 && text.charCodeAt(at - 1) <= 0xdbff) at -= 1;
+    while (text[at - 1] === "\\") at -= 1;
+    return text.slice(0, at);
+}
+
+/** The part of a body a reader opens: its one-line label, and what it holds. */
+interface Fold {
+    readonly summary: string;
+    readonly body: string;
+}
+
+const CLOSE_FOLD = "\n\n</details>";
+
+/** The body within GitHub's limit. A fold is cut before anything above it, and always closed. */
+function fitComment(head: string, fold: Fold | null = null): string {
+    const opening = fold === null ? "" : `\n\n<details>\n<summary>${fold.summary}</summary>\n\n`;
+    const folded = fold === null ? "" : `${opening}${fold.body}${CLOSE_FOLD}`;
+    const whole = `${head}${folded}\n\n${FOOTER}`;
+    if (whole.length <= MAX_COMMENT_CHARS) return whole;
+
     const ending = `\n\n${SHORTENED}\n\n${FOOTER}`;
-    let end = MAX_COMMENT_CHARS - ending.length;
-    if (body.charCodeAt(end - 1) >= 0xd800 && body.charCodeAt(end - 1) <= 0xdbff) end -= 1;
-    while (body[end - 1] === "\\") end -= 1;
-    return `${body.slice(0, end)}${ending}`;
+    const room = MAX_COMMENT_CHARS - ending.length;
+    const left = room - head.length - opening.length - CLOSE_FOLD.length;
+    if (fold === null || left <= 0) return `${cut(head, room)}${ending}`;
+    return `${head}${opening}${cut(fold.body, left)}${CLOSE_FOLD}${ending}`;
 }
 
 /** One settings value as text. `null` is a written absence, shown as `unset`. */
@@ -70,6 +78,9 @@ function isGroup(value: unknown): value is Readonly<Record<string, unknown>> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Why a block that holds keys is off all the same (D285). */
+const LACKS_ENABLED = "written without `enabled: true`";
+
 /**
  * A resolved settings block as a nested list, recursive because blocks are. A duration
  * is HELD in hours; its description names it, and it prints in the maintainer's spelling.
@@ -82,6 +93,9 @@ function tree(
     return Object.entries(group).flatMap(([key, value]) => {
         const name = inert(key);
         const field = fields?.[key];
+        if (isGroup(value) && value["lacksEnabled"] === true) {
+            return [bullet(depth, `${name}: off, ${LACKS_ENABLED}`)];
+        }
         if (isGroup(value)) return [bullet(depth, name), ...tree(value, depth + 1, field?.fields)];
         if (Array.isArray(value)) {
             const entries = (value as readonly unknown[]).map(scalar);
@@ -122,18 +136,7 @@ function modeLine(config: RepositoryConfig, name: string): string {
 
 /** Every capability the file switched on, with its mode and what its block resolved to. */
 function capabilities(config: RepositoryConfig): readonly string[] {
-    const entries = Object.entries(config.capabilities);
-    const on = entries.filter(([, block]) => block.enabled);
-    const off = entries.filter(([, block]) => !block.enabled).map(([name]) => inert(name));
-    // A capability added to an active file goes live on merge; this line is where that shows.
-    const live = on
-        .map(([name]) => name)
-        .filter((name) => {
-            const { mode, source } = effectiveMode(config, name);
-            return mode === "active" && source === "inherited";
-        })
-        .map(inert);
-
+    const on = Object.entries(config.capabilities).filter(([, block]) => block.enabled);
     const lines = on.flatMap(([name, block]) => {
         const settings = tree(block.settings, 1, DESCRIBED[name]);
         const labels = labelsSetBy(config, block.labels ?? []);
@@ -146,15 +149,11 @@ function capabilities(config: RepositoryConfig): readonly string[] {
         "**Capabilities**",
         "",
         ...(lines.length === 0 ? [bullet(0, "none — this file enables no capability")] : lines),
-        ...(live.length === 0
-            ? []
-            : ["", `Inheriting active, so writing once this merges: ${live.join(", ")}.`]),
-        ...(off.length === 0 ? [] : ["", `Switched off: ${off.join(", ")}.`]),
     ];
 }
 
-/** One line where two enabled blocks disagree: a triage queue whose issues can still be claimed. */
-function worthChecking(config: RepositoryConfig): readonly string[] {
+/** Two enabled blocks that disagree: a triage queue whose issues can still be claimed. */
+function claimableInTriage(config: RepositoryConfig): readonly string[] {
     const triage = config.capabilities["triageQueue"];
     const assignment = config.capabilities["assignment"];
     if (triage?.enabled !== true || assignment?.enabled !== true) return [];
@@ -170,15 +169,30 @@ function worthChecking(config: RepositoryConfig): readonly string[] {
         (required.length > 0 && !required.includes("awaitingTriage"));
     if (held) return [];
     return [
-        "",
-        "**Worth checking**",
-        "",
-        bullet(
-            0,
-            "triageQueue puts a new issue in the triage queue, but assignment lets it be claimed there. " +
-                "Adding `awaitingTriage` to `capabilities.assignment.autoAssign.notClaimableWhen` holds claims until triage.",
-        ),
+        "triageQueue puts a new issue in the triage queue, but assignment lets it be claimed there. " +
+            "Adding `awaitingTriage` to `capabilities.assignment.autoAssign.notClaimableWhen` holds claims until triage.",
     ];
+}
+
+/** What a reviewer may not have meant: a block left off by a missing key, a backlog, a disagreement. */
+function worthChecking(
+    config: RepositoryConfig,
+    stood: readonly Standing[],
+    difference: Difference | null,
+): readonly string[] {
+    const lacking = stood
+        .flatMap((standing) => standing.lacking)
+        .map((key) => `\`${key}\` is ${LACKS_ENABLED}, so it is off.`);
+    const backlog =
+        difference?.startsWriting === true && config.since === undefined
+            ? [
+                  "Something starts writing and the file states no `since`, so the first sweep acts on everything " +
+                      "already open. A `since` date leaves older pull requests alone and starts every idle clock that day.",
+              ]
+            : [];
+    const notes = [...lacking, ...backlog, ...claimableInTriage(config)];
+    if (notes.length === 0) return [];
+    return ["", "**Worth checking**", "", ...notes.map((note) => bullet(0, note))];
 }
 
 /** The `mappings:` section, family by family; a parsed document always carries the labels (D203). */
@@ -219,26 +233,170 @@ function since(config: RepositoryConfig): readonly string[] {
     ];
 }
 
-/** What the App would read from this file, if it merged. */
-export function renderConfiguration(revision: string, config: RepositoryConfig): string {
-    return fitComment(
-        join([
-            TITLE,
-            "",
-            `The file at \`${revision}\` parses. This is what the App would read from it.`,
-            "",
-            `**Mode** — ${config.mode}, the most any capability may do`,
-            "",
-            ...since(config),
-            ...capabilities(config),
-            ...worthChecking(config),
-            "",
-            ...mappings(config),
-            ...principals(config),
-            "",
-            FOOTER,
-        ]),
+const REHEARSED = " _(rehearsed, nothing written)_";
+
+const STATE_WORD: Readonly<Record<State, string>> = {
+    writing: "writing",
+    rehearsing: "rehearsing",
+    off: "off",
+};
+
+/** One sentence with the key that switches it on; a rehearsed one says so. */
+const actLine = (act: Act, written: boolean): string =>
+    bullet(0, `${act.text} — \`${act.key}\`${written ? "" : REHEARSED}`);
+
+/** A capability whose state moves, with where it came from or where it lands. */
+function stateLine(line: Extract<Line, { kind: "state" }>): string {
+    const rose = line.to !== "off" && line.from !== "writing";
+    const other = rose
+        ? `It was ${STATE_WORD[line.from]}.`
+        : line.to === "off"
+          ? "It will be off."
+          : "It rehearses instead.";
+    const moved = rose ? `starts ${STATE_WORD[line.to]}` : `stops ${STATE_WORD[line.from]}`;
+    return bullet(0, `${inert(line.name)} ${moved}. ${other}`);
+}
+
+/** One line under Starts, Changes or Stops; a changed sentence carries the one it replaces. */
+function differenceLine(line: Line): readonly string[] {
+    if (line.kind === "state") return [stateLine(line)];
+    if (line.kind === "value") {
+        const moved = line.worded ? "reworded" : `${line.from} → ${line.to}`;
+        return [bullet(0, `\`${line.key}\`: ${moved}${line.written ? "" : REHEARSED}`)];
+    }
+    const sentence = actLine(line.act, line.written);
+    return line.was === undefined ? [sentence] : [sentence, bullet(1, `was: ${line.was}`)];
+}
+
+function differenceSection(name: string, lines: readonly Line[]): readonly string[] {
+    if (lines.length === 0) return ["", `**${name}** — nothing.`];
+    return ["", `**${name}**`, "", ...lines.flatMap(differenceLine)];
+}
+
+/** A close or a release a reviewer should not have to find in a list. */
+const HEADS_UP: Readonly<Record<NonNullable<Difference["graver"]>, string>> = {
+    begins: "**After this merges the Action closes pull requests or unassigns people where it does not today.**",
+    moves: "**After this merges the Action closes pull requests or unassigns people on a different clock.**",
+};
+
+/** What the pull request starts, changes and stops, the gravest line first. */
+function changed(difference: Difference): readonly string[] {
+    const { starts, changes, stops, graver } = difference;
+    if (starts.length + changes.length + stops.length === 0) {
+        return ["", "Nothing the Action does would change."];
+    }
+    return [
+        ...(graver === null ? [] : ["", HEADS_UP[graver]]),
+        ...differenceSection("Starts", starts),
+        ...differenceSection("Changes", changes),
+        ...differenceSection("Stops", stops),
+    ];
+}
+
+/** Every sentence of every capability that is on, a close or a release first. */
+function everyAct(stood: readonly Standing[]): readonly string[] {
+    const on = stood.filter((standing) => standing.state !== "off");
+    const told = on.flatMap((standing) =>
+        standing.acts.map((act) => ({ act, written: standing.state === "writing" })),
     );
+    const grave = told.filter(({ act }) => act.destructive);
+    const rest = told.filter(({ act }) => !act.destructive);
+    return [...grave, ...rest].map(({ act, written }) => actLine(act, written));
+}
+
+/** Each capability the file writes a block for: writing, rehearsing or off, and the reason. */
+function onceMerged(stood: readonly Standing[]): readonly string[] {
+    if (stood.length === 0) return [];
+    return [
+        "",
+        "**Once merged**",
+        "",
+        "| Capability | State | Why |",
+        "|---|---|---|",
+        ...stood.map(
+            ({ name, state, why }) => `| ${inert(name)} | ${STATE_WORD[state]} | ${why} |`,
+        ),
+    ];
+}
+
+const describe = (config: RepositoryConfig): Described => ({
+    standings: standings(config),
+    values: fileValues(config),
+});
+
+/**
+ * The file a comparison is made against, or `null` where there is none to make.
+ * A rejected one runs nothing, and its values are left out so none reads as added.
+ */
+function earlier(before: ConfigBefore, after: Described): Described | null {
+    if (!before.compared) return null;
+    return before.result.ok
+        ? describe(before.result.config)
+        : { standings: [], values: after.values };
+}
+
+/** The opening paragraph: what was read, and what it was compared with or why with nothing. */
+function opening(revision: string, before: ConfigBefore): string {
+    const parses = `The file at \`${revision}\` parses.`;
+    if (!before.compared) {
+        return before.why === "noTestMerge"
+            ? `${parses} This branch does not merge cleanly yet, so this describes its own copy of the file and cannot say what would change.`
+            : `${parses} This pull request targets ${inert(before.branch)}, and the file is read on the default branch, ` +
+                  "so merging it changes nothing the Action does. This describes its own copy of the file.";
+    }
+    const base = `${inert(before.branch)} at \`${before.commit}\``;
+    const against = before.result.ok
+        ? `Compared with the file on ${base}.`
+        : `The file on ${base} is rejected, so nothing runs today and everything here would start.`;
+    const stale = before.stale
+        ? ` ${inert(before.branch)} has changed the file since, and this compares with the older one until this branch gets a new commit.`
+        : "";
+    return `${parses} ${against}${stale}`;
+}
+
+/** The whole file as the Action would read it: what a reader opens the fold for. */
+function wholeFile(config: RepositoryConfig, told: readonly string[]): string {
+    return join([
+        ...(told.length === 0 ? [] : ["**What it does**", "", ...told, ""]),
+        `**Mode** — ${config.mode}, the most any capability may do`,
+        "",
+        ...since(config),
+        ...capabilities(config),
+        "",
+        ...mappings(config),
+        ...principals(config),
+    ]);
+}
+
+/** What merging this file would change, or do where there is nothing to compare it with. */
+export function renderConfiguration(
+    revision: string,
+    config: RepositoryConfig,
+    before: ConfigBefore,
+): string {
+    const after = describe(config);
+    const stood = after.standings;
+    const was = earlier(before, after);
+    const difference = was === null ? null : compare(was, after);
+    const told = everyAct(stood);
+    const does = told.length === 0 ? [] : ["", "**What it does**", "", ...told];
+
+    const head = join([
+        TITLE,
+        "",
+        opening(revision, before),
+        ...(difference === null ? does : changed(difference)),
+        ...worthChecking(config, stood, difference),
+        ...onceMerged(stood),
+    ]);
+    const unchanged =
+        difference === null || difference.unchanged === 0
+            ? ""
+            : ` — ${String(difference.unchanged)} unchanged`;
+    return fitComment(head, {
+        summary: `Everything this file does${unchanged}`,
+        body: wholeFile(config, difference === null ? [] : told),
+    });
 }
 
 const lastSegment = (path: string): string => path.slice(path.lastIndexOf(".") + 1);
@@ -314,15 +472,13 @@ export function renderRejection(revision: string, errors: readonly ConfigError[]
             "",
             ...(omitted === 0 ? [] : [bullet(0, `${String(omitted)} more errors not shown`), ""]),
             ...lines,
-            "",
-            FOOTER,
         ]),
     );
 }
 
 /** The body for whichever half of the result came back. */
-export function renderReport(revision: string, result: ConfigResult): string {
+export function renderReport(revision: string, result: ConfigResult, before: ConfigBefore): string {
     return result.ok
-        ? renderConfiguration(revision, result.config)
+        ? renderConfiguration(revision, result.config, before)
         : renderRejection(revision, result.errors);
 }
