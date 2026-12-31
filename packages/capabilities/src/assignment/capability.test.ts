@@ -796,7 +796,11 @@ const TIERS = {
 
 /** The gate on at 2, 3 and 3 over all four tiers; a test states only what it changes. */
 function gated(
-    numbers: Readonly<Record<string, number>> = { beginner: 2, intermediate: 3, advanced: 3 },
+    numbers: Readonly<Record<string, number | boolean>> = {
+        beginner: 2,
+        intermediate: 3,
+        advanced: 3,
+    },
     skills: Readonly<Record<string, string>> = TIERS,
     autoAssign: Readonly<Record<string, unknown>> = {},
 ) {
@@ -965,6 +969,27 @@ describe("the skill gate", () => {
         );
         expect(noticeOf(some.intents).body).toContain(
             "Issues at the <skill:beginner> tier are open to you.",
+        );
+    });
+
+    it("links the tier open to the commenter while linkOpenIssues is on", async () => {
+        const linking = { intermediate: 3, linkOpenIssues: true };
+        const start =
+            "Hi @alice, this issue is at the <skill:intermediate> tier, which opens here after 3 completed <skill:beginner> issues. You have completed 0 so far. You can claim one of the ";
+        const text = "open, unassigned <skill:beginner> issues</issues>.";
+
+        const plain = await run(claimAt("intermediate"), {}, gated(linking));
+        expect(noticeOf(plain.intents).body).toBe(`${start}<issues:beginner;any=;none=>${text}`);
+
+        // The search is the block's own claimability, by name: any of one list, none of the other.
+        const guarded = gated(linking, TIERS, {
+            claimableOnlyWhen: ["ready", "inProgress"],
+            notClaimableWhen: ["blocked"],
+        });
+        const ready = comment("assign", "alice", { meaning: "ready", skills: ["intermediate"] });
+        const refused = await run(ready, {}, guarded);
+        expect(noticeOf(refused.intents).body).toBe(
+            `${start}<issues:beginner;any=ready,inProgress;none=blocked>${text}`,
         );
     });
 

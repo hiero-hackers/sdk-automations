@@ -1,6 +1,6 @@
 /** The settings assignment reads beside its `enabled`: one block per command. */
 
-import { block, count, meanings, spec } from "@hiero-hackers/automation-core/author";
+import { block, count, flag, meanings, spec } from "@hiero-hackers/automation-core/author";
 
 export const ASSIGNMENT_SETTINGS = spec({
     autoAssign: block(
@@ -31,6 +31,10 @@ export const ASSIGNMENT_SETTINGS = spec({
                     advanced: count({
                         default: 0,
                         doc: "Completed issues of the mapped tier below that open an advanced issue; 0 leaves it open",
+                    }),
+                    linkOpenIssues: flag({
+                        default: false,
+                        doc: "Link the refusal to this repository's open, unassigned, claimable issues at the tier the commenter can claim",
                     }),
                 },
                 {

@@ -21,7 +21,7 @@ banners. Then exactly four sections, in this order.
    **Every value a rendered comment interpolates must be traceable to a field on `CapabilityView`
    or on the facts.** The view carries mapped NAMES and no spellings (`packages/capabilities/authoring.md` §3.2), so a comment
    names a command with `commandWord("working")`, or a skill tier with `skillWord("beginner")`, and
-   the platform spells it (D254, D273); an example
+   the platform spells it (D254, D273); a link to open issues is `openIssuesLink()` (D274); an example
    shows the spelling its own config maps, and no sentence hard-codes `/working`; a mention the
    platform prepends cannot be placed mid-sentence; repository text arrives through `inert()`, so a
    configured address prints as text rather than as a link. Voice: greet by name, name the reason,

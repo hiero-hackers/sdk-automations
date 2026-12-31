@@ -155,10 +155,13 @@ async function onAssign(facts: Facts, view: View, platform: Platform, login: str
     if (autoAssign.skillGate.enabled) {
         const short = await closedTier(facts, view, platform, login, autoAssign.skillGate);
         if (short !== null) {
+            const browse = autoAssign.skillGate.linkOpenIssues
+                ? { anyOf: autoAssign.claimableOnlyWhen, noneOf: autoAssign.notClaimableWhen }
+                : null;
             return [
                 refusal(platform, {
                     login,
-                    body: tierNotOpen(login, short),
+                    body: tierNotOpen(login, short, browse),
                     explain: "Told the commenter the issue's skill tier is not open to them yet.",
                 }),
             ];

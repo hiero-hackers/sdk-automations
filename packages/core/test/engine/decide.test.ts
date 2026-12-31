@@ -15,6 +15,7 @@ import {
     spec,
     deriveManagedMarker,
     commandWord,
+    openIssuesLink,
     skillWord,
     intentFactory,
     deriveIdempotencyKey,
@@ -1608,6 +1609,21 @@ describe("a command named in a body is spelt as the repository maps it", () => {
             expect(
                 await bodyOf(operation, { assign: "/claim" }, skills, { topic: "alice", body }),
             ).toBe("The `skill: beginner` tier opens with `/claim`.");
+        },
+    );
+
+    it.each(["assign", "unassign", "postManagedComment"] as const)(
+        "and an issue search as a link, its text spelt first (D274), in the body %s carries",
+        async (operation) => {
+            const search = { skill: "beginner", anyOf: [], noneOf: [] } as const;
+            const text = `open ${skillWord("beginner")} issues`;
+            const body = `Claim one of the ${openIssuesLink(text, search)}.`;
+            const skills = { beginner: "skill: beginner" };
+            const { owner, repo } = webhookIssue().repository;
+
+            expect(await bodyOf(operation, {}, skills, { topic: "alice", body })).toBe(
+                `Claim one of the [open \`skill: beginner\` issues](https://github.com/${owner}/${repo}/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22skill%3A%20beginner%22).`,
+            );
         },
     );
 });

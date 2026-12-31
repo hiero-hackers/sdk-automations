@@ -73,7 +73,7 @@ export type { ConfigError, ConfigResult } from "../config/results.ts";
 export { MIN_GRACE_HOURS, MIN_REAP_HOURS } from "../safety/destructive.ts";
 export type { ClaimedFacts } from "../safety/world.ts";
 export type { DestructiveGrace } from "../intents/intent.ts";
-export { commandWord, skillWord } from "../intents/managed.ts";
+export { commandWord, openIssuesLink, skillWord, type IssueSearch } from "../intents/managed.ts";
 export {
     UNREAD,
     type AssigneeClock,

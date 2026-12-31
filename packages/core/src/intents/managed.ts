@@ -5,8 +5,21 @@
  */
 
 import { createHash } from "node:crypto";
-import { MANAGED_COMMENT_KINDS, type ItemRef, type ManagedCommentKind } from "../catalogue.ts";
-import { COMMANDS, SKILL_TIERS, type Command, type Skill } from "../config/schema.ts";
+import {
+    MANAGED_COMMENT_KINDS,
+    type ItemRef,
+    type ManagedCommentKind,
+    type RepositoryRef,
+} from "../catalogue.ts";
+import {
+    COMMANDS,
+    MAPPABLE_MEANINGS,
+    SKILL_TIERS,
+    type Command,
+    type MappableMeaning,
+    type Mappings,
+    type Skill,
+} from "../config/schema.ts";
 
 // ─── Shape and bounds ────────────────────────────────────────────────
 
@@ -364,4 +377,80 @@ export function spellSkills(
         const label = spelling !== undefined && QUOTABLE.test(spelling) ? spelling : skill;
         return `\`${label}\``;
     });
+}
+
+// ─── Linking to open issues ──────────────────────────────────────────
+
+/** The open, unassigned issues a link shows: one tier, any of some meanings, none of others. */
+export interface IssueSearch {
+    readonly skill: Skill;
+    readonly anyOf: readonly MappableMeaning[];
+    readonly noneOf: readonly MappableMeaning[];
+}
+
+/** `text` as a link to this repository's open, unassigned issues, the search given by NAME (D274). */
+export const openIssuesLink = (text: string, { skill, anyOf, noneOf }: IssueSearch): string =>
+    `<issues:${skill};any=${anyOf.join(",")};none=${noneOf.join(",")}>${text}</issues>`;
+
+const NAMES = `(?:${MAPPABLE_MEANINGS.join("|")}|,)*`;
+const ISSUES_LINK = new RegExp(
+    `<issues:(${SKILL_TIERS.join("|")});any=(${NAMES});none=(${NAMES})>(.*?)</issues>`,
+    "gs",
+);
+
+const GITHUB_WEB_ORIGIN = "https://github.com";
+
+/** A label a search qualifier holds whole: one line, no double quote. */
+const SEARCHABLE = /^[^"\r\n]+$/u;
+
+const namesIn = (list: string): readonly MappableMeaning[] =>
+    list.split(",").filter((name) => name !== "") as MappableMeaning[];
+
+/** A name's label as a search holds it, or `null`: unmapped, or one a qualifier cannot quote. */
+function searchLabel(spelling: string | undefined): string | null {
+    const label = spelling?.trim() ?? "";
+    return SEARCHABLE.test(label) ? label : null;
+}
+
+const held = (labels: (string | null)[]): labels is string[] => !labels.includes(null);
+
+const quoted = (labels: readonly string[]): string => labels.map((label) => `"${label}"`).join(",");
+
+/** The search as GitHub reads it, or `null` when a name has no label a search can hold. */
+function queryOf(
+    { skill, anyOf, noneOf }: IssueSearch,
+    { labels, skills }: Pick<Mappings, "labels" | "skills">,
+): string | null {
+    const tier = [searchLabel(skills[skill])];
+    const any = anyOf.map((name) => searchLabel(labels[name]));
+    const none = noneOf.map((name) => searchLabel(labels[name]));
+    if (!held(tier) || !held(any) || !held(none)) return null;
+    return [
+        "is:issue is:open no:assignee",
+        `label:${quoted(tier)}`,
+        ...(any.length === 0 ? [] : [`label:${quoted(any)}`]),
+        ...none.map((label) => `-label:${quoted([label])}`),
+    ].join(" ");
+}
+
+/** A markdown link target cannot hold a bare parenthesis. */
+const encoded = (query: string): string =>
+    encodeURIComponent(query).replace(/\(/g, "%28").replace(/\)/g, "%29");
+
+/**
+ * The one place a search by NAME becomes a link (D274). A name with no label a search can
+ * hold leaves the text unlinked, so a link never shows more than the names asked for.
+ */
+export function linkIssues(
+    body: string,
+    repository: RepositoryRef,
+    mappings: Pick<Mappings, "labels" | "skills">,
+): string {
+    const linked = (_placed: string, skill: Skill, any: string, none: string, text: string) => {
+        const query = queryOf({ skill, anyOf: namesIn(any), noneOf: namesIn(none) }, mappings);
+        if (query === null) return text;
+        const { owner, repo } = repository;
+        return `[${text}](${GITHUB_WEB_ORIGIN}/${owner}/${repo}/issues?q=${encoded(query)})`;
+    };
+    return body.replace(ISSUES_LINK, linked);
 }

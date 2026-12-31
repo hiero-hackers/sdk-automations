@@ -56,6 +56,13 @@ hardest tier open to them now:
 > `skill: beginner` issues. You have completed 1 so far. Issues at the `skill: beginner` tier are
 > open to you.
 
+The same refusal with `linkOpenIssues` on — the last sentence links to the issues the commenter
+can claim:
+
+> Hi @alice, this issue is at the `skill: intermediate` tier, which opens here after 3 completed
+> `skill: beginner` issues. You have completed 1 so far. You can claim one of the open, unassigned
+> `skill: beginner` issues (a link to this repository's issue search).
+
 Released, nobody else assigned, with the `autoAssign` block on:
 
 > @alice claimed this issue and has since been unassigned at their request. You can request
@@ -67,7 +74,8 @@ Released, someone else still assigned or `autoAssign` off:
 
 A sentence names a command with `commandWord()` and the platform spells it as this repository
 maps it (D254): mapped to `/release`, the first example reads "comment `/release`". A skill tier is
-placed with `skillWord()` and printed as its label (D273). The view still carries mapped names only
+placed with `skillWord()` and printed as its label (D273), and a search with `openIssuesLink()`,
+which the platform builds (D274). The view still carries mapped names only
 (`packages/capabilities/authoring.md` §3.2), and a meaning is named, never its label.
 
 ## What the config looks like
@@ -143,6 +151,7 @@ capabilities:
                 beginner: 2 # completed goodFirstIssue issues that open a beginner issue
                 intermediate: 3 # completed beginner issues
                 advanced: 3 # completed intermediate issues; 0, the default, leaves a tier open
+                linkOpenIssues: true # the refusal links to open, unassigned issues the commenter can claim
 
 mappings:
     skills:
@@ -159,6 +168,10 @@ below is open. A completion is an issue in this repository that closed as comple
 commenter assigned, counted once, at the hardest tier it carries (D272). One completion at the
 issue's tier or above opens it whatever the number. An issue with no skill label is not gated, and
 one with two is the harder tier's.
+
+`linkOpenIssues` searches this repository's issues for the open, unassigned ones carrying the open
+tier's label, any `claimableOnlyWhen` label and no `notClaimableWhen` label (D274). No issue is
+read. A name with no label a search can hold leaves the sentence unlinked.
 
 A command counts only as the first word of a line, outside a code block — fenced, or indented four
 spaces or a tab — in a newly created comment. The cap counts open issues in this repository the commenter is assigned to (D57).
@@ -300,6 +313,8 @@ Each built row names the test that proves it, as file › title; `·` separates 
 | The tier below is unmapped | the nearest mapped tier below is counted | `capability.test.ts` › counts the nearest mapped tier below when the one between is unmapped |
 | Refused at the gate with nothing completed | the notice names the hardest tier open to the commenter, not only the one below | `capability.test.ts` › names the hardest tier open to the commenter, not only the one below |
 | A tier the notice names | printed as the repository's label; an unmapped tier, or a label a code span cannot hold, keeps its name (D273) | `managed.test.ts` › spellSkills |
+| `linkOpenIssues` on | the refusal's last sentence places a search for the open tier, by the block's own claimability; off, no link is placed | `capability.test.ts` › links the tier open to the commenter while linkOpenIssues is on |
+| The link the platform builds | open, unassigned, the tier's label, any-of in one qualifier, each excluded label; a name with no searchable label leaves the text unlinked (D274) | `managed.test.ts` › linkIssues |
 | Completions nobody could read | an operator skip, never an assignment (unknown ≠ enough) | `capability.test.ts` › Completions nobody could read · `item-resolvers.test.ts` › gives up rather than answering a closed list longer than the walk |
 | A blocked issue at a gated tier | the deny notice; completions are asked only of a claimable issue | `capability.test.ts` › asks for completions only once the issue is claimable |
 | `skillGate` off, or on with no tier mapped | off: nothing gated, nothing asked; unmapped: every comment is an operator skip naming the dotted path | `capability.test.ts` › does nothing, and asks nothing, while skillGate is off · skips with the dotted path when the gate is on and no tier is mapped |

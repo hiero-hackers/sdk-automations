@@ -23,9 +23,11 @@ import {
     commandWord,
     inert,
     deriveManagedMarker,
+    linkIssues,
     managedCommentOf,
     managedMarkerPayload,
     matchesManagedComment,
+    openIssuesLink,
     parseManagedMarker,
     skillWord,
     spellCommands,
@@ -514,5 +516,126 @@ describe("spellSkills", () => {
 
         expect(spellSkills(quoted, skills)).toBe(quoted);
         expect(quoted).not.toContain(skillWord("beginner"));
+    });
+});
+
+/** The one place a search by NAME becomes a link: the same boundary (D274). */
+describe("linkIssues", () => {
+    const repository = { owner: "hiero", repo: "sdk" };
+    const mappings = {
+        labels: {
+            ready: "status: ready for dev",
+            needsReview: "needs review",
+            blocked: "status: blocked",
+        },
+        skills: { beginner: "skill: beginner" },
+    };
+    const SEARCH =
+        "https://github.com/hiero/sdk/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20";
+    const TIER = "label%3A%22skill%3A%20beginner%22";
+    const atTier = { skill: "beginner", anyOf: [], noneOf: [] } as const;
+    const sentence = `Claim one of the ${openIssuesLink("open issues", atTier)}.`;
+
+    it("leaves a body that places no link exactly as it was", () => {
+        expect(linkIssues("plain body", repository, mappings)).toBe("plain body");
+    });
+
+    it("links the text to the repository's open, unassigned issues at the tier", () => {
+        expect(linkIssues(sentence, repository, mappings)).toBe(
+            `Claim one of the [open issues](${SEARCH}${TIER}).`,
+        );
+    });
+
+    it("asks for any one of some meanings in one qualifier, and excludes each of the others", () => {
+        const search = {
+            skill: "beginner",
+            anyOf: ["ready", "needsReview"],
+            noneOf: ["blocked", "needsReview"],
+        } as const;
+
+        expect(linkIssues(openIssuesLink("these", search), repository, mappings)).toBe(
+            `[these](${SEARCH}${TIER}%20label%3A%22status%3A%20ready%20for%20dev%22%2C%22needs%20review%22%20-label%3A%22status%3A%20blocked%22%20-label%3A%22needs%20review%22)`,
+        );
+    });
+
+    it("links every search a body places, each around its own text", () => {
+        const two = `${openIssuesLink("one", atTier)} and ${openIssuesLink("two", atTier)}`;
+
+        expect(linkIssues(two, repository, mappings)).toBe(
+            `[one](${SEARCH}${TIER}) and [two](${SEARCH}${TIER})`,
+        );
+    });
+
+    it("links text that spans lines", () => {
+        expect(linkIssues(openIssuesLink("open\nissues", atTier), repository, mappings)).toBe(
+            `[open\nissues](${SEARCH}${TIER})`,
+        );
+    });
+
+    it("leaves the text unlinked when the tier has no label", () => {
+        expect(linkIssues(sentence, repository, { ...mappings, skills: {} })).toBe(
+            "Claim one of the open issues.",
+        );
+    });
+
+    /** A search missing a name would show more issues than the capability asked for. */
+    it.each(["anyOf", "noneOf"] as const)(
+        "leaves the text unlinked when a meaning in %s has no label",
+        (side) => {
+            const search = { ...atTier, [side]: ["ready", "awaitingTriage"] };
+
+            expect(linkIssues(openIssuesLink("these", search), repository, mappings)).toBe("these");
+        },
+    );
+
+    /** A label that would end the quoted qualifier early would search for something else. */
+    it.each(['say "hi"', "a\nb", "a\rb", "   "])(
+        "leaves the text unlinked when the tier's label is the unsearchable %j",
+        (label) => {
+            const skills = { beginner: label };
+
+            expect(linkIssues(sentence, repository, { ...mappings, skills })).toBe(
+                "Claim one of the open issues.",
+            );
+        },
+    );
+
+    it("leaves the text unlinked when a meaning's label is unsearchable", () => {
+        const labels = { ...mappings.labels, blocked: 'on "hold"' };
+        const search = { ...atTier, noneOf: ["blocked"] } as const;
+
+        expect(
+            linkIssues(openIssuesLink("these", search), repository, { ...mappings, labels }),
+        ).toBe("these");
+    });
+
+    it("encodes a parenthesis, which would end the link's target early", () => {
+        const skills = { beginner: "skill (easy)" };
+
+        expect(linkIssues(sentence, repository, { ...mappings, skills })).toBe(
+            `Claim one of the [open issues](${SEARCH}label%3A%22skill%20%28easy%29%22).`,
+        );
+    });
+
+    it("searches for a padded mapping's label without its padding", () => {
+        const skills = { beginner: " skill: beginner " };
+
+        expect(linkIssues(sentence, repository, { ...mappings, skills })).toBe(
+            `Claim one of the [open issues](${SEARCH}${TIER}).`,
+        );
+    });
+
+    it("leaves a search outside the vocabulary alone", () => {
+        const strangers =
+            "<issues:expert;any=;none=>a</issues> <issues:beginner;any=soon;none=>b</issues>";
+
+        expect(linkIssues(strangers, repository, mappings)).toBe(strangers);
+    });
+
+    it("cannot be forged by quoted text, which `inert()` has escaped", () => {
+        const quoted = inert(openIssuesLink("open issues", atTier));
+
+        expect(linkIssues(quoted, repository, mappings)).toBe(quoted);
+        expect(quoted).not.toContain(openIssuesLink("open issues", atTier));
     });
 });

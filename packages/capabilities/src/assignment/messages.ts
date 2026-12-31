@@ -4,7 +4,9 @@ import {
     commandWord,
     inert,
     mentions,
+    openIssuesLink,
     skillWord,
+    type IssueSearch,
     type MappableMeaning,
 } from "@hiero-hackers/automation-core/author";
 import type { TierProgress } from "./gate.ts";
@@ -61,11 +63,22 @@ export function atCap(login: string, held: number, limit: number, canRelease: bo
     return `Hi ${mentions([login])}, you already have ${assignments}, and this repository's limit is ${String(limit)}. Try again when you are below the limit.${release}`;
 }
 
+/** The gate's last sentence: the tier open to the commenter, linked to its issues when `browse` is given. */
+function openNow(open: IssueSearch["skill"], browse: Omit<IssueSearch, "skill"> | null): string {
+    if (browse === null) return `Issues at the ${skillWord(open)} tier are open to you.`;
+    const issues = `open, unassigned ${skillWord(open)} issues`;
+    return `You can claim one of the ${openIssuesLink(issues, { skill: open, ...browse })}.`;
+}
+
 /** A claim refused by the skill gate: the tier, what opens it, how far along, and what is open now. */
-export function tierNotOpen(login: string, progress: TierProgress): string {
+export function tierNotOpen(
+    login: string,
+    progress: TierProgress,
+    browse: Omit<IssueSearch, "skill"> | null,
+): string {
     const { tier, below, needed, done, open } = progress;
     const issues = needed === 1 ? "issue" : "issues";
-    return `Hi ${mentions([login])}, this issue is at the ${skillWord(tier)} tier, which opens here after ${String(needed)} completed ${skillWord(below)} ${issues}. You have completed ${String(done)} so far. Issues at the ${skillWord(open)} tier are open to you.`;
+    return `Hi ${mentions([login])}, this issue is at the ${skillWord(tier)} tier, which opens here after ${String(needed)} completed ${skillWord(below)} ${issues}. You have completed ${String(done)} so far. ${openNow(open, browse)}`;
 }
 
 /** Rewrites the claim notice in place, so it tells the whole story: claimed, then released. */

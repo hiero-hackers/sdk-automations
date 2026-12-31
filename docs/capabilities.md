@@ -117,6 +117,7 @@ autoAssign: # off until enabled — Assign a commenter who uses this repository'
     beginner: 0 # default — Completed issues of the mapped tier below that open a beginner issue; 0 leaves it open
     intermediate: 0 # default — Completed issues of the mapped tier below that open an intermediate issue; 0 leaves it open
     advanced: 0 # default — Completed issues of the mapped tier below that open an advanced issue; 0 leaves it open
+    linkOpenIssues: false # default — Link the refusal to this repository's open, unassigned, claimable issues at the tier the commenter can claim
 unassign: # off until enabled — Release the commenter's own assignment when they use this repository's unassign command — needs mappings.commands.unassign
   enabled: true
 ```
