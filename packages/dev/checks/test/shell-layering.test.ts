@@ -1,5 +1,5 @@
 /**
- * Two rules the shell's shape carries (D172, D212): only the applier's table names
+ * Two rules the shell's shape carries (D212, D265): only the summary's renderer names
  * the fold's five states, and only the shared box calls the applier. Read as text,
  * like every check about another package (D85). One invariant per file (D89).
  */
@@ -20,13 +20,10 @@ interface Source {
     readonly text: string;
 }
 
-/** The five the fold hands the applier, as a case names one. */
+/** The five the fold answers, as a case names one. */
 const STATES = ["neverStarted", "resumable", "open", "settled", "inconsistent"] as const;
 
-/** Where the five become one row each. */
-const TABLE = `${SHELL}/apply/actions.ts`;
-
-/** The one other file that may spell a state: it renders one to a reader, and acts on none. */
+/** The one file that may spell a state: it renders one to a reader, and acts on none. */
 const RENDERER = `${SHELL}/observe/standing.ts`;
 
 /** Which of the five a file spells as a value; a word in prose is not one. */
@@ -34,10 +31,10 @@ function statesNamedIn({ text }: Source): string[] {
     return STATES.filter((state) => text.includes(`"${state}"`));
 }
 
-/** The files that spell a state and are neither the table nor the renderer. */
+/** The files that spell a state and are not the renderer. */
 function statesNamedElsewhere(sources: readonly Source[]): string[] {
     return sources
-        .filter(({ path }) => path !== TABLE && path !== RENDERER)
+        .filter(({ path }) => path !== RENDERER)
         .filter((source) => statesNamedIn(source).length > 0)
         .map(({ path }) => path)
         .sort();
@@ -64,18 +61,18 @@ function shellSources(): Source[] {
 describe("one file names the fold's five states", () => {
     const sources = shellSources();
 
-    it("names all five in the applier's table", () => {
-        const table = sources.find(({ path }) => path === TABLE);
-        expect(statesNamedIn(table!)).toEqual([...STATES]);
+    it("names all five in the summary's renderer", () => {
+        const renderer = sources.find(({ path }) => path === RENDERER);
+        expect(statesNamedIn(renderer!)).toEqual([...STATES]);
     });
 
-    it("names none of them anywhere else that acts on one", () => {
+    it("names none of them anywhere that could act on one", () => {
         expect(statesNamedElsewhere(sources)).toEqual([]);
     });
 
-    it("catches a state named outside the table", () => {
+    it("catches a state named outside the renderer", () => {
         const elsewhere = {
-            path: `${SHELL}/inbound/deliveries.ts`,
+            path: `${SHELL}/apply/apply.ts`,
             text: 'if (state.kind === "resumable") return;',
         };
         expect(statesNamedElsewhere([elsewhere])).toEqual([elsewhere.path]);

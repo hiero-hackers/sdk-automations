@@ -72,8 +72,6 @@ Every issue carries exactly one difficulty label. Start at `good first issue`:
   departure sets it, one line above the assertion.
 - **"Exhaustive" names its dimensions.** Property tests run on fixed seeds, and a fault test
   asserts that the fault it asked for fired.
-- **Journal rows are pinned as bytes** in `packages/runtime/test/shell/effects.test.ts`. A new
-  operation adds a row pin.
 - **Coverage and mutation are gates.** CI runs the suite on Node 24 and 26.
 - **The checks read the working tree, not the index** (D144).
 

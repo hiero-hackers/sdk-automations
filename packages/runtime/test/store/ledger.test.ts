@@ -66,7 +66,7 @@ const decision = (over: Partial<Decision> = {}): Decision => ({
 });
 
 describe("the facts an effect accumulates", () => {
-    it("reads back every field, in the order appended, and folds them", () => {
+    it("reads back every field, in the order appended", () => {
         const store = new Store();
         const landed = closed("landed", "2026-09-12T09:00:01.000Z", { code: null });
 
@@ -75,12 +75,6 @@ describe("the facts an effect accumulates", () => {
 
         expect(store.ledger.factsOf("effect-a")).toEqual([fact(), landed]);
         expect(store.ledger.factsOf("effect-b")).toEqual([]);
-        expect(store.ledger.stateOf("effect-a", 1)).toEqual({
-            kind: "settled",
-            how: "landed",
-            seq: 1,
-        });
-        expect(store.ledger.stateOf("effect-b", 1)).toEqual({ kind: "neverStarted" });
     });
 
     it("refuses a fact whose instant or key it could not order or find", () => {

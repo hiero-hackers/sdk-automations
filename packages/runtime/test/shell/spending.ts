@@ -77,5 +77,10 @@ export function spending(caps: Partial<Record<Lane, number>> = {}): Spending {
             spent.mutations = 0;
             if (this.refusing === "mutations") this.refusing = null;
         },
+        mutationsLeft(): number | null {
+            if (this.refusing === "mutations") return 0;
+            const cap = caps.mutations;
+            return cap === undefined ? null : Math.max(0, cap - spent.mutations);
+        },
     };
 }

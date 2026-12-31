@@ -9,11 +9,10 @@ export default tseslint.config(
             "**/coverage/**",
             ".claude/worktrees/**",
             "pnpm-lock.yaml",
-            // Never-tracked local-only trees. CI never sees them, so
-            // linting them made `pnpm lint` disagree with CI on exactly
+            // A never-tracked local-only tree. CI never sees it, so
+            // linting it made `pnpm lint` disagree with CI on exactly
             // the machines that do the work (D95).
             "packages/dev/lab/harness/**",
-            "packages/runtime/data/**",
         ],
     },
     ...tseslint.configs.recommended,

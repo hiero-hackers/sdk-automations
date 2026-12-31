@@ -37,4 +37,6 @@ export interface Allowance {
     standing(): readonly PoolStanding[];
     /** Open this tick's mutation lane at `calls`, spent from nothing. */
     armMutations(calls: number): void;
+    /** The writes the mutation lane still holds; `null` while no tick has armed it. */
+    mutationsLeft(): number | null;
 }

@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { evaluateStandingRules, GENERAL_RULES } from "../../src/safety/index.js";
+import { GENERAL_RULES } from "../../src/safety/index.js";
 import { assertedWorld } from "../../src/safety/world.js";
 import { capabilityOff, config, context, evalWrite, request } from "./builders.js";
 
@@ -99,42 +99,29 @@ describe("the check order is contract, and now assertable directly", () => {
     });
 });
 
-describe("the standing rules — the item-independent half a resend re-checks", () => {
-    const standing = {
-        capability: "assignment",
-        actionClass: "reversibleStateChange",
-        requiredPermissions: ["issues:write"],
-    } as const;
-
+describe("the rules that read only the file and the installation", () => {
     it("applies when the repository still says yes", () => {
-        expect(
-            evaluateStandingRules(standing, config(), {
-                installationGrants: ["issues:write"],
-                killSwitchActive: false,
-            }),
-        ).toEqual({ outcome: "apply" });
+        expect(evalWrite(request(), context(), config())).toEqual({ outcome: "apply" });
     });
 
     it("refuses under the kill switch before any rule", () => {
         expect(
-            evaluateStandingRules(standing, capabilityOff, {
-                installationGrants: [],
-                killSwitchActive: true,
-            }),
+            evalWrite(
+                request(),
+                context({ installationGrants: [], killSwitchActive: true }),
+                capabilityOff,
+            ),
         ).toMatchObject({ outcome: "refuse", code: "killSwitch" });
     });
 
-    /** A resend re-checks the standing rules, so the capability's own mode holds there too. */
     it("records a capability its block holds back, under an active file", () => {
         const held = config({
             capabilities: { assignment: { enabled: true, mode: "dry-run", settings: {} } },
         });
-        expect(
-            evaluateStandingRules(standing, held, {
-                installationGrants: ["issues:write"],
-                killSwitchActive: false,
-            }),
-        ).toMatchObject({ outcome: "record-only", code: "modeRecordsOnly" });
+        expect(evalWrite(request(), context(), held)).toMatchObject({
+            outcome: "record-only",
+            code: "modeRecordsOnly",
+        });
     });
 
     it("records an occasion before the file's since, and applies one on or after it", () => {
@@ -186,17 +173,13 @@ describe("the standing rules — the item-independent half a resend re-checks", 
     });
 
     it("refuses a capability the repository turned off, and a grant the installation lost", () => {
-        expect(
-            evaluateStandingRules(standing, capabilityOff, {
-                installationGrants: ["issues:write"],
-                killSwitchActive: false,
-            }),
-        ).toMatchObject({ outcome: "refuse", code: "capabilityDisabled" });
-        expect(
-            evaluateStandingRules(standing, config(), {
-                installationGrants: [],
-                killSwitchActive: false,
-            }),
-        ).toMatchObject({ outcome: "refuse", code: "permissionMissing" });
+        expect(evalWrite(request(), context(), capabilityOff)).toMatchObject({
+            outcome: "refuse",
+            code: "capabilityDisabled",
+        });
+        expect(evalWrite(request(), context({ installationGrants: [] }), config())).toMatchObject({
+            outcome: "refuse",
+            code: "permissionMissing",
+        });
     });
 });

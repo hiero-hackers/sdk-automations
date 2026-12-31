@@ -115,8 +115,7 @@ async function reminderBody(): Promise<string> {
     return world.items.get(12)?.comments[0]?.body ?? "";
 }
 
-const unreadIn = (outcome: RunOutcome): number | undefined =>
-    outcome.events.flatMap((event) => (event.event === "sweepFinished" ? [event.unread] : []))[0];
+const unreadIn = (outcome: RunOutcome): number | undefined => outcome.swept?.unread;
 
 const fates = (outcome: RunOutcome) =>
     outcome.effects.map(({ outcome: fate, code }) => [fate, code]);

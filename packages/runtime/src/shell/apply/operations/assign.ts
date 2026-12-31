@@ -1,7 +1,6 @@
-/** Putting one person on an item's assignees at their own request: the plan, its row, and the assignee read that proves it. */
+/** Putting one person on an item's assignees at their own request: the plan, and the assignee read that proves it. */
 
 import { planWithNotice, type OperationHandler } from "./handler.js";
-import { text } from "./row.js";
 
 export const assign: OperationHandler<"assign"> = {
     verbs: ["assign"],
@@ -14,13 +13,6 @@ export const assign: OperationHandler<"assign"> = {
             { verb: "assign", login: effect.intent.desired.login },
             effect.intent.desired.notice?.body ?? null,
         ),
-
-    serialize: (call) => ({ verb: call.verb, login: call.login }),
-
-    parse(row) {
-        const login = text(row, "login");
-        return login === null ? null : { verb: "assign", login };
-    },
 
     send: async (call, pass) => await pass.writer.assign(pass.item, call.login, pass.allowance),
 

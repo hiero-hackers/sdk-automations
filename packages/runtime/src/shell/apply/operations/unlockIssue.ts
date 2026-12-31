@@ -1,4 +1,4 @@
-/** Unlocking an issue's conversation: the plan, its row, and the state read that proves it. */
+/** Unlocking an issue's conversation: the plan, and the state read that proves it. */
 
 import type { OperationHandler } from "./handler.js";
 
@@ -10,10 +10,6 @@ export const unlockIssue: OperationHandler<"unlockIssue"> = {
         ok: true,
         calls: [{ verb: "unlockIssue" }],
     }),
-
-    serialize: (call) => ({ verb: call.verb }),
-
-    parse: () => ({ verb: "unlockIssue" }),
 
     send: async (_call, pass) => await pass.writer.unlockIssue(pass.item, pass.allowance),
 

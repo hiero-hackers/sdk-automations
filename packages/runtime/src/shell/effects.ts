@@ -1,4 +1,4 @@
-/** The vocabulary the write path speaks: one call, its recorded bytes, and its outcome words. */
+/** The vocabulary the write path speaks: one call, the plan it belongs to, and its outcome words. */
 
 import type {
     IntentOperation,
@@ -22,9 +22,7 @@ export type EffectOutcomeName = (typeof EFFECT_OUTCOMES)[number];
 export const EFFECT_CODES = [
     "sweepRequestCap",
     "sweepWriteCap",
-    "rowUnreadable",
-    "ledgerInconsistent",
-    "configurationChanged",
+    "partlyApplied",
     "identityMissing",
     "labelUnmapped",
     "itemUnreadable",
@@ -74,16 +72,9 @@ export type Call =
     | { readonly verb: "assign"; readonly login: string }
     | { readonly verb: "unassign"; readonly login: string }
     | { readonly verb: "releaseAssignment"; readonly login: string }
-    | { readonly verb: "closePullRequest"; readonly reason: string }
+    | { readonly verb: "closePullRequest" }
     | { readonly verb: "lockIssue" }
     | { readonly verb: "unlockIssue" };
-
-/** One call as its `sent` fact spells it — the fact's `payload`, parsed. */
-export interface JournaledCall {
-    readonly capability: string;
-    readonly item: ItemRef;
-    readonly call: Call;
-}
 
 // ─── The plan ────────────────────────────────────────────────────────
 

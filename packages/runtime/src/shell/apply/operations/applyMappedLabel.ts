@@ -1,5 +1,5 @@
 /**
- * Moving one item's position label, whole: the plan, its three rows, and the presence read that proves each.
+ * Moving one item's position label, whole: the plan, its three calls, and the presence read that proves each.
  * The label is defined first, with the platform's colour, only where the repository lacks it (D202).
  */
 
@@ -12,7 +12,6 @@ import {
     type MappableMeaning,
 } from "@hiero-hackers/automation-core";
 import { held, type OperationHandler } from "./handler.js";
-import { at, text } from "./row.js";
 import type { Call } from "../../effects.js";
 
 /** The define call for one meaning's mapped name; sent as `already` where the repository has it. */
@@ -76,27 +75,6 @@ export const applyMappedLabel: OperationHandler<"applyMappedLabel"> = {
                 { verb: "removeLabel", label: previous },
             ],
         };
-    },
-
-    serialize: (call) =>
-        call.verb === "defineLabel"
-            ? {
-                  verb: call.verb,
-                  label: call.label,
-                  color: call.color,
-                  description: call.description,
-              }
-            : { verb: call.verb, label: call.label },
-
-    parse(row) {
-        const verb = at(row, "verb");
-        const label = text(row, "label");
-        if (label === null) return null;
-        if (verb === "addLabel" || verb === "removeLabel") return { verb, label };
-        if (verb !== "defineLabel") return null;
-        const color = text(row, "color");
-        const description = text(row, "description");
-        return color === null || description === null ? null : { verb, label, color, description };
     },
 
     /** The define reads before it writes: a label the repository holds is left exactly as it is. */

@@ -43,7 +43,7 @@ The shell's directories (D172):
 | `inbound/` | the delivery lane: the run's one event, prepared and decided |
 | `sweep/` | the sweep lane: one firing's budgets and the driver |
 | `decide/` | the one box both lanes call — whether to sweep, decide one item, apply, write the rows |
-| `apply/` | the applier as a loop over a five-row table, one module per operation below it |
+| `apply/` | the applier: one gate, then the plan's calls in order (D265), one module per operation below it |
 | `observe/` | the run's summary, and the explanation it prints |
 | `log.ts`, `effects.ts` | the vocabulary every directory above may name |
 
@@ -71,7 +71,7 @@ Each keeps the rules its shape carries, read off the imports (D212):
 
 | Lock | The rule it states | Enforced by |
 |---|---|---|
-| shell | `apply/actions.ts` alone names the fold's five states, and `decide/item.ts` alone calls the applier | `packages/dev/checks/test/shell-layering.test.ts` |
+| shell | `observe/standing.ts` alone names the fold's five states, and `decide/item.ts` alone calls the applier | `packages/dev/checks/test/shell-layering.test.ts` |
 | core | `intents/` never names `capability/`, so the check that an intent names the capability that returned it lives in `packages/core/src/engine/invoke.ts`, where intents are collected; nothing below the engine names `engine/` or `report/` | `packages/dev/checks/test/core-layering.test.ts` |
 | adapter | the client names neither the reads nor the writes, which is why the admission gate reads the confirmed shapes from `packages/runtime/src/adapter/client/endpoints.ts` and never from the writes; nothing inside names the barrel | `packages/dev/checks/test/adapter-layering.test.ts` |
 

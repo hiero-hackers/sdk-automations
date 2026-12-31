@@ -12,15 +12,11 @@ export type ActionClass =
     | "clockTriggeredDestructive"
     | "immediatePreventive";
 
-/** The half of a write request that names no item and no instant. */
-export interface StandingRequest {
+/** What one write request states; its class and permissions come from `INTENT_OPERATIONS` (D57). */
+export interface WriteRequest {
     readonly requiredPermissions: readonly PermissionGrant[];
     readonly actionClass: ActionClass;
     readonly capability: string;
-}
-
-/** What one write request states; its class and permissions come from `INTENT_OPERATIONS` (D57). */
-export interface WriteRequest extends StandingRequest {
     readonly causeObservedAt: Date;
     readonly evaluatedAt?: Date;
     /** What `beforeSince` judges in place of the cause, when the capability dated one. */
@@ -33,19 +29,13 @@ export interface WriteRequest extends StandingRequest {
 export type HumanChangeOrdering = Date | null | "unknown";
 
 /**
- * The facts true of every write here and now. `installationGrants` is what
- * GitHub GRANTED, never whether it is enough (D77).
- */
-export interface StandingContext {
-    readonly installationGrants: readonly PermissionGrant[];
-    readonly killSwitchActive: boolean;
-}
-
-/**
  * The external facts, plus the derived world. `latestHumanChangeAt` must
  * exclude the causing event; `world` can only be derived (D92).
  */
-export interface WriteContext extends StandingContext {
+export interface WriteContext {
+    /** What GitHub GRANTED, never whether it is enough (D77). */
+    readonly installationGrants: readonly PermissionGrant[];
+    readonly killSwitchActive: boolean;
     readonly latestHumanChangeAt: HumanChangeOrdering;
     readonly world: DerivedWorld;
 }

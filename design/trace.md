@@ -13,7 +13,7 @@
 | 7 | The world is derived from the facts, not asserted: do the intent's claims hold against the projection the delivery carried? | a caller cannot assert a precondition its own delivery contradicts (D77) |
 | 8 | The safety ladder judges the write request: kill switch, mode, capability enabled, grant present, item open and unpaused, precondition holding, no newer human change | every refusal is a code an operator reads; a destructive class is refused here and judged only at the grace gate |
 | 9 | The approval: the intent becomes an `Effect` with its managed-comment identity minted (for comments) and its `WriteRequest` snapshot; a record-only mode records `wouldApply` instead | dry-run says exactly what active would do; identity is platform-owned (D125) |
-| 10 | The applier plans the effect as calls — for a label move, add the new label then remove the displaced one — journals each call as a row BEFORE sending, re-derives the world against a live read of the item, sends, and confirms the postcondition by read-back | a crash between journal and send is resent from the row; a human change between deciding and applying refuses the write; "applied" means observed, not assumed |
+| 10 | The applier plans the effect as calls — for a label move, add the new label then remove the displaced one — re-derives the world against a live read of the item, records each call as a fact BEFORE sending it, sends, and confirms the postcondition by read-back | a plan runs whole inside the run that decided it or is held back whole, and one cut after a call landed says so as `partlyApplied` (D265); a human change between deciding and applying refuses the write; "applied" means observed, not assumed |
 | 11 | The adapter admits the request by shape (the endpoint matrix as code), checks the grant, takes the run's token, sends, classifies the answer, and stales its cache | only the endpoints the matrix confirmed can be reached; no credential leaves the adapter |
 | 12 | Every finding and every effect's outcome is a decision row, written before the completion line, and the operator log names the kind it finished as | the run's summary is rendered from the rows (D173) |
 
@@ -44,7 +44,7 @@ hop 8 through the grace gate (`design/guides/grace.md`).
 - **world** — the derived, unforgeable safety facts: what was observed, and whether a claim holds.
 - **effect** — an approved intent on its way to GitHub, with identity. A managed comment's identity
   is per item and purpose; the effect id is per occasion.
-- **call** — one GitHub step of an effect; its `sent` fact's payload is the call as bytes.
+- **call** — one GitHub step of an effect, recorded as a `sent` fact and the fact that closes it.
 - **verdict / outcome** — what a gate said (`apply`, `refuse` with a code, `recordOnly`), and what
   the applier made of an effect (`applied`, `already`, `refused`, `retryLater`, `unknown`).
 - **finding** — one record in a report: severity, machine code, prose, subject. `problems()` is the

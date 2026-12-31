@@ -36,10 +36,6 @@ const LAYERS: readonly Layer[] = [
         rule: "packages/dev/lab/.env",
         holds: "the sandbox App's credentials",
     },
-    {
-        rule: "packages/runtime/data/",
-        holds: "the operational store — RAW webhook payload bytes — and the decision journal naming real repositories",
-    },
 ];
 
 const tracked = (path: string): string[] =>
@@ -68,8 +64,8 @@ describe("the local-only layers stay out of the repository", () => {
 
     it("covers every layer that exists", () => {
         // A silently emptied table would pass every assertion below.
-        expect(LAYERS.length).toBeGreaterThanOrEqual(4);
-        expect(LAYERS.map((l) => l.rule)).toContain("packages/runtime/data/");
+        expect(LAYERS.length).toBeGreaterThanOrEqual(3);
+        expect(LAYERS.map((l) => l.rule)).toContain("packages/dev/lab/.env");
     });
 
     it.each(LAYERS)("$rule is still ignored by rule", ({ rule }) => {

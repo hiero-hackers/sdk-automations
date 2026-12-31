@@ -32,6 +32,7 @@ import {
 import { REVIEW_SETTLE_MS, SNAPSHOT_MAX_AGE_MS } from "./budgets.js";
 import type { DecideItem, Decided } from "../decide/item.js";
 import { sweepScheduleId, wantsSweeping } from "../decide/schedule.js";
+import type { ConfigurationRead } from "../inbound/deliveries.js";
 import { detailOf, type Log } from "../log.js";
 
 // ─── The seams ───────────────────────────────────────────────────────
@@ -84,7 +85,7 @@ export type SweepFactsSource = (config: RepositoryConfig, groups: NeededGroups) 
 
 /** How ONE repository is swept: its reader, the shared box, and the file both lanes gate on. */
 export interface SweepProcessor {
-    configuration(): Promise<RepositoryConfig | null>;
+    configuration(): Promise<ConfigurationRead>;
     decideItem: DecideItem;
     facts: SweepFactsSource;
 }
@@ -122,19 +123,12 @@ export interface Firing {
     readonly resumeAfter: number | null;
 }
 
-/** What the composition root holds: one firing, run when the workflow's clock says. */
-export interface Sweep {
-    fire(firing: Firing): Promise<void>;
-}
-
-// ─── The driver ──────────────────────────────────────────────────────
-
 /**
  * What one firing produced, for the line it ends with.
  * `unread` separates "nothing is stale" from "this sweep could not tell".
  * `writes` is what the cap spent and `heldBack` what it turned away (D167).
  */
-interface Swept {
+export interface Swept {
     readonly items: number;
     readonly decided: number;
     readonly unread: number;
@@ -151,6 +145,30 @@ interface Swept {
     /** This repository was left untouched for the next firing because the allowance was spent. */
     readonly deferred: boolean;
 }
+
+/** Why a firing read no item: the file it is gated on, or the open-item list, gave it nothing. */
+export type SweepStop =
+    | {
+          readonly kind: "configurationUnavailable";
+          readonly reason: "rejected" | "unreadable";
+          readonly detail: string;
+      }
+    | { readonly kind: "sweepUnreadable"; readonly detail: string };
+
+/** What one firing came to: its numbers, and the one thing that stopped or failed it, where one did. */
+export interface Fired {
+    readonly swept: Swept;
+    readonly stopped: SweepStop | null;
+    /** What threw while the firing read or decided, as its `sweepFailed` line says it. */
+    readonly failure: string | null;
+}
+
+/** What the composition root holds: one firing, run when the workflow's clock says. */
+export interface Sweep {
+    fire(firing: Firing): Promise<Fired>;
+}
+
+// ─── The driver ──────────────────────────────────────────────────────
 
 /**
  * A firing that read nothing — an unusable list, a suspension, or a repository that wants none.
@@ -173,6 +191,9 @@ const deferred = (firing: Firing, spent: Spent = NOTHING): Swept => ({
     ...nothingRead(firing, spent),
     deferred: true,
 });
+
+/** A firing nothing stopped. */
+const ran = (swept: Swept): Fired => ({ swept, stopped: null, failure: null });
 
 /** How many of one item's effects the write cap turned away. */
 const heldBackIn = (decided: Decided): number =>
@@ -283,14 +304,19 @@ export function createSweep(options: SweepOptions): Sweep {
         firing: Firing,
         config: RepositoryConfig,
         before: Spent,
-    ): Promise<Swept> => {
+    ): Promise<Fired> => {
         const spent = (): Spent => since(before, allowance.charged());
         const groups = groupsFor(config);
         const reader = processor.facts(config, groups);
         const listed = await reader.openItems();
         if (!listed.ok) {
-            log({ event: "sweepUnreadable", scheduleId, detail: listed.detail });
-            return nothingRead(firing, spent());
+            const { detail } = listed;
+            log({ event: "sweepUnreadable", scheduleId, detail });
+            return {
+                swept: nothingRead(firing, spent()),
+                stopped: { kind: "sweepUnreadable", detail },
+                failure: null,
+            };
         }
         // The list is the whole of what is open, so a read of anything else is past (D193).
 
@@ -423,7 +449,7 @@ export function createSweep(options: SweepOptions): Sweep {
             });
         }
         const total = spent();
-        return {
+        return ran({
             items: listed.items.length,
             decided,
             unread,
@@ -434,30 +460,40 @@ export function createSweep(options: SweepOptions): Sweep {
             reused,
             spent: total,
             deferred: false,
-        };
+        });
     };
 
     /**
      * What this firing read — nothing, where a suspension or the file says so (D171).
      * Contained: a reading that failed still ends in the firing's last line.
      */
-    const readingOf = async (firing: Firing): Promise<Swept> => {
-        if (allowance.exhausted() !== null) return deferred(firing);
+    const readingOf = async (firing: Firing): Promise<Fired> => {
+        if (allowance.exhausted() !== null) return ran(deferred(firing));
         const before = allowance.charged();
         const spent = (): Spent => since(before, allowance.charged());
         try {
-            const config = await processor.configuration();
-            if (allowance.exhausted() !== null) return deferred(firing, spent());
+            const read = await processor.configuration();
+            if (allowance.exhausted() !== null) return ran(deferred(firing, spent()));
             // Neither an unreadable file nor a repository that wants no sweeping is a
             // reason to read twenty items.
 
-            if (config !== null && wantsSweeping(config, capabilities)) {
-                return await readRecords(firing, config, before);
+            if (!read.ok) {
+                const { reason, detail } = read;
+                return {
+                    swept: nothingRead(firing, spent()),
+                    stopped: { kind: "configurationUnavailable", reason, detail },
+                    failure: null,
+                };
             }
+            if (wantsSweeping(read.config, capabilities)) {
+                return await readRecords(firing, read.config, before);
+            }
+            return ran(nothingRead(firing, spent()));
         } catch (error) {
-            log({ event: "sweepFailed", detail: detailOf(error) });
+            const failure = detailOf(error);
+            log({ event: "sweepFailed", detail: failure });
+            return { swept: nothingRead(firing, spent()), stopped: null, failure };
         }
-        return nothingRead(firing, spent());
     };
 
     return {
@@ -466,8 +502,9 @@ export function createSweep(options: SweepOptions): Sweep {
 
             allowance.armMutations(writeCap);
             log({ event: "sweepClaimed", scheduleId, dueAt: firing.dueAt });
-            const swept = await readingOf(firing);
-            log({ event: "sweepFinished", scheduleId, ...swept });
+            const fired = await readingOf(firing);
+            log({ event: "sweepFinished", scheduleId, ...fired.swept });
+            return fired;
         },
     };
 }

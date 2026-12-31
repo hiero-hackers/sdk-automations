@@ -1,25 +1,22 @@
 /**
- * How one approved effect becomes a landed GitHub change, exactly once — stage C.
- * The loop that walks one effect's plan, and the sweep's recovery of one
- * open send. `actions.ts` says what the loop does next,
- * `gates.ts` whether it still may, and `call.ts` sends and proves one call.
+ * How one approved effect becomes a landed GitHub change — stage C.
+ * One gate, then the plan's calls in order, inside the run that decided it (D265).
+ * `gates.ts` says whether the effect still may, and `call.ts` sends and proves one call.
  */
 
 import type {
     Allowance,
-    AnyIntent,
     Effect,
-    Lane,
     ReadBack,
     RepositoryConfig,
     WriteVerbs,
 } from "@hiero-hackers/automation-core";
-import type { Fact, Ledger } from "../../store/index.js";
-import { actionFor, type Action, type Pass, type PassResult } from "./actions.js";
+import type { Ledger } from "../../store/index.js";
 import type { Call, EffectOutcome } from "../effects.js";
-import { operationOf, parseJournaledCall, planFor } from "./operations/index.js";
-import { createCalls, stop, type CallResult } from "./call.js";
-import { createGates, type EffectExternalsSource } from "./gates.js";
+import { createSender } from "./call.js";
+import { createGate, type EffectExternalsSource } from "./gates.js";
+import { planFor } from "./operations/index.js";
+import { laneSpent, type Pass, type PassResult, type Stopped } from "./pass.js";
 
 export { recordedWarningsIn, type EffectExternalsSource } from "./gates.js";
 
@@ -38,7 +35,7 @@ export interface ApplierOptions {
 export interface Applier {
     /**
      * Every approved effect of one decision, in order.
-     * Every call that reaches GitHub is charged to `allowance`, retries included; a local refusal is charged nothing. A webhook passes none (D192).
+     * Every call that reaches GitHub is charged to `allowance`, retries included; a local refusal is charged nothing (D192).
      */
     applyAll(
         effects: readonly Effect[],
@@ -48,168 +45,63 @@ export interface Applier {
     ): Promise<readonly EffectOutcome[]>;
 }
 
-/** An effect a spent lane holds back: nothing recorded, decided again next firing. */
-const heldBack = ({ intent }: Effect, lane: Lane): EffectOutcome => ({
-    effectId: intent.idempotencyKey,
-    capability: intent.capability,
-    operation: intent.operation,
-    item: intent.item,
+// ─── What a pass can come to without a call ──────────────────────────
+
+const APPLIED: PassResult = { outcome: "applied", code: null, detail: null };
+
+const ALREADY_HELD: PassResult = {
+    outcome: "already",
+    code: null,
+    detail: "every call in this plan already held",
+};
+
+const ALREADY_SENT: PassResult = {
+    outcome: "already",
+    code: null,
+    detail: "this run already sent this effect; nothing more is sent",
+};
+
+/** An effect the cap cannot carry to its last call: held back whole, so nothing is left half done (D265). */
+const tooLong = (calls: number, left: number): Stopped => ({
     outcome: "refused",
-    code: lane === "mutations" ? "sweepWriteCap" : "sweepRequestCap",
-    detail:
-        lane === "mutations"
-            ? "this firing's write cap is spent; decided again next sweep"
-            : `this window's ${lane} allowance is spent; decided again next sweep`,
+    code: "sweepWriteCap",
+    detail: `this firing's write cap leaves ${String(left)} of the ${String(calls)} writes this act takes; decided again next sweep`,
+});
+
+const verbsOf = (calls: readonly Call[]): string => calls.map(({ verb }) => verb).join(", ");
+
+/** A plan that stopped after it changed GitHub: which calls landed, which did not, and why (D265). */
+const cut = (plan: readonly Call[], landed: number, stopped: Stopped): Stopped => ({
+    outcome: stopped.outcome,
+    code: "partlyApplied",
+    detail: `${verbsOf(plan.slice(0, landed))} landed; ${verbsOf(plan.slice(landed))} did not (${stopped.code}: ${stopped.detail})`,
 });
 
 export function createApplier(options: ApplierOptions): Applier {
     const { ledger, writer, reader, externals, clock } = options;
 
-    const gates = createGates({ ledger, reader, externals, clock });
-    const calls = createCalls({ ledger, writer, reader, clock });
+    const mayApply = createGate({ ledger, reader, externals, clock });
+    const send = createSender({ ledger, writer, reader, clock });
 
-    /** The newest send of an effect — the identity and revision a closing fact repeats. */
-    const sendOf = (effectId: string): Fact => {
-        const sends = ledger.factsOf(effectId).filter((fact) => fact.kind === "sent");
-        return sends[sends.length - 1]!;
-    };
+    /** Has this run already sent a call under this effect's id? */
+    const sentThisRun = (effectId: string): boolean =>
+        ledger.factsOf(effectId).some(({ seq }) => seq > 0);
 
-    /** Is the effect still being applied under the configuration it started under? */
-    const underSameRevision = (pass: Pass): boolean =>
-        sendOf(pass.effectId).revision === pass.config.revision;
-
-    /** One call of the plan, with whatever it changed carried into the pass. */
-    const sendAt = async (pass: Pass, seq: number, plan: readonly Call[]): Promise<CallResult> => {
-        const step = await calls.sendCall(pass, seq, plan[seq - 1]!);
-        if (step.kind === "done") pass.changed ||= step.changed;
-        return step;
-    };
-
-    /**
-     * One open send, resolved — the whole of `SENT-UNKNOWN`.
-     * Only the resend branch meets a gate, because by then nothing has landed, so a world that now says no settles the effect. Whatever it takes, the open send is what this pass changed.
-     */
-    const resolveOne = async (
-        pass: Pass,
-        seq: number,
-        call: Call,
-        revision: string,
-    ): Promise<CallResult> => {
-        const back = await calls.readBack(pass, seq, call);
-        if (back === "landed") {
-            pass.changed = true;
-            return { kind: "done", changed: true };
-        }
-        if (back === "unknown") {
-            return stop(
-                "unknown",
-                "writeUnknown",
-                "the read-back could not establish whether this call landed",
-            );
-        }
-        if (revision !== pass.config.revision) {
-            return calls.refuseCall(
-                pass,
-                seq,
-                call,
-                "configurationChanged",
-                "the configuration changed after this call was recorded; nothing was resent",
-            );
-        }
-        const gate = await gates.resume(pass, operationOf(call));
-        if (!gate.ok) {
-            if (gate.result.outcome === "refused") {
-                calls.appendFact(pass, "refused", seq, call, gate.result);
-            }
-            return { kind: "stop", result: gate.result };
-        }
-        const step = await calls.sendCall(pass, seq, call);
-        if (step.kind === "done") pass.changed = true;
-        return step;
-    };
-
-    /** The open send the fold named, from the bytes the ledger kept of it. */
-    const resolve = async (
-        pass: Pass,
-        seq: number,
-        payload: string | null,
-    ): Promise<CallResult> => {
-        // Nothing can be resent from bytes nobody can read, and leaving the send open
-        // would hand the sweep the same dead end forever.
-
-        const journaled = payload === null ? null : parseJournaledCall(payload);
-        if (journaled === null) {
-            const detail =
-                "the ledger's bytes for this call could not be read; it is closed and nothing was resent";
-            calls.appendFact(pass, "refused", seq, null, { code: "rowUnreadable", detail });
-            return stop("refused", "rowUnreadable", detail);
-        }
-        return await resolveOne(pass, seq, journaled.call, sendOf(pass.effectId).revision);
-    };
-
-    /** One action, taken. A pass meets a gate once, and sends every call after it. */
-    const perform = async (
-        action: Action,
-        pass: Pass,
-        intent: AnyIntent,
-        plan: readonly Call[],
-    ): Promise<CallResult> => {
-        switch (action.kind) {
-            case "stop":
-                return { kind: "stop", result: action.result };
-            case "resolve":
-                return await resolve(pass, action.seq, action.payload);
-            case "send":
-                return await sendAt(pass, action.seq, plan);
-            case "fresh": {
-                const gate = await gates.fresh(pass, intent);
-                if (!gate.ok) return { kind: "stop", result: gate.result };
-                pass.gated = true;
-                return await sendAt(pass, action.seq, plan);
-            }
-            case "resume": {
-                if (!underSameRevision(pass)) {
-                    return stop(
-                        "refused",
-                        "configurationChanged",
-                        pass.changed
-                            ? "the configuration changed after this effect started; nothing else was sent"
-                            : "the configuration changed after this effect started; nothing was resumed",
-                    );
-                }
-                const gate = await gates.resume(pass, intent.operation);
-                if (!gate.ok) return { kind: "stop", result: gate.result };
-                pass.gated = true;
-                // Resuming past the first call means an earlier one landed.
-
-                pass.changed ||= action.seq > 1;
-                return await sendAt(pass, action.seq, plan);
-            }
-        }
-    };
-
-    /** The plan, walked: where the ledger says the effect stands, then the action it earns. */
-    const drive = async (
-        pass: Pass,
-        intent: AnyIntent,
-        plan: readonly Call[],
-    ): Promise<PassResult> => {
-        for (;;) {
-            const state = ledger.stateOf(pass.effectId, plan.length);
-            const action = actionFor(state, pass);
-            const step = await perform(action, pass, intent, plan);
-            if (step.kind === "stop") return step.result;
-        }
-    };
-
-    /** One approved effect, from its plan to its outcome. */
+    /** One approved effect: its plan, the cap, the gate, then every call in order. */
     const apply = async (
         effect: Effect,
         config: RepositoryConfig,
         allowance: Allowance | undefined,
         payload: unknown,
-    ): Promise<EffectOutcome> => {
+    ): Promise<PassResult> => {
         const { intent } = effect;
+        const plan = planFor(effect, config);
+        if (!plan.ok) return { outcome: "refused", code: plan.code, detail: plan.detail };
+        if (sentThisRun(intent.idempotencyKey)) return ALREADY_SENT;
+        // Every call counts as a write, so a plan is started only where all of it fits.
+        const left = allowance?.mutationsLeft() ?? null;
+        if (left !== null && plan.calls.length > left) return tooLong(plan.calls.length, left);
+
         const pass: Pass = {
             effectId: intent.idempotencyKey,
             capability: intent.capability,
@@ -219,35 +111,39 @@ export function createApplier(options: ApplierOptions): Applier {
             records: effect.records,
             allowance,
             payload,
-            gated: false,
-            changed: false,
-            sent: false,
         };
-        const outcomeOf = (result: PassResult): EffectOutcome => ({
-            effectId: pass.effectId,
-            capability: pass.capability,
-            operation: intent.operation,
-            item: pass.item,
-            ...result,
-        });
+        const gate = await mayApply(pass, intent);
+        if (!gate.ok) return gate.result;
 
-        const plan = planFor(effect, config);
-        if (!plan.ok) {
-            return outcomeOf({ outcome: "refused", code: plan.code, detail: plan.detail });
+        let changed = false;
+        for (const [index, call] of plan.calls.entries()) {
+            const step = await send(pass, index + 1, call);
+            if (step.kind === "stop") {
+                return changed ? cut(plan.calls, index, step.result) : step.result;
+            }
+            changed ||= step.changed;
         }
-        return outcomeOf(await drive(pass, intent, plan.calls));
+        return changed ? APPLIED : ALREADY_HELD;
     };
 
     return {
         async applyAll(effects, config, allowance, payload) {
             const outcomes: EffectOutcome[] = [];
             for (const effect of effects) {
+                const { intent } = effect;
                 const spent = allowance?.exhausted() ?? null;
-                outcomes.push(
+                // A spent lane holds the effect back: nothing is recorded, and the next firing decides it again.
+                const result =
                     spent === null
                         ? await apply(effect, config, allowance, payload)
-                        : heldBack(effect, spent),
-                );
+                        : laneSpent(spent, "decided again next sweep");
+                outcomes.push({
+                    effectId: intent.idempotencyKey,
+                    capability: intent.capability,
+                    operation: intent.operation,
+                    item: intent.item,
+                    ...result,
+                });
             }
             return outcomes;
         },

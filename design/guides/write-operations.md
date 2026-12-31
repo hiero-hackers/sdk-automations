@@ -7,7 +7,7 @@ Adding a write operation touches exactly this (D133, D210):
 | Layer | Adds | The compiler catches |
 |---|---|---|
 | core | `core/src/intents/operations/<op>` — the platform's facts and the change wording — plus one key in `IntentCatalogue` | a key with no module, at the core registry |
-| shell | `runtime/src/shell/apply/operations/<op>` — traits · plan · serialize · parse · send · confirm — plus its call type in the `Call` union | a key with no handler, at the shell registry; a call the union does not hold, at `plan` |
+| shell | `runtime/src/shell/apply/operations/<op>` — traits · plan · send · confirm — plus its call type in the `Call` union | a key with no handler, at the shell registry; a call the union does not hold, at `plan` |
 | adapter | one verb on `WriteVerbs` (`core/src/seams.ts`) and its row in `runtime/src/adapter/writes/requests.ts`; one shape in `runtime/src/adapter/client/endpoints.ts` | a verb with no row, at the request table; a shape whose grant or body disagrees with the row, at `permission.test.ts` |
 
 Both registries are typed `{ readonly [K in IntentOperation]: <Contract><K> }` and are the only
@@ -64,16 +64,14 @@ export interface OperationTraits {
 }
 
 export interface OperationHandler<K extends IntentOperation> {
-    /** The call verbs this operation's rows carry — `operationOf` is derived from these. */
+    /** The call verbs this operation plans — `operationOf` is derived from these. */
     readonly verbs: readonly Call["verb"][];
     /** What the choreography asks of the operation through `traitsOf`, never by naming it (D210). */
     readonly traits: OperationTraits;
     /** The calls one approved effect takes, in send order, or the reason it takes none. */
     plan(effect: Effect & { intent: Intent<K> }, config: RepositoryConfig): Plan;
-    /** The row fields after the head — `verb` first, then the call's own, in row order. */
-    serialize(call: CallOf<K>): Record<string, unknown>;
-    /** The call a row's bytes hold, or `null`; total over `unknown`. */
-    parse(row: unknown): CallOf<K> | null;
+    /** Why this call must not be sent now, or `null`; an operation's own ceiling, judged before the send. */
+    hold?(call: CallOf<K>, pass: SendContext): Promise<Hold | null>;
     /** One call, sent; the read-before-write for a comment lives here. */
     send(call: CallOf<K>, pass: SendContext): Promise<WriteResult>;
     /** Does GitHub say this call's postcondition holds? */
@@ -88,22 +86,16 @@ export interface SendContext {
     readonly allowance: Allowance | undefined;
     /** Is a comment the one THIS CALL would be? Authorship and marker, both required (D125). */
     isMine(body: string): (comment: CommentFact) => boolean;
+    readonly clock: () => Date;
 }
 ```
 
 `CallOf<K>` is the member of `Call` a handler owns; each module exports its call type and the union
 in the vocabulary file lists them, one line per operation. The vocabulary file (`effects.ts`) keeps
-`Call`, `JournaledCall`, `Plan`, `EffectOutcome` and the codes; the four functions over them —
-`operationOf`, `serializeCall`, `parseJournaledCall`, `planFor` — are generic walks over the
-registry, in `apply/operations/index.ts`. In the applier, `send` and `confirm` are one-line
-dispatches; the choreography around them — `sendCall`, `readBack`, the standing gate and the fresh
-gate — answers the fold's five states, which `actionFor` reads as a table (D161, D172).
-
-**Payload compatibility is absolute.** A `sent` fact's payload is the serialized call:
-`serializeCall` writes `{capability, item}` then the handler's fields, in insertion order. Every
-payload already written parses: a handler may ADD a verb, and may never rename a verb, rename or
-reorder a field, or change what `parse` refuses. The per-verb pins of the literal payload strings
-are in `packages/runtime/test/shell/effects.test.ts`.
+`Call`, `Plan`, `EffectOutcome` and the codes; the two functions over them — `operationOf` and
+`planFor` — are generic walks over the registry, in `apply/operations/index.ts`. In the applier,
+`send` and `confirm` are one-line dispatches; the choreography around them is the fresh gate, then
+the plan's calls in order, each recorded, sent and confirmed inside the run (D265).
 
 ## 4. Adapter — the request table and the shapes
 
@@ -157,7 +149,7 @@ and the adapter, each stated where it is enforced (`design/contracts/safety.md` 
 |---|---|---|
 | Name the change | The exact item and value the write changes | §2 — `describeChange`, whose wording the slice parity test pins |
 | Verify | Read the state back and confirm the postcondition | §3 — `confirm`; §4 — the read-back |
-| Reconcile | Record an unclear outcome and never retry blind | the `unknown` outcome in `design/trace.md`; the two retry layers — the one in-client attempt in `packages/runtime/src/adapter/client/http.ts` and core's durable `retryAdvice` — which stop on a permanent failure |
+| Reconcile | Record an unclear outcome and never retry blind | the `unknown` outcome in `design/trace.md`; the client's bounded retry in `packages/runtime/src/adapter/client/http.ts`, advised by core's `retryAdvice`, which stops on a permanent failure |
 | Tested reversal | Every operation has a tested disablement, repair and rollback path before it runs against a repository | the sandbox and pilot rings in `CONTRIBUTING.md` |
 | Dry-run first | An operation appears in a new environment's dry-run before any active run performs it | the mode ladder in `docs/configuration.md`; step 9 of `design/trace.md` |
 

@@ -287,6 +287,24 @@ describe("the mutation lane", () => {
 
         expect(allowance.spent().mutations).toBe(50);
         expect(allowance.refuses("core", true)).toBeNull();
+        expect(allowance.mutationsLeft()).toBeNull();
+    });
+
+    it("says how many writes the tick still holds, and never fewer than none", () => {
+        const allowance = createAllowance({ share: 1 });
+
+        allowance.armMutations(2);
+        expect(allowance.mutationsLeft()).toBe(2);
+
+        allowance.charge(exchange({ mutation: true }));
+        expect(allowance.mutationsLeft()).toBe(1);
+
+        allowance.charge(exchange({ mutation: true }));
+        allowance.charge(exchange({ mutation: true }));
+        expect(allowance.mutationsLeft()).toBe(0);
+
+        allowance.armMutations(3);
+        expect(allowance.mutationsLeft()).toBe(3);
     });
 
     it("holds one tick's calls, and starts the next from nothing", () => {

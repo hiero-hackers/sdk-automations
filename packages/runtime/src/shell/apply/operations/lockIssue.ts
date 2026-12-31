@@ -1,4 +1,4 @@
-/** Locking an issue's conversation: the plan, its row, and the state read that proves it. */
+/** Locking an issue's conversation: the plan, and the state read that proves it. */
 
 import type { OperationHandler } from "./handler.js";
 
@@ -10,10 +10,6 @@ export const lockIssue: OperationHandler<"lockIssue"> = {
         ok: true,
         calls: [{ verb: "lockIssue" }],
     }),
-
-    serialize: (call) => ({ verb: call.verb }),
-
-    parse: () => ({ verb: "lockIssue" }),
 
     send: async (_call, pass) => await pass.writer.lockIssue(pass.item, pass.allowance),
 

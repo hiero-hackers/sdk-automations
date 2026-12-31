@@ -1,21 +1,15 @@
 /**
- * Posting one managed comment, whole: what it plans, how its row is spelled and read,
- * and D12's create-or-update at the send. The only operation that reads before it writes.
+ * Posting one managed comment, whole: what it plans, and D12's create-or-update at the
+ * send. The only operation that reads the thread before it writes.
  */
 
 import {
-    MANAGED_COMMENT_KINDS,
     MANAGED_MARKER_PREFIX,
     type CommentFact,
-    type ManagedCommentKind,
     type ReadBackOutcome,
 } from "@hiero-hackers/automation-core";
 import { renderManagedBody } from "../../effects.js";
 import { type OperationHandler, type SendContext } from "./handler.js";
-import { text } from "./row.js";
-
-const isManagedCommentKind = (value: string): value is ManagedCommentKind =>
-    (MANAGED_COMMENT_KINDS as readonly string[]).includes(value);
 
 /** Comments the App may CREATE on one item in one day; a rewrite in place never counts (D232). */
 export const ITEM_COMMENT_BUDGET = 3;
@@ -87,15 +81,6 @@ export const postManagedComment: OperationHandler<"postManagedComment"> = {
         };
     },
 
-    serialize: (call) => ({ verb: call.verb, kind: call.kind, body: call.body }),
-
-    parse(row) {
-        const kind = text(row, "kind");
-        const body = text(row, "body");
-        if (kind === null || !isManagedCommentKind(kind) || body === null) return null;
-        return { verb: "postComment", kind, body };
-    },
-
     /** The day's creations, counted only when this call would create rather than rewrite (D232). */
     async hold(call, pass) {
         const listed = await pass.reader.comments(pass.item);
@@ -110,7 +95,7 @@ export const postManagedComment: OperationHandler<"postManagedComment"> = {
 
     /**
      * D12, in full: no match creates, a match with the same body is `already`, and a match
-     * with a different body is updated in place (D145). Nothing repairs a comment in the background — recovery's read-back matches on IDENTITY alone.
+     * with a different body is updated in place (D145). Nothing repairs a comment in the background.
      */
     async send(call, pass) {
         const found = await matchedComment(pass, call.body);

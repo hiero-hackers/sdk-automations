@@ -362,7 +362,7 @@ describe("docs/troubleshooting.md", () => {
      * the way the verdict sections are: a new one cannot ship undocumented.
      */
     it("covers every code the applier reports, and invents none", () => {
-        expect(effectCodes(), "EFFECT_CODES parsed").toContain("ledgerInconsistent");
+        expect(effectCodes(), "EFFECT_CODES parsed").toContain("partlyApplied");
         locksEffectCodes(doc);
     });
 

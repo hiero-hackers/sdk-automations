@@ -1,26 +1,16 @@
 /**
- * What an approved effect becomes, and what survives in the journal row.
- *
- * Two claims, and everything here serves one of them. The plan for a label
- * move is add-then-remove, in that order, and it is one call when there is no
- * position to displace. And a row round-trips: the bytes written are the bytes
- * a resend reads, while bytes nobody wrote answer `null` rather than a
- * half-built call.
+ * What an approved effect becomes: the calls it plans, in the order they are sent.
+ * The plan for a label move is add-then-remove, and one call fewer when there is no
+ * position to displace; an act with a notice plans the act first.
  */
 
 import type { RepositoryConfig } from "@hiero-hackers/automation-core";
 import { describe, expect, it } from "vitest";
 import { renderManagedBody, type Call } from "../../src/shell/effects.js";
-import {
-    operationOf,
-    parseJournaledCall,
-    planFor,
-    serializeCall,
-} from "../../src/shell/apply/operations/index.js";
+import { operationOf, planFor } from "../../src/shell/apply/operations/index.js";
 import {
     commentEffect,
     configFor,
-    ITEM,
     labelEffect,
     markerOf,
     releaseEffect,
@@ -251,12 +241,12 @@ describe("planning the clock's two acts", () => {
         });
     });
 
-    it("carries the close's reason onto the call, because the row is what a resend reads", () => {
+    it("plans a close as one call that carries no reason: the notice says why", () => {
         expect(
             planFor(asOperation("closePullRequest", { reason: "stale for 60 days" }), config),
         ).toEqual({
             ok: true,
-            calls: [{ verb: "closePullRequest", reason: "stale for 60 days" }],
+            calls: [{ verb: "closePullRequest" }],
         });
     });
 
@@ -282,201 +272,11 @@ describe("the operation a call belongs to", () => {
         [{ verb: "assign", login: "sophie" }, "assign"],
         [{ verb: "unassign", login: "sophie" }, "unassign"],
         [{ verb: "releaseAssignment", login: "sophie" }, "releaseAssignment"],
-        [{ verb: "closePullRequest", reason: "r" }, "closePullRequest"],
+        [{ verb: "closePullRequest" }, "closePullRequest"],
         [{ verb: "lockIssue" }, "lockIssue"],
         [{ verb: "unlockIssue" }, "unlockIssue"],
     ] as [Call, string][])("reads %o as %s", (call, operation) => {
         expect(operationOf(call)).toBe(operation);
-    });
-});
-
-describe("the journal row", () => {
-    const rowFor = (call: Call): string =>
-        serializeCall({ capability: "triageQueue", item: ITEM, call });
-
-    /** The exact bytes, because a resend reads them and a reader greps them. */
-    it("spells a comment call one way", () => {
-        expect(rowFor({ verb: "postComment", kind: "summary", body: "hello" })).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                '"verb":"postComment","kind":"summary","body":"hello"}',
-        );
-    });
-
-    it("spells a label call one way", () => {
-        expect(rowFor({ verb: "removeLabel", label: TRIAGE_LABEL })).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                '"verb":"removeLabel","label":"status: triage"}',
-        );
-    });
-
-    it("spells an add-label call one way", () => {
-        expect(rowFor({ verb: "addLabel", label: READY_LABEL })).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                '"verb":"addLabel","label":"status: ready"}',
-        );
-    });
-
-    it("spells an assign one way", () => {
-        expect(rowFor({ verb: "assign", login: "sophie" })).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                '"verb":"assign","login":"sophie"}',
-        );
-    });
-
-    it.each([["lockIssue"], ["unlockIssue"]])("spells a %s one way", (verb) => {
-        expect(rowFor({ verb } as Call)).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                `"verb":"${verb}"}`,
-        );
-    });
-
-    it("spells an unassign one way", () => {
-        expect(rowFor({ verb: "unassign", login: "sophie" })).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                '"verb":"unassign","login":"sophie"}',
-        );
-    });
-
-    /**
-     * The clock's two verbs, spelled beside the request's: `unassign` and
-     * `releaseAssignment` name the same person and are different rows, because
-     * a resend must not read one as authority for the other (D63, D141).
-     */
-    it("spells a clock-triggered release one way", () => {
-        expect(rowFor({ verb: "releaseAssignment", login: "sophie" })).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                '"verb":"releaseAssignment","login":"sophie"}',
-        );
-    });
-
-    it("spells a pull-request close one way", () => {
-        expect(rowFor({ verb: "closePullRequest", reason: "stale for 60 days" })).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                '"verb":"closePullRequest","reason":"stale for 60 days"}',
-        );
-    });
-
-    it("spells a define one way, the colour and description after the name", () => {
-        expect(rowFor(DEFINE_READY)).toBe(
-            '{"capability":"triageQueue","item":{"kind":"issue","number":164},' +
-                '"verb":"defineLabel","label":"status: ready","color":"0e8a16",' +
-                '"description":"Triaged and ready to be picked up"}',
-        );
-    });
-
-    it.each([
-        [{ verb: "postComment", kind: "notice", body: "b" }],
-        [DEFINE_READY],
-        [{ verb: "addLabel", label: READY_LABEL }],
-        [{ verb: "removeLabel", label: TRIAGE_LABEL }],
-        [{ verb: "assign", login: "sophie" }],
-        [{ verb: "unassign", login: "sophie" }],
-        [{ verb: "releaseAssignment", login: "sophie" }],
-        [{ verb: "closePullRequest", reason: "stale for 60 days" }],
-        [{ verb: "lockIssue" }],
-        [{ verb: "unlockIssue" }],
-    ] as [Call][])("round-trips %o", (call) => {
-        expect(parseJournaledCall(rowFor(call))).toEqual({
-            capability: "triageQueue",
-            item: ITEM,
-            call,
-        });
-    });
-
-    it("round-trips a pull request's number and kind", () => {
-        const item = { kind: "pullRequest", number: 7 } as const;
-        const row = serializeCall({
-            capability: "triageQueue",
-            item,
-            call: { verb: "addLabel", label: READY_LABEL },
-        });
-
-        expect(parseJournaledCall(row)).toEqual({
-            capability: "triageQueue",
-            item,
-            call: { verb: "addLabel", label: READY_LABEL },
-        });
-    });
-
-    it.each([
-        ["bytes that are not JSON", "not json"],
-        ["a JSON array", "[]"],
-        ["a JSON scalar", '"row"'],
-        ["no capability", '{"item":{"kind":"issue","number":1},"verb":"addLabel","label":"l"}'],
-        [
-            "a define without a colour",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"defineLabel","label":"l","description":"d"}',
-        ],
-        [
-            "a define without a description",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"defineLabel","label":"l","color":"0e8a16"}',
-        ],
-        [
-            "a label verb no handler owns",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"paintLabel","label":"l"}',
-        ],
-        [
-            "an empty capability",
-            '{"capability":"","item":{"kind":"issue","number":1},"verb":"addLabel","label":"l"}',
-        ],
-        ["no item", '{"capability":"triageQueue","verb":"addLabel","label":"l"}'],
-        [
-            "an entity kind nothing declares",
-            '{"capability":"triageQueue","item":{"kind":"discussion","number":1},"verb":"addLabel","label":"l"}',
-        ],
-        [
-            "an item number that is not whole",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1.5},"verb":"addLabel","label":"l"}',
-        ],
-        [
-            "an item number below one",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":0},"verb":"addLabel","label":"l"}',
-        ],
-        [
-            "a verb nothing sends",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"closeIssue"}',
-        ],
-        [
-            "a label call with no label",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"addLabel"}',
-        ],
-        [
-            "a comment call with no body",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"postComment","kind":"summary"}',
-        ],
-        [
-            "a comment purpose the catalogue does not hold",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"postComment","kind":"gossip","body":"b"}',
-        ],
-        [
-            "an assign with no login",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"assign","login":""}',
-        ],
-        [
-            "an unassign with no login",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"unassign","login":""}',
-        ],
-        [
-            "a release with no login",
-            '{"capability":"triageQueue","item":{"kind":"issue","number":1},"verb":"releaseAssignment"}',
-        ],
-        [
-            "a close with no reason",
-            '{"capability":"triageQueue","item":{"kind":"pullRequest","number":1},"verb":"closePullRequest","reason":""}',
-        ],
-    ])("reads %s as no call at all", (_label, row) => {
-        expect(parseJournaledCall(row)).toBeNull();
-    });
-
-    /**
-     * A plain property read walks the prototype chain, so a row naming
-     * `__proto__` would otherwise answer with values GitHub never sent and
-     * this platform never wrote.
-     */
-    it("reads own properties only", () => {
-        const row = JSON.stringify(JSON.parse('{"__proto__":{"capability":"triageQueue"}}'));
-
-        expect(parseJournaledCall(row)).toBeNull();
     });
 });
 
@@ -512,14 +312,10 @@ describe("planning a graced act", () => {
         });
     });
 
-    /** The row is unchanged: a notice is an ordinary `postComment` row. */
-    it("spells the notice call exactly as any other comment row", () => {
+    it("plans the notice as an ordinary comment call", () => {
         const plan = planFor(releaseEffect(), config);
         const notice = plan.ok ? plan.calls[1]! : null;
 
-        expect(serializeCall({ capability: "triageQueue", item: ITEM, call: notice! })).toContain(
-            '"verb":"postComment","kind":"notice"',
-        );
         expect(operationOf(notice!)).toBe("postManagedComment");
     });
 });

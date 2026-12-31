@@ -60,14 +60,13 @@ jobs:
           # No compilation step: this workspace typechecks but never emits.
           build-mode: none
           # `paths-ignore` here excludes from ANALYSIS, which is different
-          # from the trigger-level key of the same name. Both trees are
-          # untracked so CI never checks them out — the exclusion documents
+          # from the trigger-level key of the same name. The tree is
+          # untracked so CI never checks it out — the exclusion documents
           # intent, and stops a future contributor's local run drowning in
           # findings from disposable era-1 harness code (D99).
           config: |
             paths-ignore:
               - packages/dev/lab/harness
-              - packages/runtime/data
 
       - name: Analyze
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

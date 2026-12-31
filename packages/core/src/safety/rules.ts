@@ -15,8 +15,6 @@ import type {
     RecordOnlyCode,
     SafetyRefusalCode,
     SafetyVerdict,
-    StandingContext,
-    StandingRequest,
     WriteContext,
     WriteRequest,
 } from "./types.js";
@@ -43,37 +41,26 @@ export function evaluatePreflight(context: WriteContext): SafetyVerdict | null {
     return null;
 }
 
-/** What a rule may look at when it knows nothing about the item. */
-interface StandingFacts {
+/** Everything a rule may look at, derived once so no rule recomputes it. */
+interface Facts {
     readonly config: RepositoryConfig;
     /** The requesting capability's mode, never the file's alone. */
     readonly mode: EffectiveMode;
     /** The start of the UTC day the file's `since` names, or `null` when it states none. */
     readonly since: Date | null;
-    readonly actionClass: StandingRequest["actionClass"];
+    readonly actionClass: WriteRequest["actionClass"];
     readonly capabilityEnabled: boolean;
     readonly missing: readonly string[];
-}
-
-/** Everything a rule may look at, derived once so no rule recomputes it. */
-interface Facts extends StandingFacts {
     readonly request: WriteRequest;
     readonly context: WriteContext;
 }
 
-type StandingRule = (f: StandingFacts) => SafetyVerdict | null;
 type Rule = (f: Facts) => SafetyVerdict | null;
 
-/**
- * A rule with the facts it needs. `standing` rules read only configuration and the
- * installation; `itemState` rules can only be judged against a live read.
- */
-type GeneralRule =
-    | readonly [name: string, rule: StandingRule, scope: "standing"]
-    | readonly [name: string, rule: Rule, scope: "itemState"];
+/** One named rule; the name is what the order is pinned by. */
+type GeneralRule = readonly [name: string, rule: Rule];
 
-const standing = (name: string, rule: StandingRule): GeneralRule => [name, rule, "standing"];
-const itemState = (name: string, rule: Rule): GeneralRule => [name, rule, "itemState"];
+const rule = (name: string, judge: Rule): GeneralRule => [name, judge];
 
 const refuse = (code: SafetyRefusalCode, reason: string): SafetyVerdict => ({
     outcome: "refuse",
@@ -88,12 +75,12 @@ const record = (code: RecordOnlyCode, reason: string): SafetyVerdict => ({
 
 /** The general rules, IN ORDER — order is contract, not style (D39, D52). */
 export const GENERAL_RULES: readonly GeneralRule[] = [
-    standing("observation", (f) =>
+    rule("observation", (f) =>
         f.actionClass === "observation"
             ? record("observation", "observation records a finding")
             : null,
     ),
-    standing("capabilityDisabled", (f) =>
+    rule("capabilityDisabled", (f) =>
         f.capabilityEnabled
             ? null
             : refuse(
@@ -101,7 +88,7 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
                   "the repository did not enable this capability (rule 1)",
               ),
     ),
-    standing("permissionMissing", (f) =>
+    rule("permissionMissing", (f) =>
         f.missing.length === 0
             ? null
             : refuse(
@@ -110,7 +97,7 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
               ),
     ),
     // Reads the derived world, never `claims.closed`, which defaults to no claim (D47).
-    itemState("itemClosed", (f) =>
+    rule("itemClosed", (f) =>
         f.context.world.closure === null
             ? null
             : refuse(
@@ -118,13 +105,13 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
                   `the item is closed (${f.context.world.closure}) — a closed item accepts no capability write`,
               ),
     ),
-    itemState("itemBlocked", (f) =>
+    rule("itemBlocked", (f) =>
         isBlocked(f.context.world.observedMeanings)
             ? refuse("itemBlocked", "the item is blocked — capability writes are paused")
             : null,
     ),
     // Before the comparison: unestablished ordering is a conflict, not an absence.
-    itemState("humanOrderingUnknown", (f) =>
+    rule("humanOrderingUnknown", (f) =>
         f.context.latestHumanChangeAt === "unknown"
             ? refuse(
                   "humanOrderingUnknown",
@@ -132,7 +119,7 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
               )
             : null,
     ),
-    itemState("invalidTimestamp", (f) =>
+    rule("invalidTimestamp", (f) =>
         !Number.isFinite(f.request.causeObservedAt.getTime()) ||
         (f.request.evaluatedAt !== undefined &&
             !Number.isFinite(f.request.evaluatedAt.getTime())) ||
@@ -147,7 +134,7 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
             : null,
     ),
     // Ties go to the human — `>=`, not `>` (D33); GitHub dates changes in whole seconds (D221).
-    itemState("newerHumanChange", (f) =>
+    rule("newerHumanChange", (f) =>
         f.context.latestHumanChangeAt !== null &&
         f.context.latestHumanChangeAt !== "unknown" &&
         secondOf(f.context.latestHumanChangeAt) >=
@@ -158,13 +145,13 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
               )
             : null,
     ),
-    standing("modeDisabled", (f) =>
+    rule("modeDisabled", (f) =>
         f.mode.mode === "disabled"
             ? refuse("modeDisabled", "the repository mode is disabled")
             : null,
     ),
     // The touch or the occasion, never `updated_at`, which every label, comment and bot write moves.
-    itemState("beforeSince", (f) =>
+    rule("beforeSince", (f) =>
         f.since !== null &&
         (f.request.touchedAt ?? f.request.causeObservedAt).getTime() < f.since.getTime()
             ? record(
@@ -173,7 +160,7 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
               )
             : null,
     ),
-    standing("modeRecordsOnly", (f) =>
+    rule("modeRecordsOnly", (f) =>
         f.mode.mode === "observe" || f.mode.mode === "dry-run"
             ? record(
                   "modeRecordsOnly",
@@ -183,12 +170,13 @@ export const GENERAL_RULES: readonly GeneralRule[] = [
     ),
 ];
 
-function standingFacts(
-    request: StandingRequest,
+/** The ordered rules, run in order — both gates arrive here after their own policy. */
+export function evaluateGeneralRulesAfterPreflight(
+    request: WriteRequest,
     config: RepositoryConfig,
-    context: StandingContext,
-): StandingFacts {
-    return {
+    context: WriteContext,
+): SafetyVerdict {
+    const facts: Facts = {
         config,
         mode: effectiveMode(config, request.capability),
         since: config.since === undefined ? null : sinceStart(config.since),
@@ -196,37 +184,11 @@ function standingFacts(
         // Derived, never supplied: the reviewed file is the only source (D73).
         capabilityEnabled: config.capabilities[request.capability]?.enabled === true,
         missing: missingPermissions(request.requiredPermissions, context.installationGrants),
+        request,
+        context,
     };
-}
-
-/** The ordered rules, run in order — both gates arrive here after their own policy. */
-export function evaluateGeneralRulesAfterPreflight(
-    request: WriteRequest,
-    config: RepositoryConfig,
-    context: WriteContext,
-): SafetyVerdict {
-    const facts: Facts = { ...standingFacts(request, config, context), request, context };
-    for (const [, rule] of GENERAL_RULES) {
-        const verdict = rule(facts);
-        if (verdict !== null) return verdict;
-    }
-    return { outcome: "apply" };
-}
-
-/**
- * The kill switch and every `standing` rule, in the same order — the standing
- * gate a caller holding no item can still consult.
- */
-export function evaluateStandingRules(
-    request: StandingRequest,
-    config: RepositoryConfig,
-    context: StandingContext,
-): SafetyVerdict {
-    if (context.killSwitchActive) return KILL_SWITCH;
-    const facts = standingFacts(request, config, context);
-    for (const entry of GENERAL_RULES) {
-        if (entry[2] !== "standing") continue;
-        const verdict = entry[1](facts);
+    for (const [, judge] of GENERAL_RULES) {
+        const verdict = judge(facts);
         if (verdict !== null) return verdict;
     }
     return { outcome: "apply" };

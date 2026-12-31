@@ -2,13 +2,8 @@
 
 export * from "./apply/apply.js";
 export * from "./effects.js";
-/** The four walks the write path is driven through; `apply/operations/` is otherwise internal. */
-export {
-    operationOf,
-    parseJournaledCall,
-    planFor,
-    serializeCall,
-} from "./apply/operations/index.js";
+/** The two walks the write path is driven through; `apply/operations/` is otherwise internal. */
+export { operationOf, planFor } from "./apply/operations/index.js";
 export * from "./compose/seams.js";
 export * from "./decide/externals.js";
 /** Published because the sweep's seam names its shapes. */

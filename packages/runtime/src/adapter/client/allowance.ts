@@ -223,5 +223,7 @@ export function createAllowance({
             mutationCap = calls;
             mutationsSpent = 0;
         },
+        mutationsLeft: (): number | null =>
+            Number.isFinite(mutationCap) ? Math.max(0, mutationCap - mutationsSpent) : null,
     };
 }

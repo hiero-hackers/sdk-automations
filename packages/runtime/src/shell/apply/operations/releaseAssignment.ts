@@ -1,7 +1,6 @@
-/** A clock-triggered release: the plan, its row, and the assignee read that proves it. */
+/** A clock-triggered release: the plan, and the assignee read that proves it. */
 
 import { planWithNotice, type OperationHandler } from "./handler.js";
-import { text } from "./row.js";
 
 export const releaseAssignment: OperationHandler<"releaseAssignment"> = {
     verbs: ["releaseAssignment"],
@@ -15,21 +14,11 @@ export const releaseAssignment: OperationHandler<"releaseAssignment"> = {
             effect.intent.grace?.notice.body ?? null,
         ),
 
-    serialize: (call) => ({ verb: call.verb, login: call.login }),
-
-    parse(row) {
-        const login = text(row, "login");
-        return login === null ? null : { verb: "releaseAssignment", login };
-    },
-
     /** One named login, so the other assignees are left where they are (D63). */
     send: async (call, pass) =>
         await pass.writer.releaseAssignment(pass.item, call.login, pass.allowance),
 
-    /**
-     * This login, gone from the list the item carries.
-     * One read rather than D46's two: a stale list still naming the login answers `notHeld`, which asks again, so staleness cannot confirm a release that did not land.
-     */
+    /** This login gone from the item's list, in one read: a stale list answers `notHeld`, which confirms nothing (D46). */
     async confirm(call, pass) {
         const seen = await pass.reader.assignees(pass.item);
         if (!seen.ok) return "unknown";

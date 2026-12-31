@@ -40,13 +40,13 @@ interface OperationVerbs {
 /** The `Call` members one operation's handler owns. */
 export type CallOf<K extends IntentOperation> = Extract<Call, { verb: OperationVerbs[K] }>;
 
-/** What one send may know: the item, the two seams, and this effect's own identity. */
 /** A call held back by its own operation: the code the row carries, and the sentence beside it. */
 export interface Hold {
     readonly code: EffectCode;
     readonly detail: string;
 }
 
+/** What one send may know: the item, the two seams, and this effect's own identity. */
 export interface SendContext {
     readonly item: ItemRef;
     readonly writer: WriteVerbs;
@@ -92,15 +92,11 @@ export interface OperationTraits {
 }
 
 export interface OperationHandler<K extends IntentOperation> {
-    /** The call verbs this operation's rows carry — `operationOf` is derived from these. */
+    /** The call verbs this operation plans — `operationOf` is derived from these. */
     readonly verbs: readonly Call["verb"][];
     readonly traits: OperationTraits;
     /** The calls one approved effect takes, in send order, or the reason it takes none. */
     plan(effect: Effect & { intent: Intent<K> }, config: RepositoryConfig): Plan;
-    /** The row fields after the head — `verb` first, then the call's own, in row order. */
-    serialize(call: CallOf<K>): Record<string, unknown>;
-    /** The call a row's bytes hold, or `null`; total over `unknown`. */
-    parse(row: unknown): CallOf<K> | null;
     /** Why this call must not be sent now, or `null`; an operation's own ceiling, judged before the send. */
     hold?(call: CallOf<K>, pass: SendContext): Promise<Hold | null>;
     /** One call, sent; the read-before-write for a comment lives here. */

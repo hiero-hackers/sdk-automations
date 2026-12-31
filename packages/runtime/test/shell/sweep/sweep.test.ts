@@ -38,11 +38,12 @@ import {
     createDeliveries,
     createItemDecider,
     createSweep,
-    serializeCall,
     SWEEP_WRITE_CALLS,
     sweepScheduleId,
+    type ConfigurationRead,
     type Decided,
     type EffectOutcome,
+    type Fired,
     type Firing,
     type ItemInput,
     type ShellEvent,
@@ -262,6 +263,12 @@ function handedIn(
     };
 }
 
+/** The file as a lane read it: `null` is a read that failed. */
+const readAs = (config: RepositoryConfig | null): ConfigurationRead =>
+    config === null
+        ? { ok: false, reason: "unreadable", detail: "the file could not be read" }
+        : { ok: true, config };
+
 function scriptedProcessor(
     config: RepositoryConfig | null,
     onFacts?: () => never,
@@ -271,7 +278,7 @@ function scriptedProcessor(
     return {
         decided,
         processor: {
-            configuration: () => Promise.resolve(config),
+            configuration: () => Promise.resolve(readAs(config)),
             decideItem: (...args) => {
                 record(...args);
                 onFacts?.();
@@ -286,7 +293,7 @@ interface Driven {
     readonly decided: Handed[];
     /** What each firing told the reader to read (D195). */
     readonly groups: NeededGroups[];
-    run(): Promise<void>;
+    run(): Promise<Fired>;
 }
 
 function driven(script: Script = {}, config = configFrom(CONFIG_TEXT, CAPABILITIES)): Driven {
@@ -368,8 +375,17 @@ describe("one firing", () => {
         expect(decided.map(({ input }) => input.facts.links)).toEqual([UNREAD, UNREAD]);
     });
 
-    it("says when it started and what it read, in two lines", async () => {
-        await driven().run();
+    it("says when it started and what it read, in two lines, and returns the same numbers", async () => {
+        const fired = await driven().run();
+
+        expect(fired).toEqual({
+            swept: expect.objectContaining({ items: 2, decided: 2, unread: 1, resumeAfter: null }),
+            stopped: null,
+            failure: null,
+        });
+        expect(events("sweepFinished")).toEqual([
+            { event: "sweepFinished", scheduleId: SCHEDULE, ...fired.swept },
+        ]);
 
         expect(events("sweepClaimed")).toEqual([
             {
@@ -404,20 +420,25 @@ describe("a firing that reads nothing", () => {
             items: { ok: false, detail: "GitHub refused the read" },
         });
 
-        await run();
+        const fired = await run();
 
         expect(decided).toEqual([]);
         expect(events("sweepUnreadable")).toMatchObject([
             { scheduleId: SCHEDULE, detail: "GitHub refused the read" },
         ]);
         expect(events("sweepFinished")).toMatchObject([{ items: 0, decided: 0 }]);
+        expect(fired).toMatchObject({
+            swept: { items: 0, decided: 0 },
+            stopped: { kind: "sweepUnreadable", detail: "GitHub refused the read" },
+            failure: null,
+        });
     });
 
     it("reads no item when the configuration could not be read, and reports that read", async () => {
         const reader = scriptedReader();
         const { processor, decided } = scriptedProcessor(null);
         const allowance = spending();
-        const configuration = (): Promise<RepositoryConfig | null> => {
+        const configuration = (): Promise<ConfigurationRead> => {
             allowance.charge("core");
             return processor.configuration();
         };
@@ -432,12 +453,24 @@ describe("a firing that reads nothing", () => {
             log,
         });
 
-        await sweep.fire(FIRING);
+        const fired = await sweep.fire(FIRING);
 
         expect(decided).toEqual([]);
         expect(events("sweepFinished")).toMatchObject([
             { items: 0, spent: { core: 1, graphql: 0, mutations: 0 } },
         ]);
+        expect(fired).toEqual({
+            swept: expect.objectContaining({
+                items: 0,
+                spent: { core: 1, graphql: 0, mutations: 0 },
+            }),
+            stopped: {
+                kind: "configurationUnavailable",
+                reason: "unreadable",
+                detail: "the file could not be read",
+            },
+            failure: null,
+        });
     });
 
     it("reads no item when the repository enables no clock-driven capability", async () => {
@@ -446,10 +479,11 @@ describe("a firing that reads nothing", () => {
             configFrom("schemaVersion: 2\nmode: dry-run\n", CAPABILITIES),
         );
 
-        await run();
+        const fired = await run();
 
         expect(decided).toEqual([]);
         expect(events("sweepFinished")).toMatchObject([{ items: 0 }]);
+        expect(fired).toMatchObject({ swept: { items: 0 }, stopped: null, failure: null });
     });
 
     it("contains a decision that threw, and still says it finished", async () => {
@@ -468,11 +502,14 @@ describe("a firing that reads nothing", () => {
             log,
         });
 
-        await sweep.fire(FIRING);
+        const fired = await sweep.fire(FIRING);
 
         expect(events("sweepFailed")).toMatchObject([
             { detail: expect.stringContaining("closed") },
         ]);
+        expect(fired.stopped).toBeNull();
+        expect(events("sweepFailed")).toEqual([{ event: "sweepFailed", detail: fired.failure }]);
+        expect(fired.failure).toMatch(/^Error: the store is closed\n/);
         expect(events("sweepFinished")).toMatchObject([{ items: 0, decided: 0 }]);
     });
 
@@ -542,7 +579,7 @@ function writing(config: RepositoryConfig): Writing {
         handed,
         written,
         processor: {
-            configuration: () => Promise.resolve(config),
+            configuration: () => Promise.resolve(readAs(config)),
             decideItem: (...args) => {
                 const { input, config: under, allowance } = record(...args);
                 const { item } = input.facts;
@@ -606,7 +643,8 @@ describe("the writes one firing may send", () => {
             repository: REPOSITORY,
             processor: sweeping(
                 {
-                    configuration: () => Promise.resolve(configFrom(CONFIG_TEXT, CAPABILITIES)),
+                    configuration: () =>
+                        Promise.resolve(readAs(configFrom(CONFIG_TEXT, CAPABILITIES))),
                     // The shipped composition wires no applier, so active mode ends here.
                     decideItem: () =>
                         Promise.resolve({
@@ -658,7 +696,7 @@ interface Budgeted {
     /** What the next firing's list answers; a case may make it unreadable. */
     readonly listing: { items: SweptItems };
     /** Fire once, `days` days on, resumed where the last firing stopped. */
-    fire(days: number): Promise<void>;
+    fire(days: number): Promise<Fired>;
 }
 
 /** One sweep under an allowance of `coreCap` requests, fired as often as a case likes. */
@@ -982,7 +1020,7 @@ interface Snapshotting {
     /** What the next firing's list answers; a case may drop an item from it. */
     readonly listing: { items: SweptItems };
     /** Fire at `at`. */
-    fire(at: string): Promise<void>;
+    fire(at: string): Promise<Fired>;
 }
 
 /**
@@ -1232,7 +1270,7 @@ describe("the reader and the driver together", () => {
         });
         const lane = createDeliveries({
             capabilities,
-            lane: () => ({ configSource, decideItem }),
+            lane: { configSource, decideItem },
             repository: REPOSITORY,
             clock: () => NOW,
             log,
@@ -1246,7 +1284,7 @@ describe("the reader and the driver together", () => {
             repository: REPOSITORY,
             processor: sweeping(
                 {
-                    configuration: () => lane.configuration(REPOSITORY),
+                    configuration: () => lane.configuration(),
                     decideItem: async (input, config, at, allowance) => {
                         record(input, config, at, allowance);
                         const answer = await decideItem(input, config, at, allowance);
@@ -1488,11 +1526,7 @@ describe("an item the platform released within the minute", () => {
             ...fact,
             kind: "sent",
             at: DECLARED_AT,
-            payload: serializeCall({
-                capability: "inactivity",
-                item: ISSUE,
-                call: { verb: "releaseAssignment", login: "bob" },
-            }),
+            payload: null,
         });
         into.ledger.record({ ...fact, kind: "landed", at: JOURNAL_CLOSED_AT, payload: null });
     }
@@ -1518,7 +1552,7 @@ describe("an item the platform released within the minute", () => {
         });
         const lane = createDeliveries({
             capabilities,
-            lane: () => ({
+            lane: {
                 configSource: {
                     load: () =>
                         Promise.resolve({
@@ -1527,7 +1561,7 @@ describe("an item the platform released within the minute", () => {
                         }),
                 },
                 decideItem,
-            }),
+            },
             repository: REPOSITORY,
             clock: () => NOW,
             log,
@@ -1539,7 +1573,7 @@ describe("an item the platform released within the minute", () => {
             repository: REPOSITORY,
             processor: sweeping(
                 {
-                    configuration: () => lane.configuration(REPOSITORY),
+                    configuration: () => lane.configuration(),
                     decideItem: async (input, config, at, allowance) => {
                         const answer = await decideItem(input, config, at, allowance);
                         answers.push(answer);

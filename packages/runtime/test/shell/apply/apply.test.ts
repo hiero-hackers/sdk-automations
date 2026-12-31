@@ -1,16 +1,10 @@
 /**
- * The write path's one promise: whatever a crash, a lost response or a
- * concurrent human does, the repository is changed at most once and the
- * ledger always says which.
+ * The write path's one promise: an approved effect is gated once, sent call by call
+ * inside the run that decided it, and the outcome says what GitHub ended up holding.
  *
- * Every case here is a claim about a WINDOW — a named point between the
- * recorded send, the send itself and the acknowledgement — and the fake GitHub
- * in `effect-harness.ts` is what puts a crash inside one. A test that asserted
- * only the final world would pass for a path that sent twice and got lucky,
- * so the assertions are on the calls made as well as the world reached.
- *
- * The store is real, because the ledger is the mechanism under test. A run that
- * died is a second applier over the same ledger; the run after it starts empty.
+ * A test that asserted only the final world would pass for a path that sent twice and
+ * got lucky, so the assertions are on the calls made as well as the world reached.
+ * The store is real: one `Store` is one run, and the run after it starts empty (D257).
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -21,9 +15,11 @@ import {
     type ItemRef,
 } from "@hiero-hackers/automation-core";
 import {
+    fold,
     Store,
     type Fact,
     type LandedWrite,
+    type LedgerState,
     type StoredWarning,
 } from "../../../src/store/index.js";
 import {
@@ -32,7 +28,6 @@ import {
     type EffectExternalsSource,
 } from "../../../src/shell/apply/apply.js";
 import type { EffectOutcome } from "../../../src/shell/effects.js";
-import { serializeCall } from "../../../src/shell/apply/operations/index.js";
 import { standing } from "../../../src/shell/observe/standing.js";
 import { stubbedExternals } from "../stubbed-externals.js";
 import { spending } from "../spending.js";
@@ -88,6 +83,10 @@ function applierOver(github: FakeGitHub, overrides: ApplierOverrides = {}): Appl
 
 const keyOf = (effect: ReturnType<typeof labelEffect>): string => effect.intent.idempotencyKey;
 
+/** Where the run's ledger says one effect stands, for a plan of `planLength` calls. */
+const stateOf = (effectId: string, planLength: number, of: Store = store): LedgerState =>
+    fold(of.ledger.factsOf(effectId), planLength);
+
 /** Every effect on the two items these cases write to whose newest send nothing has closed. */
 function openSends(): string[] {
     return [ITEM, PULL]
@@ -95,8 +94,8 @@ function openSends(): string[] {
         .filter((effectId) => standing(store, effectId).startsWith("open "));
 }
 
-/** One `sent` fact, as the applier appends one — the open send a crashed worker leaves. */
-function sent(effectId: string, payload: string, over: Partial<Fact> = {}): void {
+/** One `sent` fact, as the applier appends one. */
+function sent(effectId: string, over: Partial<Fact> = {}): void {
     store.ledger.record({
         effectId,
         seq: 1,
@@ -110,14 +109,14 @@ function sent(effectId: string, payload: string, over: Partial<Fact> = {}): void
         login: null,
         code: null,
         detail: null,
-        payload,
+        payload: null,
         ...over,
     });
 }
 
 /** The `landed` fact that closes one, carrying the same identity (D159). */
 function landed(effectId: string, over: Partial<Fact> = {}): void {
-    sent(effectId, "", { ...over, kind: "landed", payload: null });
+    sent(effectId, { ...over, kind: "landed" });
 }
 
 /** The `warned` fact an act's warning comment appends when it lands (grace.md §3, D162). */
@@ -164,7 +163,7 @@ describe("an effect nothing has started", () => {
         });
         expect(github.calls).toEqual([`addLabel ${READY_LABEL}`]);
         expect(github.world.labels).toEqual([READY_LABEL]);
-        expect(store.ledger.stateOf(keyOf(effect), 2)).toMatchObject({
+        expect(stateOf(keyOf(effect), 2)).toMatchObject({
             kind: "settled",
             how: "landed",
         });
@@ -221,6 +220,49 @@ describe("an effect nothing has started", () => {
         expect(holding.world.definedLabels).toEqual([TRIAGE_LABEL]);
     });
 
+    it("cannot say who defined a label when the list is unreadable after a conflict", async () => {
+        const github = fakeGitHub({ definedLabels: [] });
+        Object.assign(github.writer, {
+            createLabel: () => {
+                github.faults.presence = "unknown";
+                return Promise.resolve({ outcome: "conflict", detail: "label already exists" });
+            },
+        });
+
+        const outcome = one(
+            await applierOver(github).applyAll([labelEffect({ meaning: "ready" })], configFor()),
+        );
+
+        expect(outcome).toMatchObject({
+            outcome: "unknown",
+            code: "writeUnknown",
+            detail: "the read-back could not establish whether another writer defined this label",
+        });
+        expect(github.world.labels).toEqual([]);
+    });
+
+    it("leaves an add open when the item's labels cannot be read back", async () => {
+        const github = fakeGitHub();
+        const addLabel = github.writer.addLabel;
+        Object.assign(github.writer, {
+            addLabel: async (...args: Parameters<typeof addLabel>) => {
+                const result = await addLabel(...args);
+                github.faults.presence = "unknown";
+                return result;
+            },
+        });
+        const effect = labelEffect({ meaning: "ready" });
+
+        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
+
+        expect(outcome).toMatchObject({
+            outcome: "unknown",
+            code: "postconditionUnconfirmed",
+            detail: "GitHub accepted the addLabel but the read-back answered unknown",
+        });
+        expect(stateOf(keyOf(effect), 2)).toMatchObject({ kind: "open", seq: 2 });
+    });
+
     it("stops at the define when the repository's label list cannot be read", async () => {
         const github = fakeGitHub({ definedLabels: [] });
         github.faults.presence = "unknown";
@@ -242,7 +284,18 @@ describe("an effect nothing has started", () => {
         expect(outcome).toMatchObject({ outcome: "already", code: null });
     });
 
-    it("never sends again once the journal says the plan is complete", async () => {
+    it("says `already` when every call of the plan already held, and why", async () => {
+        const github = fakeGitHub({ labels: [READY_LABEL] });
+        github.faults.scripted = [{ outcome: "already" }];
+
+        const outcome = one(
+            await applierOver(github).applyAll([labelEffect({ meaning: "ready" })], configFor()),
+        );
+
+        expect(outcome.detail).toBe("every call in this plan already held");
+    });
+
+    it("never sends an effect twice in one run, whatever became of the first", async () => {
         const github = fakeGitHub();
         const effect = labelEffect({ meaning: "ready" });
         const applier = applierOver(github);
@@ -250,11 +303,36 @@ describe("an effect nothing has started", () => {
         await applier.applyAll([effect], configFor());
         const second = one(await applier.applyAll([effect], configFor()));
 
-        expect(second).toMatchObject({
+        expect(second).toEqual({
+            effectId: keyOf(effect),
+            capability: "triageQueue",
+            operation: "applyMappedLabel",
+            item: ITEM,
             outcome: "already",
-            detail: "the ledger says every call in this effect's plan landed",
+            code: null,
+            detail: "this run already sent this effect; nothing more is sent",
         });
         expect(github.calls).toHaveLength(1);
+    });
+
+    it("does not send again after a send GitHub asked to retry", async () => {
+        const github = fakeGitHub();
+        github.faults.scripted = [{ outcome: "retryLater", detail: "secondary rate limit" }];
+        const effect = labelEffect({ meaning: "ready" });
+        const applier = applierOver(github);
+
+        const first = one(await applier.applyAll([effect], configFor()));
+        const second = one(await applier.applyAll([effect], configFor()));
+
+        expect(first).toMatchObject({
+            outcome: "retryLater",
+            code: "writeRetryLater",
+            detail: "secondary rate limit",
+        });
+        expect(second).toMatchObject({ outcome: "already" });
+        expect(callsOf(github, "addLabel")).toHaveLength(1);
+        expect(github.world.labels).toEqual([]);
+        expect(openSends()).toHaveLength(1);
     });
 
     it("journals the configuration revision the decision was made under", async () => {
@@ -269,24 +347,6 @@ describe("an effect nothing has started", () => {
             { kind: "landed", verb: "defineLabel", revision: "rev-abc" },
             { kind: "sent", verb: "addLabel", revision: "rev-abc" },
         ]);
-    });
-
-    it("does not resend an open call after the configuration changes", async () => {
-        const github = fakeGitHub();
-        github.faults.scripted = [{ outcome: "retryLater", detail: "rate limited" }];
-        const effect = labelEffect({ meaning: "ready" });
-        const applier = applierOver(github);
-
-        await applier.applyAll([effect], configFor("active", "rev-a"));
-        const outcome = one(await applier.applyAll([effect], configFor("active", "rev-b")));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "configurationChanged" });
-        expect(callsOf(github, "addLabel")).toHaveLength(1);
-        expect(openSends()).toEqual([]);
-        expect(store.ledger.stateOf(keyOf(effect), 2)).toMatchObject({
-            kind: "settled",
-            how: "refused",
-        });
     });
 
     it("applies each approved effect in turn, in the order it was approved", async () => {
@@ -320,15 +380,15 @@ describe("an effect nothing has started", () => {
 
         expect(outcome).toMatchObject({ outcome: "refused", code: "labelUnmapped" });
         expect(github.calls).toEqual([]);
-        expect(store.ledger.stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
+        expect(stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
     });
 });
 
-// ─── Case 1: the three crash windows ─────────────────────────────────
+// ─── A send nothing confirmed ────────────────────────────────────────
 
-describe("a crash at each window between deciding and acknowledging", () => {
-    /** Window 1: the process died before the journal row existed. */
-    it("leaves the journal empty, so the next pass is a fresh one", async () => {
+describe("a send GitHub did not confirm", () => {
+    /** A seam that throws is a crash: the pass ends there, and nothing was recorded or sent. */
+    it("records nothing when the item read throws, so a later pass starts fresh", async () => {
         const github = fakeGitHub();
         github.faults.itemReadThrows = true;
         const effect = commentEffect({ body: "hello" });
@@ -337,7 +397,7 @@ describe("a crash at each window between deciding and acknowledging", () => {
             "the item read seam broke",
         );
 
-        expect(store.ledger.stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
+        expect(store.ledger.factsOf(keyOf(effect))).toEqual([]);
         expect(github.calls).toEqual([]);
 
         github.faults.itemReadThrows = false;
@@ -348,55 +408,10 @@ describe("a crash at each window between deciding and acknowledging", () => {
         expect(appComments(github)).toHaveLength(1);
     });
 
-    /** Window 2: the send was recorded, then the process died before GitHub saw anything. */
-    it("resends a call the read-back proves never landed", async () => {
-        const github = fakeGitHub();
-        github.faults.crashOn = { verb: "createComment", when: "beforeSend" };
-        const effect = commentEffect({ body: "hello" });
-
-        await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow(
-            "crash before createComment",
-        );
-
-        expect(store.ledger.stateOf(keyOf(effect), 1)).toMatchObject({ kind: "open", seq: 1 });
-        expect(appComments(github)).toEqual([]);
-
-        github.faults.crashOn = null;
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        expect(appComments(github)).toHaveLength(1);
-        expect(store.ledger.stateOf(keyOf(effect), 1)).toMatchObject({
-            kind: "settled",
-            how: "landed",
-        });
-    });
-
-    /** Window 3: GitHub had it, and the acknowledgement was lost. */
-    it("closes a call the read-back finds already there, and sends nothing", async () => {
-        const github = fakeGitHub();
-        github.faults.crashOn = { verb: "createComment", when: "afterSend" };
-        const effect = commentEffect({ body: "hello" });
-
-        await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow(
-            "crash after createComment",
-        );
-
-        expect(store.ledger.stateOf(keyOf(effect), 1)).toMatchObject({ kind: "open" });
-        expect(appComments(github)).toHaveLength(1);
-
-        github.faults.crashOn = null;
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        expect(callsOf(github, "createComment")).toHaveLength(1);
-        expect(appComments(github)).toHaveLength(1);
-    });
-
     /**
      * GitHub said it applied the change and the read-back says it is not
-     * there. Nothing may close on that: the row stays open so a later read
-     * decides, rather than the journal recording a landing nobody saw.
+     * there. Nothing may close on that: the send stays open in the run's
+     * summary, rather than the ledger recording a landing nobody saw.
      */
     it("will not close a call whose postcondition it could not see", async () => {
         const github = fakeGitHub();
@@ -428,33 +443,6 @@ describe("a crash at each window between deciding and acknowledging", () => {
         });
         expect(openSends()).toHaveLength(1);
     });
-
-    it("closes an open row it cannot read, rather than resending from guesswork", async () => {
-        const github = fakeGitHub();
-        const effect = labelEffect({ meaning: "ready" });
-        sent(keyOf(effect), "not a row");
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "rowUnreadable" });
-        expect(github.calls).toEqual([]);
-        expect(openSends()).toEqual([]);
-    });
-
-    it("leaves the row open when the read-back cannot tell either way", async () => {
-        const github = fakeGitHub();
-        github.faults.crashOn = { verb: "createComment", when: "beforeSend" };
-        const effect = commentEffect({ body: "hello" });
-        await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow();
-
-        github.faults.crashOn = null;
-        github.faults.presence = "unknown";
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "unknown", code: "writeUnknown" });
-        expect(openSends()).toHaveLength(1);
-        expect(appComments(github)).toEqual([]);
-    });
 });
 
 // ─── Case 2: a run that died, seen by the run that replaces it ───────
@@ -463,7 +451,7 @@ describe("a crash at each window between deciding and acknowledging", () => {
 describe("a run that died after sending, seen by the run that replaces it", () => {
     it("finds the comment the dead run posted, and sends nothing", async () => {
         const github = fakeGitHub();
-        github.faults.crashOn = { verb: "createComment", when: "afterSend" };
+        github.faults.crashOn = "createComment";
         const effect = commentEffect({ body: "hello" });
 
         await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow(
@@ -478,7 +466,7 @@ describe("a run that died after sending, seen by the run that replaces it", () =
 
         expect(outcome).toMatchObject({ outcome: "already" });
         expect(callsOf(github, "createComment")).toHaveLength(1);
-        expect(next.ledger.stateOf(keyOf(effect), 1)).toMatchObject({
+        expect(stateOf(keyOf(effect), 1, next)).toMatchObject({
             kind: "settled",
             how: "landed",
         });
@@ -488,209 +476,19 @@ describe("a run that died after sending, seen by the run that replaces it", () =
 // ─── Case 3: the double post that cannot happen ──────────────────────
 
 describe("a comment create whose answer was lost", () => {
-    it("is never posted twice, however many times the delivery is retried", async () => {
+    it("is never posted twice, however many runs decide it again", async () => {
         const github = fakeGitHub();
-        github.faults.crashOn = { verb: "createComment", when: "afterSend" };
+        github.faults.crashOn = "createComment";
         const effect = commentEffect({ body: "hello" });
         await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow();
 
         github.faults.crashOn = null;
         for (let retry = 0; retry < 3; retry += 1) {
-            await applierOver(github).applyAll([effect], configFor());
+            await applierOver(github, { store: new Store() }).applyAll([effect], configFor());
         }
 
         expect(callsOf(github, "createComment")).toHaveLength(1);
         expect(appComments(github)).toHaveLength(1);
-    });
-});
-
-// ─── Case 4, 9, 10: the next pass over an open send ──────────────────
-
-describe("the next pass over a send nobody closed", () => {
-    /** A label effect whose add a crashed worker journaled and never sent; the define landed. */
-    const orphaned = async (github: FakeGitHub): Promise<ReturnType<typeof labelEffect>> => {
-        const effect = labelEffect({ meaning: "ready" });
-        github.faults.crashOn = { verb: "addLabel", when: "beforeSend" };
-        await expect(applierOver(github).applyAll([effect], configFor())).rejects.toThrow(
-            "crash before addLabel",
-        );
-        github.faults.crashOn = null;
-        github.calls.length = 0;
-        expect(openSends()).toHaveLength(1);
-        return effect;
-    };
-
-    it("closes a call GitHub already has, without sending anything", async () => {
-        const github = fakeGitHub({ labels: [READY_LABEL] });
-        const effect = await orphaned(github);
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        expect(github.calls).toEqual([]);
-        expect(openSends()).toEqual([]);
-    });
-
-    it("resends a call GitHub confirms it never had, exactly once", async () => {
-        const github = fakeGitHub();
-        const effect = await orphaned(github);
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        expect(callsOf(github, "addLabel")).toEqual([`addLabel ${READY_LABEL}`]);
-        expect(github.world.labels).toEqual([READY_LABEL]);
-        expect(openSends()).toEqual([]);
-    });
-
-    it("closes a landed call even when the configuration changed", async () => {
-        const github = fakeGitHub({ labels: [READY_LABEL] });
-        const effect = await orphaned(github);
-
-        await applierOver(github).applyAll([effect], configFor("active", "rev-2"));
-
-        expect(github.calls).toEqual([]);
-        expect(openSends()).toEqual([]);
-    });
-
-    it("keeps an unknown call open when the configuration changed", async () => {
-        const github = fakeGitHub();
-        const effect = await orphaned(github);
-        github.faults.presence = "unknown";
-
-        const outcome = one(
-            await applierOver(github).applyAll([effect], configFor("active", "rev-2")),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "unknown", code: "writeUnknown" });
-        expect(github.calls).toEqual([]);
-        expect(openSends()).toHaveLength(1);
-    });
-
-    it.each([
-        ["the repository left active mode", configFor("dry-run"), "modeRecordsOnly"],
-        ["the repository is disabled", configFor("disabled"), "modeDisabled"],
-        ["the capability was turned off", configWithCapabilityOff(), "capabilityDisabled"],
-    ])("closes the row for good when %s", async (_label, config, code) => {
-        const github = fakeGitHub();
-        const effect = await orphaned(github);
-
-        const outcome = one(await applierOver(github).applyAll([effect], config));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code });
-        expect(github.calls).toEqual([]);
-        expect(openSends()).toEqual([]);
-    });
-
-    /**
-     * The standing gate runs core's rules, so its PRECEDENCE is core's too: with
-     * the repository disabled and the capability turned off at once, the code an
-     * operator reads is the one a fresh decision would have reported.
-     */
-    it("names the same code core would when two gates trip together", async () => {
-        const github = fakeGitHub();
-        const effect = await orphaned(github);
-        const disabledAndOff = {
-            ...configFor("disabled"),
-            capabilities: { triageQueue: { enabled: false, settings: {} } },
-        };
-
-        const outcome = one(await applierOver(github).applyAll([effect], disabledAndOff));
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "capabilityDisabled" });
-    });
-
-    it("closes the row for good when a kill switch is active", async () => {
-        const github = fakeGitHub();
-        const effect = await orphaned(github);
-
-        const outcome = one(
-            await applierOver(github, {
-                externals: () => stubbedExternals({ killSwitchActive: true }),
-            }).applyAll([effect], configFor()),
-        );
-
-        expect(outcome).toMatchObject({
-            outcome: "refused",
-            code: "killSwitch",
-            detail: "a kill switch is active",
-        });
-        expect(github.calls).toEqual([]);
-        expect(openSends()).toEqual([]);
-    });
-
-    it("closes the row for good when the token no longer grants the write", async () => {
-        const github = fakeGitHub();
-        const effect = await orphaned(github);
-
-        const outcome = one(
-            await applierOver(github, {
-                externals: () => stubbedExternals({ installationGrants: ["issues:read"] }),
-            }).applyAll([effect], configFor()),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "permissionMissing" });
-        expect(openSends()).toEqual([]);
-    });
-
-    it("leaves the row open when the standing gate itself could not be read", async () => {
-        const github = fakeGitHub();
-        const effect = await orphaned(github);
-
-        const outcome = one(
-            await applierOver(github, {
-                externals: () => {
-                    throw new Error("live externals unavailable");
-                },
-            }).applyAll([effect], configFor()),
-        );
-
-        // Not a refusal: nothing said no, so the row is not closed.
-        expect(outcome.outcome).not.toBe("refused");
-        expect(github.calls).toEqual([]);
-        expect(openSends()).toHaveLength(1);
-    });
-
-    /** The hourly content ceiling reaches the applier as a retryLater: the comment is owed. */
-    it("leaves a comment the creation ceiling refused open, and posts it next pass", async () => {
-        const github = fakeGitHub();
-        github.faults.scripted = [
-            { outcome: "retryLater", detail: "this hour's content-creation ceiling is reached" },
-        ];
-        const effect = commentEffect();
-
-        const first = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(first).toMatchObject({
-            outcome: "retryLater",
-            code: "writeRetryLater",
-            detail: "this hour's content-creation ceiling is reached",
-        });
-        expect(appComments(github)).toEqual([]);
-        expect(openSends()).toHaveLength(1);
-
-        await applierOver(github).applyAll([effect], configFor());
-
-        expect(appComments(github)).toHaveLength(1);
-        expect(openSends()).toEqual([]);
-    });
-
-    /** Case 10: a rate limit leaves the row open, and one pass clears it. */
-    it("turns a retryLater into exactly one resend", async () => {
-        const github = fakeGitHub();
-        github.faults.scripted = [{ outcome: "retryLater", detail: "secondary rate limit" }];
-        const effect = labelEffect({ meaning: "ready" });
-
-        const first = one(await applierOver(github).applyAll([effect], configFor()));
-        expect(first).toMatchObject({ outcome: "retryLater", code: "writeRetryLater" });
-        expect(github.world.labels).toEqual([]);
-        expect(openSends()).toHaveLength(1);
-
-        await applierOver(github).applyAll([effect], configFor());
-
-        expect(callsOf(github, "addLabel")).toHaveLength(2);
-        expect(github.world.labels).toEqual([READY_LABEL]);
-        expect(openSends()).toEqual([]);
     });
 });
 
@@ -707,7 +505,7 @@ describe("re-gating at apply time", () => {
 
         expect(outcome).toMatchObject({ outcome: "refused", code: "itemClosed" });
         expect(github.calls).toEqual([]);
-        expect(store.ledger.stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
+        expect(stateOf(keyOf(effect), 1)).toEqual({ kind: "neverStarted" });
     });
 
     it("refuses when the claim the capability made no longer matches the item", async () => {
@@ -756,7 +554,56 @@ describe("re-gating at apply time", () => {
             }).applyAll([effect], configFor()),
         );
 
-        expect(outcome).toMatchObject({ outcome: "refused", code: "killSwitch" });
+        expect(outcome).toMatchObject({
+            outcome: "refused",
+            code: "killSwitch",
+            detail: "a kill switch is active",
+        });
+        expect(github.calls).toEqual([]);
+    });
+
+    it.each([
+        ["the repository left active mode", configFor("dry-run"), "modeRecordsOnly"],
+        ["the repository is disabled", configFor("disabled"), "modeDisabled"],
+        ["the capability was turned off", configWithCapabilityOff(), "capabilityDisabled"],
+    ])("refuses when %s between deciding and applying", async (_label, config, code) => {
+        const github = fakeGitHub();
+        const effect = labelEffect({ meaning: "ready" });
+
+        const outcome = one(await applierOver(github).applyAll([effect], config));
+
+        expect(outcome).toMatchObject({ outcome: "refused", code });
+        expect(github.calls).toEqual([]);
+        expect(store.ledger.factsOf(keyOf(effect))).toEqual([]);
+    });
+
+    /** The gate runs core's rules, so its PRECEDENCE is core's too. */
+    it("names the same code core would when two rules trip together", async () => {
+        const disabledAndOff = {
+            ...configFor("disabled"),
+            capabilities: { triageQueue: { enabled: false, settings: {} } },
+        };
+
+        const outcome = one(
+            await applierOver(fakeGitHub()).applyAll(
+                [labelEffect({ meaning: "ready" })],
+                disabledAndOff,
+            ),
+        );
+
+        expect(outcome).toMatchObject({ outcome: "refused", code: "capabilityDisabled" });
+    });
+
+    it("refuses when the token no longer grants the write", async () => {
+        const github = fakeGitHub();
+
+        const outcome = one(
+            await applierOver(github, {
+                externals: () => stubbedExternals({ installationGrants: ["issues:read"] }),
+            }).applyAll([labelEffect({ meaning: "ready" })], configFor()),
+        );
+
+        expect(outcome).toMatchObject({ outcome: "refused", code: "permissionMissing" });
         expect(github.calls).toEqual([]);
     });
 
@@ -872,12 +719,7 @@ describe("re-gating at apply time", () => {
      */
     it("takes the ordering answer its composed seam gives for this item", async () => {
         const releasedAt = new Date(CAUSE_AT.getTime() + 30 * 60_000);
-        const row = serializeCall({
-            capability: "inactivity",
-            item: ITEM,
-            call: { verb: "releaseAssignment", login: "alice" },
-        });
-        sent("released-by-us", row, {
+        sent("released-by-us", {
             at: releasedAt.toISOString(),
             verb: "releaseAssignment",
             login: "alice",
@@ -930,132 +772,10 @@ describe("a label move that displaces the position the item held", () => {
         expect(outcome).toMatchObject({ outcome: "applied" });
         expect(github.calls).toEqual([`addLabel ${READY_LABEL}`, `removeLabel ${TRIAGE_LABEL}`]);
         expect(github.world.labels).toEqual([READY_LABEL]);
-        expect(store.ledger.stateOf(keyOf(swap), 3)).toMatchObject({
+        expect(stateOf(keyOf(swap), 3)).toMatchObject({
             kind: "settled",
             how: "landed",
         });
-    });
-
-    /**
-     * The facts a crash between the two calls leaves: seq 1 landed, seq 2 never
-     * sent. The item is then in the intermediate state the plan chose — two
-     * position labels, which projects as a conflict — and finishing is what
-     * clears it. A full re-gate here could only answer `preconditionStale`,
-     * which is why a resume passes the standing gate instead.
-     */
-    it("resumes at the last call and sends only that one", async () => {
-        const github = fakeGitHub({ labels: [TRIAGE_LABEL, READY_LABEL] });
-        const define = serializeCall({
-            capability: "triageQueue",
-            item: ITEM,
-            call: {
-                verb: "defineLabel",
-                label: READY_LABEL,
-                color: "0e8a16",
-                description: "Triaged and ready to be picked up",
-            },
-        });
-        const row = serializeCall({
-            capability: "triageQueue",
-            item: ITEM,
-            call: { verb: "addLabel", label: READY_LABEL },
-        });
-        sent(keyOf(swap), define, { verb: "defineLabel" });
-        landed(keyOf(swap), { verb: "defineLabel" });
-        sent(keyOf(swap), row, { seq: 2 });
-        landed(keyOf(swap), { seq: 2 });
-        expect(store.ledger.stateOf(keyOf(swap), 3)).toMatchObject({
-            kind: "resumable",
-            nextSeq: 3,
-        });
-
-        const outcome = one(await applierOver(github).applyAll([swap], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        expect(github.calls).toEqual([`removeLabel ${TRIAGE_LABEL}`]);
-        expect(github.world.labels).toEqual([READY_LABEL]);
-        expect(store.ledger.stateOf(keyOf(swap), 3)).toMatchObject({
-            kind: "settled",
-            how: "landed",
-        });
-    });
-
-    it("does not resume a partial plan under another configuration", async () => {
-        const github = fakeGitHub({ labels: [TRIAGE_LABEL, READY_LABEL] });
-        sent(keyOf(swap), "{}");
-        landed(keyOf(swap));
-
-        const outcome = one(
-            await applierOver(github).applyAll([swap], configFor("active", "rev-2")),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "configurationChanged" });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("stops a resume the operator has since braked, and sends nothing", async () => {
-        const github = fakeGitHub({ labels: [TRIAGE_LABEL, READY_LABEL] });
-        sent(keyOf(swap), "{}");
-        landed(keyOf(swap));
-
-        const outcome = one(
-            await applierOver(github, {
-                externals: () => stubbedExternals({ killSwitchActive: true }),
-            }).applyAll([swap], configFor()),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "killSwitch" });
-        expect(github.calls).toEqual([]);
-        expect(github.world.labels).toEqual([TRIAGE_LABEL, READY_LABEL]);
-    });
-
-    it("carries on to the second call after resolving an open first one", async () => {
-        const github = fakeGitHub({ labels: [TRIAGE_LABEL] });
-        github.faults.crashOn = { verb: "addLabel", when: "afterSend" };
-        await expect(applierOver(github).applyAll([swap], configFor())).rejects.toThrow();
-        expect(store.ledger.stateOf(keyOf(swap), 3)).toMatchObject({ kind: "open", seq: 2 });
-
-        github.faults.crashOn = null;
-        const outcome = one(await applierOver(github).applyAll([swap], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        expect(callsOf(github, "addLabel")).toHaveLength(1);
-        expect(github.world.labels).toEqual([READY_LABEL]);
-    });
-
-    it("does not combine a landed old call with a new configuration plan", async () => {
-        const github = fakeGitHub({ labels: [TRIAGE_LABEL] });
-        github.faults.crashOn = { verb: "addLabel", when: "afterSend" };
-        await expect(applierOver(github).applyAll([swap], configFor())).rejects.toThrow();
-
-        github.faults.crashOn = null;
-        const outcome = one(
-            await applierOver(github).applyAll([swap], configFor("active", "rev-2")),
-        );
-
-        expect(outcome).toMatchObject({ outcome: "refused", code: "configurationChanged" });
-        expect(github.calls).toEqual([`addLabel ${READY_LABEL}`]);
-        expect(github.world.labels).toEqual([TRIAGE_LABEL, READY_LABEL]);
-    });
-
-    it("stops before the second call when the operator braked between the two", async () => {
-        const github = fakeGitHub({ labels: [TRIAGE_LABEL] });
-        github.faults.crashOn = { verb: "addLabel", when: "afterSend" };
-        await expect(applierOver(github).applyAll([swap], configFor())).rejects.toThrow();
-
-        github.faults.crashOn = null;
-        const outcome = one(
-            await applierOver(github, {
-                externals: () => stubbedExternals({ killSwitchActive: true }),
-            }).applyAll([swap], configFor()),
-        );
-
-        // The first call is closed — a read said it landed — and the second
-        // never leaves, so the item stays in the intermediate a human can see.
-        expect(outcome).toMatchObject({ outcome: "refused", code: "killSwitch" });
-        expect(callsOf(github, "removeLabel")).toEqual([]);
-        expect(github.world.labels).toEqual([TRIAGE_LABEL, READY_LABEL]);
-        expect(openSends()).toEqual([]);
     });
 
     it("stops the plan where GitHub refused it, and closes that call", async () => {
@@ -1071,11 +791,34 @@ describe("a label move that displaces the position the item held", () => {
         });
         expect(github.calls).toEqual([`addLabel ${READY_LABEL}`]);
         expect(openSends()).toEqual([]);
-        expect(store.ledger.stateOf(keyOf(swap), 3)).toEqual({
+        expect(stateOf(keyOf(swap), 3)).toEqual({
             kind: "settled",
             how: "refused",
             seq: 2,
         });
+    });
+
+    /**
+     * The add landed and the remove did not: the item holds both positions, which
+     * projects as a conflict, and nothing later finishes the move (D265). The
+     * outcome says so in place of the refusal's own code.
+     */
+    it("says which calls landed when GitHub refuses the last one", async () => {
+        const github = fakeGitHub({ labels: [TRIAGE_LABEL] });
+        Object.assign(github.writer, {
+            removeLabel: () =>
+                Promise.resolve({ outcome: "forbidden", detail: "the token was narrowed" }),
+        });
+
+        const outcome = one(await applierOver(github).applyAll([swap], configFor()));
+
+        expect(outcome).toMatchObject({
+            outcome: "refused",
+            code: "partlyApplied",
+            detail: "defineLabel, addLabel landed; removeLabel did not (writeForbidden: the token was narrowed)",
+        });
+        expect(github.world.labels).toEqual([TRIAGE_LABEL, READY_LABEL]);
+        expect(stateOf(keyOf(swap), 3)).toEqual({ kind: "settled", how: "refused", seq: 3 });
     });
 });
 
@@ -1149,37 +892,25 @@ describe("a second occasion of the same purpose on the same item", () => {
     });
 });
 
-/**
- * The marker is a WIRE FORMAT, and a recorded send outlives the deployment that
- * made it. A send whose body carries a schema this reader does not read names
- * an identity it cannot compute, so it recognises nothing — including the
- * comment that send already posted.
- */
-describe("a recorded send from a deployment before the schema bump", () => {
-    const V1_BODY =
-        '<!-- hiero-automation:{"schemaVersion":2,"capability":"triageQueue","kind":"summary","effect":"0a70e62c14228dbe"} -->\n\nthe summary';
+/** A marker this reader cannot read names no identity, so it recognises no comment as its own (D125). */
+describe("a comment whose marker this reader does not read", () => {
+    const MARKER =
+        '<!-- hiero-automation:{"schemaVersion":2,"capability":"triageQueue","kind":"summary","effect":"0a70e62c14228dbe"} -->';
+    const BODY = `${MARKER}\n\nthe summary`;
 
     it("claims no comment at all, and cannot confirm the one it posts", async () => {
-        const github = fakeGitHub({ comments: [appComment(7, V1_BODY)] });
-        const effect = commentEffect({ body: "the summary" });
-        sent(
-            keyOf(effect),
-            serializeCall({
-                capability: "triageQueue",
-                item: ITEM,
-                call: { verb: "postComment", kind: "summary", body: V1_BODY },
-            }),
-            { verb: "postComment" },
-        );
+        const github = fakeGitHub({ comments: [appComment(7, BODY)] });
+        const approved = commentEffect({ body: "the summary" });
+        const effect = {
+            ...approved,
+            managedComment: { ...approved.managedComment!, marker: MARKER },
+        };
 
         const outcome = one(await applierOver(github).applyAll([effect], configFor()));
 
-        // The v1 comment is left exactly as it stands — this reader has no
-        // grounds to edit a comment it cannot prove is its own.
-        expect(github.world.comments[0]).toEqual(appComment(7, V1_BODY));
-        expect(github.calls).toEqual([`createComment ${V1_BODY}`]);
-        // The send stays open: an unconfirmable call is `unknown` (D161).
-        expect(outcome).toMatchObject({ outcome: "unknown" });
+        expect(github.world.comments[0]).toEqual(appComment(7, BODY));
+        expect(github.calls).toEqual([`createComment ${BODY}`]);
+        expect(outcome).toMatchObject({ outcome: "unknown", code: "postconditionUnconfirmed" });
         expect(openSends()).toHaveLength(1);
     });
 });
@@ -1208,32 +939,6 @@ describe("a managed comment this effect may already own", () => {
 
         expect(outcome).toMatchObject({ outcome: "already" });
         expect(github.calls).toEqual([]);
-    });
-
-    it("finishes an unresolved comment update when the old body remains", async () => {
-        const effect = commentEffect({ body: "the App's words" });
-        const github = fakeGitHub({
-            comments: [appComment(7, `${markerOf(effect)}\n\na human rewrote this`)],
-        });
-        sent(
-            keyOf(effect),
-            serializeCall({
-                capability: "triageQueue",
-                item: ITEM,
-                call: {
-                    verb: "postComment",
-                    kind: "summary",
-                    body: `${markerOf(effect)}\n\nthe App's words`,
-                },
-            }),
-            { verb: "postComment" },
-        );
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(github.calls).toEqual(["updateComment #7"]);
-        expect(github.world.comments[0]!.body).toBe(`${markerOf(effect)}\n\nthe App's words`);
-        expect(outcome).toMatchObject({ outcome: "applied" });
     });
 
     /** Case 8: a marker is evidence only under App authorship (D125). */
@@ -1384,24 +1089,19 @@ describe("a claim and a release the commenter asked for", () => {
         },
     );
 
-    it.each([
-        ["assign", ["sophie"]],
-        ["unassign", []],
-    ] as const)(
-        "recovers a landed %s from the assignee list, sending nothing",
-        async (verb, assignees) => {
-            const github = fakeGitHub({ assignees: [...assignees] });
-            const call = { verb, login: "sophie" } as const;
-            const effect = askedEffect(verb, "sophie", null);
-            sent(keyOf(effect), serializeCall({ capability: "triageQueue", item: ITEM, call }), {
-                verb,
-                login: "sophie",
-            });
+    /** An unreadable assignee list proves nothing, so the act is not announced. */
+    it.each(["assign", "unassign"] as const)(
+        "does not confirm a %s whose read-back could not be made",
+        async (operation) => {
+            const github = fakeGitHub({ assignees: operation === "unassign" ? ["sophie"] : [] });
+            github.faults.assigneeReadFails = true;
 
-            await applierOver(github).applyAll([effect], configFor());
+            const outcome = one(
+                await applierOver(github).applyAll([askedEffect(operation)], configFor()),
+            );
 
-            expect(github.calls).toEqual([]);
-            expect(openSends()).toHaveLength(0);
+            expect(outcome).toMatchObject({ outcome: "unknown", code: "postconditionUnconfirmed" });
+            expect(callsOf(github, "createComment")).toEqual([]);
         },
     );
 });
@@ -1426,33 +1126,36 @@ describe("issue conversation moderation", () => {
     });
 
     it.each([
-        ["lockIssue", { verb: "lockIssue" }, true],
-        ["unlockIssue", { verb: "unlockIssue" }, false],
-    ] as const)("recovers a landed %s from the current lock state", async (name, call, locked) => {
-        const github = fakeGitHub({ locked });
-        const label = labelEffect();
-        const effect = {
-            ...label,
-            intent: { ...label.intent, operation: name, desired: { reason: "triage" } },
-        } as unknown as typeof label;
-        sent(keyOf(effect), serializeCall({ capability: "triageQueue", item: ITEM, call }), {
-            verb: call.verb,
-        });
+        ["lockIssue", false, "the state GitHub accepted is not the state it holds"],
+        ["unlockIssue", true, "the state GitHub accepted is not the state it holds"],
+        ["lockIssue", false, "the item cannot be read back"],
+        ["unlockIssue", true, "the item cannot be read back"],
+    ] as const)("does not confirm a %s from %s when %s", async (operation, before, why) => {
+        const github = fakeGitHub({ locked: before });
+        if (why === "the item cannot be read back") github.faults.itemReadFailsAfterSend = true;
+        else github.faults.scripted = [{ outcome: "applied" }];
+        const effect = labelEffect();
+        const moderation = {
+            ...effect,
+            intent: { ...effect.intent, operation, desired: { reason: "triage" } },
+        } as unknown as typeof effect;
 
-        await applierOver(github).applyAll([effect], configFor());
+        const outcome = one(await applierOver(github).applyAll([moderation], configFor()));
 
-        expect(github.calls).toEqual([]);
-        expect(openSends()).toHaveLength(0);
+        expect(outcome).toMatchObject({ outcome: "unknown", code: "postconditionUnconfirmed" });
+        expect(outcome.detail).toContain(
+            why === "the item cannot be read back" ? "unknown" : "notHeld",
+        );
+        expect(stateOf(keyOf(moderation), 1)).toMatchObject({ kind: "open", seq: 1 });
     });
 });
 
 // ─── A write the endpoint matrix has not confirmed ───────────────────
 
 /**
- * A permission GitHub denied is a settled fact about the ITEM; an endpoint the
- * platform has no confirmed row for is a fact about the PLATFORM, and it
- * changes when the matrix does. So the effect may not settle on it: a `refused`
- * fact would be read as settled and skip the act for good.
+ * A permission GitHub denied is a fact about the ITEM; an endpoint the platform has
+ * no confirmed row for is a fact about the PLATFORM. The send closes as `unsent`,
+ * so the run's summary never shows it as a write GitHub refused.
  */
 describe("a write no confirmed endpoint carries yet", () => {
     const SAID = "the endpoint matrix confirms no write at PATCH https://api.github.com/nothing";
@@ -1460,7 +1163,7 @@ describe("a write no confirmed endpoint carries yet", () => {
         github.faults.scripted = [{ outcome: "unsupported", detail: SAID }];
     };
 
-    it("refuses with `writeUnsupported`, closing the send without settling the effect", async () => {
+    it("refuses with `writeUnsupported`, closing the send as never sent", async () => {
         const github = fakeGitHub();
         refuses(github);
         const effect = labelEffect({ meaning: "ready" });
@@ -1479,49 +1182,7 @@ describe("a write no confirmed endpoint carries yet", () => {
             { kind: "sent", seq: 2, verb: "addLabel" },
             { kind: "unsent", seq: 2, code: "writeUnsupported", detail: SAID },
         ]);
-        expect(store.ledger.stateOf(keyOf(effect), 2)).toEqual({ kind: "resumable", nextSeq: 2 });
-        expect(openSends()).toEqual([]);
-    });
-
-    /**
-     * The 8.3 rehearsal, in order: the write is refused by construction, the
-     * matrix confirms the endpoint hours later, and the next pass over the same
-     * effect sends it. Nothing here spends a retry on the first pass.
-     */
-    it("is sent by the next pass once a composition can carry it", async () => {
-        const github = fakeGitHub();
-        refuses(github);
-        const effect = labelEffect({ meaning: "ready" });
-        await applierOver(github).applyAll([effect], configFor());
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-
-        expect(outcome).toMatchObject({ outcome: "applied" });
-        // The refused attempt, then the one that landed — the same call twice.
-        expect(callsOf(github, "addLabel")).toEqual([
-            `addLabel ${READY_LABEL}`,
-            `addLabel ${READY_LABEL}`,
-        ]);
-        expect(github.world.labels).toEqual([READY_LABEL]);
-        expect(store.ledger.stateOf(keyOf(effect), 2)).toMatchObject({
-            kind: "settled",
-            how: "landed",
-        });
-    });
-
-    it("spends no attempt, however many passes meet it", async () => {
-        const github = fakeGitHub();
-        github.faults.scripted = Array.from({ length: 8 }, () => ({
-            outcome: "unsupported" as const,
-            detail: SAID,
-        }));
-        const effect = labelEffect({ meaning: "ready" });
-        for (let pass = 0; pass < 6; pass += 1) {
-            await applierOver(github).applyAll([effect], configFor());
-        }
-
-        // Every send was given back, so no pass leaves one open.
-        expect(store.ledger.stateOf(keyOf(effect), 2)).toEqual({ kind: "resumable", nextSeq: 2 });
+        expect(stateOf(keyOf(effect), 2)).toEqual({ kind: "resumable", nextSeq: 2 });
         expect(openSends()).toEqual([]);
     });
 });
@@ -1633,15 +1294,20 @@ describe("the mutation lane a caller hands down", () => {
 
         const outcome = one(await applier.applyAll([effect], configFor(), allowance));
 
-        expect(outcome).toMatchObject({ outcome: "refused", code: "sweepRequestCap" });
+        expect(outcome).toMatchObject({
+            outcome: "refused",
+            code: "sweepRequestCap",
+            detail: "this window's core allowance is spent; this call was not sent",
+        });
         expect(github.calls).toEqual([]);
         expect(store.ledger.factsOf(keyOf(effect))).toEqual([]);
     });
 
-    it("stops at the effect the cap reaches, and decides the rest again", async () => {
+    /** Two calls each, and the define is a read: the first spends one write and leaves one. */
+    it("holds back whole the effect the cap cannot carry to its last call", async () => {
         const github = fakeGitHub();
         const second = labelEffect({ meaning: "ready", item: PULL });
-        const allowance = spending({ mutations: 1 });
+        const allowance = spending({ mutations: 2 });
 
         const outcomes = await applierOver(github).applyAll(
             [effect, second],
@@ -1649,12 +1315,79 @@ describe("the mutation lane a caller hands down", () => {
             allowance,
         );
 
-        expect(outcomes.map((outcome) => [outcome.outcome, outcome.code])).toEqual([
-            ["applied", null],
-            ["refused", "sweepWriteCap"],
+        expect(outcomes.map((outcome) => [outcome.outcome, outcome.code, outcome.detail])).toEqual([
+            ["applied", null, null],
+            [
+                "refused",
+                "sweepWriteCap",
+                "this firing's write cap leaves 1 of the 2 writes this act takes; decided again next sweep",
+            ],
         ]);
         expect(github.calls).toEqual([`addLabel ${READY_LABEL}`]);
         expect(store.ledger.factsOf(keyOf(second))).toEqual([]);
+    });
+
+    it("sends every call of a plan the lane has no cap on", async () => {
+        const github = fakeGitHub({ labels: [TRIAGE_LABEL] });
+        const swap = labelEffect({ meaning: "ready", displacing: "awaitingTriage" });
+
+        const outcome = one(await applierOver(github).applyAll([swap], configFor(), spending()));
+
+        expect(outcome).toMatchObject({ outcome: "applied" });
+        expect(github.world.labels).toEqual([READY_LABEL]);
+    });
+
+    /** The cap is asked before the gate, so an effect held back costs no read. */
+    it("holds an effect back before it reads the item", async () => {
+        const github = fakeGitHub();
+        github.faults.itemReadThrows = true;
+
+        const outcome = one(
+            await applierOver(github).applyAll([effect], configFor(), spending({ mutations: 1 })),
+        );
+
+        expect(outcome).toMatchObject({ outcome: "refused", code: "sweepWriteCap" });
+    });
+
+    it("answers `already` for an effect this run sent, whatever the cap still holds", async () => {
+        const github = fakeGitHub();
+        const applier = applierOver(github);
+        const allowance = spending({ mutations: 2 });
+
+        await applier.applyAll([effect], configFor(), allowance);
+        const again = one(await applier.applyAll([effect], configFor(), allowance));
+
+        expect(again).toMatchObject({ outcome: "already", code: null });
+    });
+
+    /** A pool the first call's own reads spent: the next call is not sent, and the outcome says what landed. */
+    it("stops a plan at the call a spent pool reaches, and says what landed", async () => {
+        const github = fakeGitHub({ labels: [TRIAGE_LABEL] });
+        const swap = labelEffect({ meaning: "ready", displacing: "awaitingTriage" });
+        const allowance = spending();
+        const addLabel = github.writer.addLabel;
+        Object.assign(github.writer, {
+            addLabel: async (...args: Parameters<typeof addLabel>) => {
+                const result = await addLabel(...args);
+                allowance.refusing = "core";
+                return result;
+            },
+        });
+
+        const outcome = one(await applierOver(github).applyAll([swap], configFor(), allowance));
+
+        expect(outcome).toMatchObject({
+            outcome: "refused",
+            code: "partlyApplied",
+            detail: "defineLabel, addLabel landed; removeLabel did not (sweepRequestCap: this window's core allowance is spent; this call was not sent)",
+        });
+        expect(github.calls).toEqual([`addLabel ${READY_LABEL}`]);
+        expect(store.ledger.factsOf(keyOf(swap)).map(({ kind, verb }) => [kind, verb])).toEqual([
+            ["sent", "defineLabel"],
+            ["landed", "defineLabel"],
+            ["sent", "addLabel"],
+            ["landed", "addLabel"],
+        ]);
     });
 });
 
@@ -1997,24 +1730,43 @@ describe("a graced act at the apply-time re-gate", () => {
         expect(appComments(github)).toHaveLength(1);
     });
 
-    it("stops a two-call act at the request cap and resumes its notice next sweep", async () => {
+    it("holds a two-call act back whole when the cap has one write left", async () => {
         recordWarning();
         const github = fakeGitHub({ assignees: ["alice"] });
         const applier = applierOver(github, { clock: () => later(8) });
-        const first = one(
+
+        const held = one(
             await applier.applyAll([releaseEffect()], configFor(), spending({ mutations: 1 })),
         );
 
-        expect(first).toMatchObject({ outcome: "refused", code: "sweepWriteCap" });
+        expect(held).toMatchObject({ outcome: "refused", code: "sweepWriteCap" });
+        expect(github.calls).toEqual([]);
+        expect(github.world.assignees).toEqual(["alice"]);
+
+        const whole = one(
+            await applier.applyAll([releaseEffect()], configFor(), spending({ mutations: 2 })),
+        );
+
+        expect(whole).toMatchObject({ outcome: "applied", code: null });
+        expect(github.world.assignees).toEqual([]);
+        expect(appComments(github)).toHaveLength(1);
+    });
+
+    /** The release landed and its notice could not be posted: the outcome says so (D265). */
+    it("says a release landed without its notice when the thread cannot be read", async () => {
+        recordWarning();
+        const github = fakeGitHub({ assignees: ["alice"] });
+        github.faults.commentReadFails = true;
+
+        const { outcome } = await applyAt(later(8), releaseEffect(), github);
+
+        expect(outcome).toMatchObject({
+            outcome: "retryLater",
+            code: "partlyApplied",
+            detail: "releaseAssignment landed; postComment did not (writeRetryLater: the comment read-back failed: GitHub refused the read)",
+        });
         expect(github.world.assignees).toEqual([]);
         expect(appComments(github)).toEqual([]);
-
-        const second = one(
-            await applier.applyAll([releaseEffect()], configFor(), spending({ mutations: 1 })),
-        );
-
-        expect(second).toMatchObject({ outcome: "applied", code: null });
-        expect(appComments(github)).toHaveLength(1);
     });
 
     /** An unreadable assignee list proves nothing, so the row stays open. */
@@ -2094,13 +1846,8 @@ describe("a graced act at the apply-time re-gate", () => {
     });
 });
 
-/**
- * The three sequences rehearsal 8.3 produced, as the fold now answers them: a
- * refusal and an abandonment each SETTLE the effect, so no later pass carries
- * on to the notice; and a history no applier could have written is refused
- * rather than acted on (D161).
- */
-describe("the three sequences of rehearsal 8.3", () => {
+/** A close GitHub forbade ends the plan: the notice is never posted, in that pass or a later one. */
+describe("a close GitHub forbade", () => {
     const DAY = 24 * 60 * 60_000;
     const later = (days: number) => new Date(BASE.getTime() + days * DAY);
 
@@ -2145,73 +1892,14 @@ describe("the three sequences of rehearsal 8.3", () => {
             item: PULL,
             outcome: "already",
             code: null,
-            detail: "this effect settled as refused; nothing more is sent",
+            detail: "this run already sent this effect; nothing more is sent",
         });
         expect(callsOf(github, "createComment")).toEqual([]);
-        expect(store.ledger.stateOf(CLOSE_EFFECT_ID, 2)).toEqual({
+        expect(stateOf(CLOSE_EFFECT_ID, 2)).toEqual({
             kind: "settled",
             how: "refused",
             seq: 1,
         });
-    });
-
-    it("posts no notice after a close the ledger holds as abandoned", async () => {
-        warnTheClose();
-        const github = fakeGitHub({ draft: true });
-        const row = serializeCall({
-            capability: "triageQueue",
-            item: PULL,
-            call: { verb: "closePullRequest", reason: "closed after 60 days of inactivity." },
-        });
-        const close = { item: PULL, verb: "closePullRequest" };
-        sent(CLOSE_EFFECT_ID, row, close);
-        sent(CLOSE_EFFECT_ID, "", { ...close, kind: "abandoned", payload: null });
-
-        const outcome = one(await closing(github).applyAll([closeEffect("draft")], configFor()));
-
-        expect(outcome).toMatchObject({
-            outcome: "already",
-            detail: "this effect settled as abandoned; nothing more is sent",
-        });
-        expect(github.calls).toEqual([]);
-        expect(store.ledger.stateOf(CLOSE_EFFECT_ID, 2)).toEqual({
-            kind: "settled",
-            how: "abandoned",
-            seq: 1,
-        });
-    });
-
-    /** A landing at seq 2 with seq 1 never sent: nothing may be resent over it. */
-    it("refuses a history no applier could have written, and sends nothing", async () => {
-        const github = fakeGitHub({ labels: [TRIAGE_LABEL] });
-        const swap = labelEffect({ meaning: "ready", displacing: "awaitingTriage" });
-        const second = { seq: 2, verb: "removeLabel" };
-        sent(keyOf(swap), "{}", second);
-        landed(keyOf(swap), second);
-
-        const outcome = one(await applierOver(github).applyAll([swap], configFor()));
-
-        expect(outcome).toMatchObject({
-            outcome: "refused",
-            code: "ledgerInconsistent",
-            detail: "seq 2 sent with seq 1 unlanded",
-        });
-        expect(github.calls).toEqual([]);
-    });
-
-    it("closes a send whose bytes are gone", async () => {
-        const github = fakeGitHub();
-        const effect = labelEffect({ meaning: "ready" });
-        sent(keyOf(effect), "", { payload: null });
-
-        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
-        expect(outcome).toMatchObject({ outcome: "refused", code: "rowUnreadable" });
-        expect(store.ledger.stateOf(keyOf(effect), 1)).toMatchObject({
-            kind: "settled",
-            how: "refused",
-        });
-
-        expect(github.calls).toEqual([]);
     });
 });
 
@@ -2232,6 +1920,7 @@ describe("the comments one item may receive in a day", () => {
 
         expect(outcome).toMatchObject({ outcome: "refused", code: "commentBudget" });
         expect(github.calls).toEqual([]);
+        expect(store.ledger.factsOf(keyOf(effect))).toEqual([]);
     });
 
     it("counts a marked comment under another name, so a misread identity cannot post without bound", async () => {

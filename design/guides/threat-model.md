@@ -55,7 +55,7 @@ flowchart LR
 | A confused deputy — editing an unrelated item | Normalized observations and narrow services |
 | An event storm — a bulk label change, hundreds of runs | One run at a time per item, the per-item comment budget, backoff |
 | Rate limits — a sweep drains the repository's quota | One allowance per run, pagination, conditional reads, a full stop on a secondary limit (D224) |
-| A multi-call effect stopping halfway | Verify completed steps, resume only if valid |
+| A multi-call effect stopping halfway | The sweep holds back whole an effect its write cap cannot finish; one cut after a call landed is reported as `partlyApplied` (D265) |
 | A tampered or stale sweep cursor | An artifact only the previous scheduled run can upload; one that cannot be read starts the sweep over (D248) |
 | The token sent to the wrong host | The API origin must be https with no path, as the runner names it |
 | A compromised release of the Action | Pin the release commit; the bundle is attested with provenance and an SBOM |
