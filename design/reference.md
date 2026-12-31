@@ -33,6 +33,7 @@ Every table is generated from the code by `pnpm contracts`.
 | `configAtHead` | `item` | `ConfigAtHead` |
 | `changesRequested` | `item` | `Date | null` |
 | `reviewActivity` | `item` | `ReviewActivity` |
+| `contributionCounts` | `login` | `ContributionCounts` |
 
 ## 4. Intents
 

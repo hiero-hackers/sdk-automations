@@ -1,7 +1,7 @@
 /**
  * GitHub as a script: the open items, their timelines and reviews, the dashboard's pull request
- * 38 linked to issue 37, and the configuration file, each answered with rate-limit headers and
- * an ETag. One table behind both the in-process `fetch` script and the fake served over HTTP.
+ * 38 linked to issue 37, one person's search counts, and the configuration file, each answered
+ * with rate-limit headers and an ETag. One table behind both the in-process `fetch` script and the fake served over HTTP.
  * `calls` is what was charged.
  */
 
@@ -126,6 +126,9 @@ const ROUTES: Record<string, unknown> = {
     "/graphql": {
         data: {
             rateLimit: { cost: 1 },
+            authored: { issueCount: 3 },
+            merged: { issueCount: 2 },
+            reviewed: { issueCount: 1 },
             repository: {
                 nameWithOwner: "scrubbed-1/scrubbed-2",
                 pullRequest: {

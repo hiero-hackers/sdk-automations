@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { drifted, driftOf, objectOf, outgrewOnePage, parsed, type Sent, weather } from "./drift.ts";
 import { EvidenceLog, safeHeaders } from "../evidence.ts";
 import { EVENT_SHAPES } from "./events.ts";
+import { graphqlBody, urlOf, type Resolved } from "./request.ts";
 import { probeWebhooks, type WebhookResult } from "./webhooks.ts";
 import {
     describeFixture,
@@ -316,13 +317,6 @@ async function conditionalDrift(
 
 // ─── The fixtures ────────────────────────────────────────────────────
 
-/** What the fixture check resolved: the values a request template may name. */
-interface Resolved {
-    readonly number?: number;
-    readonly login?: string;
-    readonly ref?: string;
-}
-
 type FixtureOutcome =
     | { readonly ok: true; readonly resolved: ReadonlyMap<FixtureName, Resolved> }
     | { readonly ok: false; readonly detail: string };
@@ -393,42 +387,6 @@ async function checkFixtures(environment: Environment, token: string): Promise<F
 
 // ─── Probing one record ──────────────────────────────────────────────
 
-/** The record's path with the fixture's values in it, or `null` when one is missing. */
-function urlOf(read: WireRead, environment: Environment, held: Resolved): string | null {
-    const filled = read.request.path
-        .replace("{o}", encodeURIComponent(environment.owner))
-        .replace("{r}", encodeURIComponent(environment.repo))
-        .replace("{n}", held.number === undefined ? "{n}" : String(held.number))
-        .replace("{login}", held.login === undefined ? "{login}" : encodeURIComponent(held.login))
-        .replace("{ref}", held.ref === undefined ? "{ref}" : encodeURIComponent(held.ref));
-    return /\{[a-z]+\}/.test(filled) ? null : `${API_ORIGIN}${filled}`;
-}
-
-/** What one variable the query declares is filled with; an item number is the default. */
-function variableValue(name: string, environment: Environment, held: Resolved): unknown {
-    if (name === "owner") return environment.owner;
-    if (name === "repo") return environment.repo;
-    if (name === "after") return null;
-    return held.number ?? 0;
-}
-
-/**
- * The POST body for a record whose request carries a query.
- * The operation name and the variables are read OFF the query, so a second operation needs no arm here.
- */
-function graphqlBody(read: WireRead, environment: Environment, held: Resolved): string {
-    const query = read.request.body ?? "";
-    const variables: Record<string, unknown> = {};
-    for (const declared of query.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)\s*:/g)) {
-        variables[declared[1]!] = variableValue(declared[1]!, environment, held);
-    }
-    return JSON.stringify({
-        operationName: /^\s*query\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(query)?.[1] ?? "",
-        query,
-        variables,
-    });
-}
-
 const unreadable = (name: string, detail: string): ProbeResult => ({
     ok: false,
     name,
@@ -443,12 +401,13 @@ async function probe(
     resolved: ReadonlyMap<FixtureName, Resolved>,
 ): Promise<ProbeResult> {
     const held = resolved.get(read.fixture) ?? {};
-    const url = urlOf(read, environment, held);
-    if (url === null) {
+    const url = urlOf(read, API_ORIGIN, environment, held);
+    const body = read.request.method === "POST" ? graphqlBody(read, environment, held) : undefined;
+    if (url === null || body === null) {
         return unreadable(read.name, `${read.fixture} filled no value for the request template`);
     }
     const sent = await send(read.name, token, url, read.request.method, {
-        ...(read.request.method === "POST" ? { body: graphqlBody(read, environment, held) } : {}),
+        ...(body === undefined ? {} : { body }),
     });
     if (!sent.ok) return unreadable(read.name, sent.detail);
     if (weather(sent.sent.status)) {

@@ -159,6 +159,7 @@ const RESOLVER_SIGNATURES: { readonly [Q in ResolverName]: { input: string; outp
     configAtHead: { input: "item", output: "ConfigAtHead" },
     changesRequested: { input: "item", output: "Date | null" },
     reviewActivity: { input: "item", output: "ReviewActivity" },
+    contributionCounts: { input: "login", output: "ContributionCounts" },
 };
 
 /** The desired-outcome fields of each operation — `IntentCatalogue`'s keys. */

@@ -97,6 +97,7 @@ describe("the matrix gate over the resolver surface", () => {
             "commitAttestations",
             "completedAssignments",
             "configAtHead",
+            "contributionCounts",
             "isAutomationActor",
             "linkedIssues",
             "mergeability",
