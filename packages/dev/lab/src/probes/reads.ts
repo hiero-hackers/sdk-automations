@@ -77,7 +77,8 @@ const LINKED_BATCH = "data.repository.p0.closingIssuesReferences";
 
 /**
  * One record per name of `CONFIRMED_SWEEP_READS` and `CONFIRMED_RESOLVER_READS`, plus the
- * default-branch config read. `linkedIssues` and `changesRequested` are each on both lists and one record.
+ * default-branch config read. `linkedIssues` and `changesRequested` are each on both lists and one record;
+ * `reviewActivity` also reads the reviews list, which `changesRequested` records.
  */
 export const SHAPE_RECORDS: readonly ShapeRecord[] = [
     {
@@ -210,6 +211,20 @@ export const SHAPE_RECORDS: readonly ShapeRecord[] = [
             pagination: "none",
             conditional: "304-free",
             fields: ["event", "created_at", "state?", "submitted_at?"],
+        },
+    },
+    {
+        name: "reviewActivity",
+        row: "Read issue timeline",
+        request: { method: "GET", path: `/repos/{o}/{r}/issues/{n}/timeline?${PAGED}` },
+        fixture: "PR_READY",
+        shape: {
+            status: 200,
+            permission: "issues:read|pull_requests:read",
+            headers: ["etag"],
+            pagination: "none",
+            conditional: "304-free",
+            fields: ["event", "created_at"],
         },
     },
     {

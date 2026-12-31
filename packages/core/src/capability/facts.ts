@@ -22,6 +22,7 @@ import {
     type ResolverAnswer,
     type ResolverInput,
     type ResolverOutput,
+    type ReviewActivity,
     type Unread,
 } from "../catalogue.ts";
 
@@ -167,6 +168,35 @@ export function pullRequestClock(
         startedAt(facts.review.reapableSince[reason], [
             facts.review.lastCommitAt,
             ...facts.assignees.map((assignee) => assignee.lastWorkingAt),
+            notBefore,
+        ]),
+        observedAt,
+    );
+}
+
+/** What the reviewers' clock reads: the pull request's own dates beside the review activity. */
+export interface ReviewTurn {
+    readonly author: string;
+    readonly openedAt: Date;
+    readonly lastCommitAt: Date | null;
+    readonly activity: ReviewActivity;
+}
+
+/**
+ * The reviewers' clock: reset by a ready mark, a review request, a commit, or a review that is
+ * not the author's own. It never starts before `notBefore`, the file's `since` (D255, D278).
+ */
+export function reviewersClock(turn: ReviewTurn, observedAt: Date, notBefore: Date | null): Clock {
+    const author = turn.author.toLowerCase();
+    const reviewed = turn.activity.reviewed
+        .filter(({ login }) => login?.toLowerCase() !== author)
+        .map(({ at }) => at);
+    return clockFrom(
+        startedAt(turn.openedAt, [
+            turn.activity.readyAt,
+            turn.activity.requestedAt,
+            turn.lastCommitAt,
+            ...reviewed,
             notBefore,
         ]),
         observedAt,

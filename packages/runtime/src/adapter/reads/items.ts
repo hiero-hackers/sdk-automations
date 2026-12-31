@@ -5,6 +5,7 @@
  */
 
 import {
+    isAutomationLogin,
     labelKey,
     latestOf,
     type ClosureReason,
@@ -12,6 +13,7 @@ import {
     type PullRequestFacts,
     type RepositoryConfig,
     type RepositoryRef,
+    type ReviewActivity,
     type Unread,
 } from "@hiero-hackers/automation-core";
 import type { Allowance } from "../client/allowance.ts";
@@ -456,6 +458,75 @@ export async function readChangesRequestedAt(
         standing.set(login, at);
     }
     return { ok: true, value: latestOf([...standing.values()]) };
+}
+
+/** Each reviewer's newest submitted review off the reviews list; a pending one is its writer's alone. */
+async function readReviewed(
+    context: RepositoryReads,
+    number: number,
+): Promise<Read<ReviewActivity["reviewed"]>> {
+    const read = await allPages(
+        context,
+        (page) => paged(`${pullPath(context, number)}/reviews`, page),
+        `#${String(number)} reviews`,
+    );
+    if (!read.ok) return read;
+
+    const newest = new Map<string | null, Date>();
+    for (const entry of read.value) {
+        const state = field(entry, "state");
+        const user = field(entry, "user");
+        const login = user === null ? null : (field(user, "login") ?? undefined);
+        if (typeof state !== "string" || (login !== null && typeof login !== "string")) {
+            return unreadable(`#${String(number)} reviews: a review was unreadable`);
+        }
+        if (state === "PENDING") continue;
+        if (login !== null && isAutomationLogin(login)) continue;
+        const at = instant(field(entry, "submitted_at"));
+        if (at === null) return unreadable(`#${String(number)} reviews: a review was undated`);
+        newest.set(login, newer(newest.get(login), at));
+    }
+    return { ok: true, value: [...newest].map(([login, at]) => ({ login, at })) };
+}
+
+/** The timeline events that hand a pull request to its reviewers, by the field each one dates. */
+const HANDOVER_EVENTS: Readonly<Record<string, "readyAt" | "requestedAt">> = {
+    ready_for_review: "readyAt",
+    review_requested: "requestedAt",
+};
+
+/**
+ * The reviewers' side of one pull request: its ready marks and review requests off the
+ * timeline, and the reviews list folded per reviewer.
+ */
+export async function readReviewActivity(
+    context: RepositoryReads,
+    number: number,
+): Promise<Read<ReviewActivity>> {
+    const reviewed = await readReviewed(context, number);
+    if (!reviewed.ok) return reviewed;
+    const read = await readTimeline(context, number);
+    if (!read.ok) return read;
+
+    const handed: { readyAt?: Date; requestedAt?: Date } = {};
+    for (const entry of read.value) {
+        const kind = field(entry, "event");
+        const dated = typeof kind === "string" ? HANDOVER_EVENTS[kind] : undefined;
+        if (dated === undefined) continue;
+        const at = instant(field(entry, "created_at"));
+        if (at === null) {
+            return unreadable(`#${String(number)} timeline: a review event was undated`);
+        }
+        handed[dated] = newer(handed[dated], at);
+    }
+    return {
+        ok: true,
+        value: {
+            readyAt: handed.readyAt ?? null,
+            requestedAt: handed.requestedAt ?? null,
+            reviewed: reviewed.value,
+        },
+    };
 }
 
 /**

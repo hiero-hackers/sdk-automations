@@ -169,6 +169,7 @@ export const RESOLVER_NAMES = [
     "completedAssignments",
     "configAtHead",
     "changesRequested",
+    "reviewActivity",
 ] as const;
 
 export type ResolverName = (typeof RESOLVER_NAMES)[number];
@@ -184,6 +185,15 @@ export interface CommitAttestation {
     readonly committedAt: Date;
     /** More than one parent — GitHub's own merge commit, exempt from DCO. */
     readonly merge: boolean;
+}
+
+/** When a pull request was last handed to its reviewers, and when each of them last answered. */
+export interface ReviewActivity {
+    /** The newest "ready for review" mark, or `null` where the pull request was never marked. */
+    readonly readyAt: Date | null;
+    readonly requestedAt: Date | null;
+    /** Each reviewer's newest submitted review; a bot's is left out, a deleted account's login is `null`. */
+    readonly reviewed: readonly { readonly login: string | null; readonly at: Date }[];
 }
 
 /** What a pull request does to `sdk-automations.yml`: the PARSED result, never the text. */
@@ -241,6 +251,11 @@ export interface ResolverCatalogue extends Record<ResolverName, unknown> {
     readonly changesRequested: {
         readonly input: { readonly item: ItemRef };
         readonly output: Date | null;
+    };
+    /** The ready mark, the review requests and the submitted reviews of one pull request. */
+    readonly reviewActivity: {
+        readonly input: { readonly item: ItemRef };
+        readonly output: ReviewActivity;
     };
 }
 type _ResolverCatalogueNamesAreExact = AssertNever<Exclude<keyof ResolverCatalogue, ResolverName>>;

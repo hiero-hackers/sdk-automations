@@ -24,6 +24,7 @@ import {
     type ResolverName,
     type ResolverOutput,
     type ResolverSource,
+    type ReviewActivity,
 } from "@hiero-hackers/automation-core";
 import type { Allowance } from "../client/allowance.ts";
 import {
@@ -35,7 +36,7 @@ import {
 import { decodeContents } from "./config.ts";
 import type { RepositoryReads } from "./facts.ts";
 import { httpFailure, unavailable, type ResolverFailure } from "./failures.ts";
-import { instant, MAX_COMMITS, readChangesRequestedAt } from "./items.ts";
+import { instant, MAX_COMMITS, readChangesRequestedAt, readReviewActivity } from "./items.ts";
 import { readLinkedIssues } from "./links.ts";
 import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.ts";
 
@@ -73,6 +74,8 @@ export const CONFIRMED_RESOLVER_READS = [
     "assigneesOf",
     // `GET /repos/{o}/{r}/pulls/{n}/reviews` — Pull requests R — `2026-09-12T06-31-36-229Z#10`
     "changesRequested",
+    // the same reviews list, and the item timeline on a pull request number — Pull requests R — `2026-09-12T06-31-36-229Z#10`, `#15`
+    "reviewActivity",
 ] as const satisfies readonly ResolverName[];
 
 /** One of `CONFIRMED_RESOLVER_READS` — a name the dispatch below must answer. */
@@ -273,6 +276,17 @@ async function changesRequested(
     const number = itemNumber(input, "pullRequest");
     if (number === null) return unavailable("changesRequested requires a valid pull request item");
     const read = await readChangesRequestedAt(options, number);
+    return read.ok ? read : unavailable(read.detail);
+}
+
+/** The `reviewActivity` arm: the reviews list and the timeline, each read whole or not answered. */
+async function reviewActivity(
+    options: ResolverSourceOptions,
+    input: unknown,
+): Promise<ResolverAnswer<ReviewActivity>> {
+    const number = itemNumber(input, "pullRequest");
+    if (number === null) return unavailable("reviewActivity requires a valid pull request item");
+    const read = await readReviewActivity(options, number);
     return read.ok ? read : unavailable(read.detail);
 }
 
@@ -603,6 +617,8 @@ export function createResolverSource(options: ResolverSourceOptions): ResolverSo
                 return assigneesOf(options, input);
             case "changesRequested":
                 return changesRequested(options, input);
+            case "reviewActivity":
+                return reviewActivity(options, input);
         }
     };
     // The one erasure: the switch above is what makes the per-name pairing true.

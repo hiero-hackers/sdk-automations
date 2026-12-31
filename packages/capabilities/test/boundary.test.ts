@@ -36,7 +36,7 @@ const DECLARATIONS = ALL.map((c) => c.declaration);
  * `declarations` block below.
  */
 describe("declared shape", () => {
-    it("prDashboard declares an event and a schedule trigger, six resolvers, a comment and a label", () => {
+    it("prDashboard declares an event and a schedule trigger, seven resolvers, a comment and a label", () => {
         expect(prDashboard.declaration).toEqual({
             name: "prDashboard",
             triggers: [
@@ -55,6 +55,7 @@ describe("declared shape", () => {
                 "mergeability",
                 "assigneesOf",
                 "changesRequested",
+                "reviewActivity",
             ],
             intents: ["postManagedComment", "applyMappedLabel"],
         });
@@ -207,6 +208,7 @@ describe("configuration isolation (authoring.md §3.2)", () => {
                 linkedIssues: { enabled: false },
             },
             applyLabels: [],
+            remindReviewers: { enabled: false },
         });
     });
 

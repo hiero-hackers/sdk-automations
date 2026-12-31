@@ -254,6 +254,23 @@ describe("request cost through the composed client and reader", () => {
         expect(run.built.allowance.spent().core).toBe(run.cost().core);
     });
 
+    /** The reminder's question is the review group's two lists again, so beside inactivity it is free. */
+    it("asks for a waiting pull request's reviews and timeline again for the reminder, and is charged once", async () => {
+        const run = rehearsal();
+        run.state.enabled = true;
+        run.state.deliveryCapabilities =
+            "  prDashboard:\n    enabled: true\n    remindReviewers:\n      enabled: true\n";
+
+        const cold = await run.fire();
+
+        expect(cold).toMatchObject({ decided: 2, unread: 0 });
+        const statusesOf = (suffix: string) =>
+            run.calls.filter(({ path }) => path.endsWith(suffix)).map(({ status }) => status);
+        expect(statusesOf("/issues/34/timeline")).toEqual([200, 304]);
+        expect(statusesOf("/pulls/34/reviews")).toEqual([200, 304, 304]);
+        expect(run.built.allowance.spent().core).toBe(run.cost().core);
+    });
+
     it("stops a sweep at the first secondary limit and reads again after it", async () => {
         // The HTTP client keeps the wall clock, so the hold's end is moved on that clock too.
         vi.useFakeTimers({ toFake: ["Date"], now: START });

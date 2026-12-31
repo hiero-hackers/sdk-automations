@@ -21,7 +21,7 @@ export type Review =
     | { readonly state: "standing" | "answered"; readonly requestedAt: Date };
 
 /** The newest commit's date, or `null` for a pull request carrying none. */
-function newestCommitAt(commits: readonly CommitAttestation[]): Date | null {
+export function newestCommitAt(commits: readonly CommitAttestation[]): Date | null {
     let newest: Date | null = null;
     for (const { committedAt } of commits) {
         if (newest === null || committedAt.getTime() > newest.getTime()) newest = committedAt;

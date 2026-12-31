@@ -42,9 +42,11 @@ export {
     pullRequestClock,
     quiet,
     REVERSES_WITH,
+    reviewersClock,
     type ActorLookup,
     type Clock,
     type PullRequestClockFacts,
+    type ReviewTurn,
 } from "../capability/facts.ts";
 export {
     block,
@@ -91,6 +93,7 @@ export {
     type ResolverInput,
     type ResolverName,
     type ResolverOutput,
+    type ReviewActivity,
     type StructuredExplanation,
     type Unread,
 } from "../catalogue.ts";

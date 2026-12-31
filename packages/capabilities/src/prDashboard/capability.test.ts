@@ -493,7 +493,11 @@ describe("prDashboard", () => {
 
     /** The spec IS the schema, so the names a maintainer writes are pinned. */
     it("declares the checks a repository may switch on, each parked until enabled", () => {
-        expect(Object.keys(prDashboard.declaration.settings)).toEqual(["checks", "applyLabels"]);
+        expect(Object.keys(prDashboard.declaration.settings)).toEqual([
+            "checks",
+            "applyLabels",
+            "remindReviewers",
+        ]);
         expect(view({}).settings).toEqual({
             checks: {
                 dcoSignoff: { enabled: false },
@@ -502,6 +506,7 @@ describe("prDashboard", () => {
                 linkedIssues: { enabled: false },
             },
             applyLabels: [],
+            remindReviewers: { enabled: false },
         });
         expect(linksOnly.settings.checks.linkedIssues).toEqual({
             enabled: true,
@@ -1089,5 +1094,382 @@ describe("prDashboard", () => {
         expect(result.ok ? [] : result.errors.map((e) => `${e.code} @ ${e.path}`)).toEqual([
             "unknownKey @ capabilities.prDashboard.checks.assignedIssues",
         ]);
+    });
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number): Date => new Date(OBSERVED_AT.getTime() - days * DAY_MS);
+const dayOf = (at: Date): string => at.toISOString().slice(0, 10);
+
+/** A weekly clock, so the default may move without moving every date below. */
+const WEEKLY = { enabled: true, remindEvery: "7d" };
+
+/** The reminder on, weekly, beside the link check; a test states only what it changes. */
+const reminding = (
+    remind: Readonly<Record<string, unknown>> = {},
+    checks: Readonly<Record<string, unknown>> = LINKS,
+) => view({ checks, remindReviewers: { ...WEEKLY, ...remind } });
+
+const NOTHING_SINCE = { readyAt: null, requestedAt: null, reviewed: [] };
+
+/** Every check passing on a pull request whose one commit is `quiet` days old, and nothing since. */
+const quietFor = (
+    quiet: number,
+    activity: Readonly<Record<string, unknown>> = {},
+): Partial<Record<ResolverName, unknown>> => ({
+    ...CLEAN,
+    commitAttestations: [commit("abc1234def", "fix: x", { committedAt: daysAgo(quiet) })],
+    reviewActivity: { ...NOTHING_SINCE, ...activity },
+});
+
+/** A pull request opened sixty days before the observation, so its commit is the newer date. */
+const waiting = (state: Partial<WorkItemState<PrMeaning>> = {}, draft = false, at = OBSERVED_AT) =>
+    factsFor(
+        prDashboard.declaration,
+        webhookPullRequest({
+            item: ITEM,
+            observedAt: at,
+            readiness: { draft, openedAt: daysAgo(60) },
+            position: {
+                kind: "position",
+                state: { meaning: null, blocked: false, closedBy: null, ...state },
+                ignored: [],
+            } satisfies Projection<PrMeaning>,
+        }),
+    );
+
+type Evaluated = Awaited<ReturnType<typeof evaluate>>;
+
+/** The reminder among what was decided, or `null`: the one managed notice. */
+function reminderIn({ intents }: Evaluated) {
+    const notices = intents.filter(
+        (intent) => intent.operation === "postManagedComment" && intent.desired.kind === "notice",
+    );
+    expect(notices.length).toBeLessThanOrEqual(1);
+    return notices[0] ?? null;
+}
+
+const noticeOf = (evaluated: Evaluated) =>
+    reminderIn(evaluated)?.desired as { topic: string; body: string } | undefined;
+
+describe("the reviewers' reminder", () => {
+    it("reminds the reviewers once a pull request has waited on them for remindEvery", async () => {
+        const asked: { query: string; input: unknown }[] = [];
+        const evaluated = await evaluate(
+            reminding({ notify: ["bob", "carol"] }),
+            answers(quietFor(7), asked),
+            waiting(),
+        );
+
+        // Dated at the window's opening, the commit plus seven days, and never at the sweep.
+        const opened = new Date(daysAgo(7).getTime() + 7 * DAY_MS);
+        expect(evaluated.intents.map(({ operation }) => operation)).toEqual([
+            "postManagedComment",
+            "postManagedComment",
+        ]);
+        expect(reminderIn(evaluated)).toEqual({
+            capability: "prDashboard",
+            repository: REPOSITORY,
+            item: ITEM,
+            operation: "postManagedComment",
+            desired: {
+                kind: "notice",
+                topic: opened.toISOString(),
+                body: `👀 @bob, @carol — this pull request has been waiting on reviewers for 7 days. Every check passes, and there has been no review, review request or new commit since ${dayOf(daysAgo(7))}.`,
+            },
+            claims: { meaningsPresent: [], meaningsAbsent: [], closed: false },
+            cause: { cause: "pullRequestChecked", observedAt: opened },
+            explanation: {
+                capability: "prDashboard",
+                summary: "Reminded the reviewers about a pull request waiting on them.",
+                detail: [`quiet since ${daysAgo(7).toISOString()}`, "waited 7 days"],
+            },
+            grace: null,
+            idempotencyKey: expect.any(String),
+        });
+        // Asked last, and of this pull request.
+        expect(asked.at(-1)).toEqual({ query: "reviewActivity", input: { item: ITEM } });
+    });
+
+    it("says nothing before the first remindEvery", async () => {
+        const evaluated = await evaluate(reminding(), answers(quietFor(6)), waiting());
+
+        expect(reminderIn(evaluated)).toBeNull();
+        expect(evaluated.intents).toHaveLength(1);
+
+        // One hour short of the seven days.
+        const hour = new Date(daysAgo(7).getTime() + 60 * 60 * 1000);
+        const short = {
+            ...quietFor(7),
+            commitAttestations: [commit("abc1234def", "fix: x", { committedAt: hour })],
+        };
+        expect(reminderIn(await evaluate(reminding(), answers(short), waiting()))).toBeNull();
+    });
+
+    it("names nobody when notify is empty, and never the author", async () => {
+        const nobody = await evaluate(reminding(), answers(quietFor(7)), waiting());
+        expect(noticeOf(nobody)?.body).toBe(
+            `👀 This pull request has been waiting on reviewers for 7 days. Every check passes, and there has been no review, review request or new commit since ${dayOf(daysAgo(7))}.`,
+        );
+
+        // A login is held lowercase; the record's author is spelled as GitHub spells it.
+        const own = await evaluate(
+            reminding({ notify: ["Opener", "bob"] }),
+            answers(quietFor(7)),
+            waiting(),
+        );
+        expect(noticeOf(own)?.body).toContain("👀 @bob — this pull request");
+        const alone = await evaluate(
+            reminding({ notify: ["opener"] }),
+            answers(quietFor(7)),
+            waiting(),
+        );
+        expect(noticeOf(alone)?.body).toContain("👀 This pull request");
+    });
+
+    it.each([
+        ["a ready mark", { readyAt: daysAgo(3) }],
+        ["a review request", { requestedAt: daysAgo(2) }],
+        ["a review", { reviewed: [{ login: "bob", at: daysAgo(1) }] }],
+    ])("restarts the clock at %s", async (_, activity) => {
+        const evaluated = await evaluate(reminding(), answers(quietFor(10, activity)), waiting());
+
+        expect(reminderIn(evaluated)).toBeNull();
+    });
+
+    it("restarts the clock at a commit", async () => {
+        const reviewed = { reviewed: [{ login: "bob", at: daysAgo(30) }] };
+        const evaluated = await evaluate(reminding(), answers(quietFor(2, reviewed)), waiting());
+
+        expect(reminderIn(evaluated)).toBeNull();
+    });
+
+    it("reminds again after a review nobody followed: a review restarts the clock and never stops it", async () => {
+        const reviewed = { reviewed: [{ login: "bob", at: daysAgo(7) }] };
+        const evaluated = await evaluate(reminding(), answers(quietFor(20, reviewed)), waiting());
+
+        expect(noticeOf(evaluated)?.body).toContain(
+            `for 7 days. Every check passes, and there has been no review, review request or new commit since ${dayOf(daysAgo(7))}.`,
+        );
+    });
+
+    it("does not count the author's own review", async () => {
+        const own = { reviewed: [{ login: "opener", at: daysAgo(1) }] };
+        const evaluated = await evaluate(reminding(), answers(quietFor(7, own)), waiting());
+
+        expect(noticeOf(evaluated)?.body).toContain(`since ${dayOf(daysAgo(7))}`);
+    });
+
+    it("opens a window every remindEvery, each its own comment, and posts the current one alone", async () => {
+        const at = async (quiet: number, config = reminding()) =>
+            noticeOf(await evaluate(config, answers(quietFor(quiet)), waiting()));
+        const opening = (quiet: number, waited: number) =>
+            new Date(daysAgo(quiet).getTime() + waited * DAY_MS).toISOString();
+
+        // Every 7 days: the second window opens on day 14, the third on day 21.
+        expect(await at(13)).toMatchObject({ topic: opening(13, 7) });
+        expect((await at(13))?.body).toContain("for 7 days.");
+        expect(await at(14)).toMatchObject({ topic: opening(14, 14) });
+        expect((await at(14))?.body).toContain("for 14 days.");
+        expect(await at(21)).toMatchObject({ topic: opening(21, 21) });
+        expect((await at(27))?.body).toContain("for 21 days.");
+
+        const own = reminding({ remindEvery: "3d" });
+        expect(await at(2, own)).toBeUndefined();
+        expect(await at(8, own)).toMatchObject({ topic: opening(8, 6) });
+        expect((await at(8, own))?.body).toContain("for 6 days.");
+    });
+
+    it("decides one window the same on every sweep inside it", async () => {
+        const later = new Date(OBSERVED_AT.getTime() + 3 * DAY_MS);
+        const first = reminderIn(await evaluate(reminding(), answers(quietFor(8)), waiting()));
+        const second = reminderIn(
+            await evaluate(reminding(), answers(quietFor(8)), waiting({}, false, later)),
+        );
+
+        expect(first).not.toBeNull();
+        expect(second?.desired).toEqual(first?.desired);
+        expect(second?.cause).toEqual(first?.cause);
+        expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
+    });
+
+    it.each([
+        ["a draft", waiting({}, true), quietFor(30)],
+        ["a failing check", waiting(), { ...quietFor(30), linkedIssues: [] }],
+        ["a standing change request", waiting(), { ...quietFor(30), changesRequested: daysAgo(1) }],
+        [
+            "a pull request marked ready to merge",
+            waiting({ meaning: "readyToMerge" }),
+            quietFor(30),
+        ],
+        [
+            "a pull request held at needsRevision",
+            waiting({ meaning: "needsRevision" }),
+            quietFor(30),
+        ],
+        ["a blocked pull request", waiting({ blocked: true }), quietFor(30)],
+    ] as const)("reminds nobody about %s, and never asks", async (_, facts, script) => {
+        const asked: { query: string; input: unknown }[] = [];
+        const evaluated = await evaluate(reminding(), answers(script, asked), facts);
+
+        expect(reminderIn(evaluated)).toBeNull();
+        expect(asked.map(({ query }) => query)).not.toContain("reviewActivity");
+    });
+
+    it("reminds nobody while a check is undetermined or the position is conflicted", async () => {
+        const asked: { query: string; input: unknown }[] = [];
+        const { mergeability: _unanswered, ...unmerged } = quietFor(30);
+        const undetermined = await evaluate(
+            reminding({}, { linkedIssues: on, mergeConflicts: on }),
+            answers(unmerged, asked),
+            waiting(),
+        );
+        expect(reminderIn(undetermined)).toBeNull();
+
+        const conflicted = factsFor(
+            prDashboard.declaration,
+            webhookPullRequest({
+                item: ITEM,
+                readiness: { draft: false, openedAt: daysAgo(60) },
+                position: {
+                    kind: "conflict",
+                    positions: ["needsReview", "readyToMerge"],
+                    blocked: false,
+                    closedBy: null,
+                    ignored: [],
+                },
+            }),
+        );
+        expect(
+            reminderIn(await evaluate(reminding(), answers(quietFor(30), asked), conflicted)),
+        ).toBeNull();
+        expect(asked.map(({ query }) => query)).not.toContain("reviewActivity");
+    });
+
+    it("reminds nobody when the wait cannot be read, and still posts the dashboard", async () => {
+        const { reviewActivity: _unanswered, ...unread } = quietFor(30);
+        const evaluated = await evaluate(reminding(), answers(unread), waiting());
+
+        expect(reminderIn(evaluated)).toBeNull();
+        expect(evaluated.body).toContain("**Waiting on reviewers**");
+        expect(evaluated.handle.explanations).toEqual([
+            {
+                capability: "prDashboard",
+                summary: "Reminded nobody: the reviewers' wait could not be read.",
+                detail: ["resolver reason: rateLimited", RATE_LIMITED.detail],
+            },
+        ]);
+    });
+
+    it("reminds nobody when the commits cannot be read, and never asks for the rest", async () => {
+        const asked: { query: string; input: unknown }[] = [];
+        const source = answers(quietFor(30), asked);
+        const unread: ResolverSource = async (query, input) =>
+            query === "commitAttestations"
+                ? await Promise.resolve(RATE_LIMITED as never)
+                : await source(query, input);
+        const evaluated = await evaluate(reminding(), unread, waiting());
+
+        expect(reminderIn(evaluated)).toBeNull();
+        expect(evaluated.body).toContain("**Waiting on reviewers**");
+        expect(evaluated.handle.explanations.map(({ summary }) => summary)).toContain(
+            "Reminded nobody: the reviewers' wait could not be read.",
+        );
+        expect(asked.map(({ query }) => query)).not.toContain("reviewActivity");
+    });
+
+    it("starts no clock before the file's since", async () => {
+        const since = (day: Date) =>
+            projectCapabilityView(prDashboard.declaration, {
+                ...configEnabling(["prDashboard"], [prDashboard.declaration], {
+                    prDashboard: { checks: LINKS, remindReviewers: WEEKLY },
+                }),
+                since: dayOf(day),
+            });
+
+        const recent = await evaluate(since(daysAgo(5)), answers(quietFor(30)), waiting());
+        expect(reminderIn(recent)).toBeNull();
+
+        const older = await evaluate(since(daysAgo(8)), answers(quietFor(30)), waiting());
+        expect(noticeOf(older)?.body).toContain(
+            `for 7 days. Every check passes, and there has been no review, review request or new commit since ${dayOf(daysAgo(8))}.`,
+        );
+    });
+
+    it("asks nothing for it while remindReviewers is off", async () => {
+        for (const config of [linksOnly, view({ checks: LINKS, remindReviewers: {} })]) {
+            const asked: { query: string; input: unknown }[] = [];
+            const evaluated = await evaluate(config, answers(quietFor(30), asked), waiting());
+
+            expect(reminderIn(evaluated)).toBeNull();
+            expect(asked.map(({ query }) => query)).not.toContain("reviewActivity");
+            expect(evaluated.body).toContain("**Waiting on reviewers** — Every check passes.\n");
+        }
+    });
+
+    it("runs with no check enabled, posting no dashboard and setting no label", async () => {
+        const alone = projectCapabilityView(
+            prDashboard.declaration,
+            configEnabling(
+                ["prDashboard"],
+                [prDashboard.declaration],
+                { prDashboard: { applyLabels: BOTH, remindReviewers: WEEKLY } },
+                MAPPED,
+            ),
+        );
+        const due = await evaluate(alone, answers(quietFor(7)), waiting());
+
+        expect(due.intents).toHaveLength(1);
+        expect(noticeOf(due)?.body).toBe(
+            `👀 This pull request has been waiting on reviewers for 7 days. There has been no review, review request or new commit since ${dayOf(daysAgo(7))}.`,
+        );
+        expect(due.handle.skipped).toBe(false);
+
+        const early = await evaluate(alone, answers(quietFor(6)), waiting());
+        expect(early.intents).toEqual([]);
+        expect(early.handle.skipped).toBe(false);
+    });
+
+    it("tells the author on the dashboard when the reviewers are reminded", async () => {
+        const waited = await evaluate(
+            reminding({ remindEvery: "3d" }),
+            answers(quietFor(1)),
+            waiting(),
+        );
+        expect(waited.body).toContain(
+            "**Waiting on reviewers** — Every check passes. Reviewers are reminded every 3 days it waits.",
+        );
+
+        const draft = await evaluate(reminding(), answers(quietFor(1)), waiting({}, true));
+        expect(draft.body).toContain("**Draft**");
+        expect(draft.body).not.toContain("Reviewers are reminded");
+    });
+
+    it("reminds nobody about a bot's pull request", async () => {
+        const evaluated = await evaluate(
+            reminding({}, {}),
+            answers({ ...quietFor(30), isAutomationActor: true }),
+            waiting(),
+        );
+
+        expect(evaluated.intents).toEqual([]);
+    });
+
+    it("reads its one clock at its default, and refuses a cadence that would ping by the hour", () => {
+        expect(view({ remindReviewers: on }).settings.remindReviewers).toEqual({
+            enabled: true,
+            remindEvery: 14 * 24,
+            notify: [],
+        });
+        expect(reminding({ remindEvery: "1d" }).settings.remindReviewers).toEqual({
+            enabled: true,
+            remindEvery: 24,
+            notify: [],
+        });
+        expect(() => reminding({ remindEvery: "23h" })).toThrow(/remindEvery.*must be at least 1d/);
+        expect(() => reminding({ remindAfter: "7d" })).toThrow(
+            /"remindAfter" is not one of enabled, remindEvery, notify/,
+        );
+        expect(() => reminding({ notify: ["not a login"] })).toThrow(/notify\.0/);
     });
 });

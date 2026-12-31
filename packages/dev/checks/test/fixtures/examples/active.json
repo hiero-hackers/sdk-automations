@@ -36,7 +36,10 @@
                         }
                     }
                 },
-                "applyLabels": []
+                "applyLabels": [],
+                "remindReviewers": {
+                    "enabled": false
+                }
             }
         },
         "inactivity": {

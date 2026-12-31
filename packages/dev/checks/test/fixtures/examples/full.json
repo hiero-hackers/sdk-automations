@@ -42,7 +42,10 @@
                 "applyLabels": [
                     "needsRevision",
                     "needsReview"
-                ]
+                ],
+                "remindReviewers": {
+                    "enabled": false
+                }
             }
         },
         "configReport": {

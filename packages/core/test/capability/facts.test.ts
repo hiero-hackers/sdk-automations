@@ -36,6 +36,7 @@ import {
     pullRequestClock,
     quiet,
     REVERSES_WITH,
+    reviewersClock,
     UNREAD,
     type ActorLookup,
     type AssigneeClock,
@@ -46,6 +47,7 @@ import {
     type Projection,
     type PullRequestFacts,
     type ResolverAnswer,
+    type ReviewActivity,
 } from "../../src/index.ts";
 
 const AT = new Date("2026-09-09T00:00:00.000Z");
@@ -384,6 +386,67 @@ describe("the clocks", () => {
         });
         expect(assigneeClock(assignee("alice", 40, ago(3)), AT, ago(10)).idleSince).toEqual(ago(3));
         expect(pullRequestClock(facts, "draft", AT, ago(90)).idleSince).toEqual(ago(70));
+    });
+
+    describe("the reviewers' clock (D278)", () => {
+        const QUIET: ReviewActivity = { readyAt: null, requestedAt: null, reviewed: [] };
+        const turn = (
+            activity: Partial<ReviewActivity> = {},
+            lastCommitAt: Date | null = null,
+        ) => ({
+            author: "Alice",
+            openedAt: ago(40),
+            lastCommitAt,
+            activity: { ...QUIET, ...activity },
+        });
+
+        it("starts at the opening while nothing has happened since", () => {
+            expect(reviewersClock(turn(), AT, null)).toEqual({
+                idleSince: ago(40),
+                idleHours: 40 * 24,
+            });
+        });
+
+        it("is reset by a ready mark, a review request, a commit or a review, the newest holding", () => {
+            expect(reviewersClock(turn({ readyAt: ago(30) }), AT, null).idleSince).toEqual(ago(30));
+            expect(reviewersClock(turn({ requestedAt: ago(20) }), AT, null).idleSince).toEqual(
+                ago(20),
+            );
+            expect(reviewersClock(turn({}, ago(12)), AT, null).idleSince).toEqual(ago(12));
+            const reviewed = [
+                { login: "bob", at: ago(9) },
+                { login: "carol", at: ago(15) },
+            ];
+            expect(reviewersClock(turn({ reviewed }), AT, null).idleSince).toEqual(ago(9));
+            expect(
+                reviewersClock(
+                    turn({ readyAt: ago(30), requestedAt: ago(6), reviewed }, ago(12)),
+                    AT,
+                    null,
+                ),
+            ).toEqual({ idleSince: ago(6), idleHours: 6 * 24 });
+        });
+
+        it("counts a review by anyone but the author, whatever the login's case", () => {
+            const own = [{ login: "alice", at: ago(2) }];
+            expect(reviewersClock(turn({ reviewed: own }), AT, null).idleSince).toEqual(ago(40));
+            // A deleted account reviewed: it is nobody's login, so not the author's.
+            const deleted = [{ login: null, at: ago(3) }];
+            expect(reviewersClock(turn({ reviewed: deleted }), AT, null).idleSince).toEqual(ago(3));
+            const both = [...own, { login: "bob", at: ago(7) }];
+            expect(reviewersClock(turn({ reviewed: both }), AT, null).idleSince).toEqual(ago(7));
+        });
+
+        it("never starts before the file's since, and leaves a later start alone", () => {
+            expect(reviewersClock(turn(), AT, ago(10))).toEqual({
+                idleSince: ago(10),
+                idleHours: 10 * 24,
+            });
+            expect(reviewersClock(turn({ readyAt: ago(5) }), AT, ago(10)).idleSince).toEqual(
+                ago(5),
+            );
+            expect(reviewersClock(turn(), AT, ago(90)).idleSince).toEqual(ago(40));
+        });
     });
 
     it("finds the newest instant, or none at all", () => {

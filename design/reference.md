@@ -32,6 +32,7 @@ Every table is generated from the code by `pnpm contracts`.
 | `completedAssignments` | `login` | `{ item, skills }[]` |
 | `configAtHead` | `item` | `ConfigAtHead` |
 | `changesRequested` | `item` | `Date | null` |
+| `reviewActivity` | `item` | `ReviewActivity` |
 
 ## 4. Intents
 

@@ -1,12 +1,24 @@
 /**
  * The settings prDashboard reads beside its `enabled`: `design.md`'s `checks`
- * block — five checks, each off until a repository enables it.
+ * block — five checks, each off until a repository enables it — the positions
+ * it may set, and the reviewers' reminder.
  */
 
-import { block, meanings, section, spec, text } from "@hiero-hackers/automation-core/author";
+import {
+    block,
+    duration,
+    logins,
+    meanings,
+    section,
+    spec,
+    text,
+} from "@hiero-hackers/automation-core/author";
 
 /** Where a failing check sends the contributor; the maintainer's own text. */
 const guide = (doc: string) => text({ optional: true, doc });
+
+/** One day, in hours: a shorter cadence would name the same people hour after hour. */
+const MIN_REMIND_EVERY = 24;
 
 const COMMIT_GUIDE =
     "A page explaining how to sign commits, shown to the contributor when this check fails";
@@ -52,4 +64,17 @@ export const PR_DASHBOARD_SETTINGS = spec({
     applyLabels: meanings({
         doc: "The positions the dashboard may set: needsRevision on any failure or while a reviewer's change request stands, needsReview when every check passes on a pull request that is ready for review",
     }),
+    remindReviewers: block(
+        {
+            remindEvery: duration({
+                default: "14d",
+                atLeast: MIN_REMIND_EVERY,
+                doc: "How long a pull request waits on reviewers, with no review, review request or new commit, before each reminder",
+            }),
+            notify: logins({
+                doc: "The people each reminder names; with none listed it names nobody",
+            }),
+        },
+        { doc: "Remind reviewers, in a new comment, about a pull request that has waited on them" },
+    ),
 });
