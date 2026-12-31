@@ -3,7 +3,7 @@
  * every capability states them in. No settings of any kind live here.
  */
 
-import type { MappableMeaning } from "../config/index.ts";
+import { SKILL_TIERS, type MappableMeaning, type Skill } from "../config/index.ts";
 import { observedMeaningsOf, type ObservedModes } from "../safety/index.ts";
 import {
     closureOf,
@@ -70,6 +70,42 @@ export function modesOf(facts: Facts): ObservedModes {
     return {
         ...(facts.readiness === UNREAD ? {} : { draft: facts.readiness.draft }),
         ...(facts.review === UNREAD ? {} : { changesRequested: changesOutstanding(facts.review) }),
+    };
+}
+
+// ─── Counting completions ────────────────────────────────────────────
+
+/** A tier's place in core's order, easiest first. */
+const rank = (tier: Skill): number => SKILL_TIERS.indexOf(tier);
+
+/** The hardest tier in a list: an issue carrying two is the harder one's (D272). */
+export function highest(tiers: readonly Skill[]): Skill | null {
+    return tiers.reduce<Skill | null>(
+        (top, tier) => (top === null || rank(tier) > rank(top) ? tier : top),
+        null,
+    );
+}
+
+/** What one person completed: each tier that has a completion, easiest first, and those with none. */
+export interface Completions {
+    readonly total: number;
+    readonly tiers: readonly { readonly tier: Skill; readonly count: number }[];
+    readonly unlabelled: number;
+}
+
+/** Completed issues counted once each, at the hardest tier one carries (D272). */
+export function tallyCompletions(
+    closed: readonly { readonly skills: readonly Skill[] }[],
+): Completions {
+    const hardest = closed.map(({ skills }) => highest(skills));
+    const counted = SKILL_TIERS.map((tier) => ({
+        tier,
+        count: hardest.filter((each) => each === tier).length,
+    }));
+    return {
+        total: closed.length,
+        tiers: counted.filter(({ count }) => count > 0),
+        unlabelled: hardest.filter((each) => each === null).length,
     };
 }
 

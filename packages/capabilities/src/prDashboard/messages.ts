@@ -1,6 +1,11 @@
 /** Everything prDashboard says to a contributor, and the words it says it in. */
 
-import { lasting, mentions } from "@hiero-hackers/automation-core/author";
+import {
+    lasting,
+    mentions,
+    skillWord,
+    type Completions,
+} from "@hiero-hackers/automation-core/author";
 import { type CheckName, type Row } from "./checks.ts";
 import { type Review, type Verdict } from "./verdict.ts";
 
@@ -112,9 +117,30 @@ function reviewRows(review: Review): string[] {
     }
 }
 
+const RECORD_TITLE = "📊 **Your contributions here**";
+
+/** The completed issues in one line: the total, then each tier easiest first, the unlabelled last. */
+function completedLine({ total, tiers, unlabelled }: Completions): string {
+    const all = `${String(total)} ${total === 1 ? "issue" : "issues"} completed`;
+    const [first] = tiers;
+    if (first === undefined) return all;
+    if (tiers.length === 1 && unlabelled === 0) return `${all} at ${skillWord(first.tier)}`;
+    const parts = tiers.map(({ tier, count }) => `${String(count)} at ${skillWord(tier)}`);
+    if (unlabelled > 0) parts.push(`${String(unlabelled)} with no skill label`);
+    return `${all}: ${parts.join(", ")}`;
+}
+
+/** The author's record, one bullet per count above zero; with none there is no paragraph (D279). */
+function recordRows(completed: Completions | null): string[] {
+    const bullets = completed === null || completed.total === 0 ? [] : [completedLine(completed)];
+    if (bullets.length === 0) return [];
+    return [[RECORD_TITLE, ...bullets.map((bullet) => `- ${bullet}`)].join("\n")];
+}
+
 /**
- * The whole dashboard: a greeting, the headline, one paragraph per enabled check, the review row.
- * `remindEvery` is the reviewers' reminder clock in hours, `null` while that block is off.
+ * The whole dashboard: a greeting, the headline, one paragraph per enabled check, the review row,
+ * the author's record. `remindEvery` is the reviewers' reminder clock in hours, `null` while that
+ * block is off; `completed` is `null` while the record is off or unread.
  */
 export function dashboard(
     author: string,
@@ -122,6 +148,7 @@ export function dashboard(
     verdict: Verdict,
     review: Review,
     remindEvery: number | null,
+    completed: Completions | null,
 ): string {
     const paragraphs = rows.map(
         (row) => `${MARK[row.outcome]} **${TITLE[row.check]}** — ${sentence(row)}`,
@@ -131,6 +158,7 @@ export function dashboard(
         headline(verdict, rows, remindEvery),
         ...paragraphs,
         ...reviewRows(review),
+        ...recordRows(completed),
     ].join("\n\n");
 }
 

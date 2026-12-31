@@ -316,6 +316,34 @@
                                 }
                             ],
                             "description": "Remind reviewers, in a new comment, about a pull request that has waited on them."
+                        },
+                        "authorRecord": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "enabled": {
+                                            "const": true,
+                                            "description": "Run this block."
+                                        }
+                                    },
+                                    "required": [
+                                        "enabled"
+                                    ]
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "enabled": {
+                                            "const": false,
+                                            "description": "Leave this block parked and unread.",
+                                            "default": false
+                                        }
+                                    }
+                                }
+                            ],
+                            "description": "Tell the author, on the dashboard, how many issues they have completed here."
                         }
                     }
                 },

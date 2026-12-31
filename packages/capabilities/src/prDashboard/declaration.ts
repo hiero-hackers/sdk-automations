@@ -21,6 +21,7 @@ export const prDashboardDeclaration = declareCapability({
         "assigneesOf",
         "changesRequested",
         "reviewActivity",
+        "completedAssignments",
     ],
     intents: ["postManagedComment", "applyMappedLabel"],
 });

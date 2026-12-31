@@ -1,7 +1,7 @@
 /**
  * prDashboard — one dashboard comment telling a contributor what stops their
  * pull request being ready to review and whose move it is (`design.md`), the
- * position its verdict earns, and the reviewers' reminder. The rows are `rows.ts`,
+ * position its verdict earns, the reviewers' reminder and the author's record. The rows are `rows.ts`,
  * the judgements `checks.ts`, `verdict.ts` and `reminder.ts`, the words `messages.ts`.
  */
 
@@ -12,8 +12,10 @@ import {
     lastTouched,
     moveTo,
     reviewersClock,
+    tallyCompletions,
     type Capability,
     type CapabilityView,
+    type Completions,
     type IntentFor,
 } from "@hiero-hackers/automation-core/author";
 import { determined } from "./checks.ts";
@@ -184,6 +186,24 @@ async function reminderFor(
     });
 }
 
+/** What the author has completed here; `null` while the record is off, or nobody could count (D279). */
+async function completedBy(
+    author: string,
+    view: View,
+    platform: Platform,
+): Promise<Completions | null> {
+    if (!view.settings.authorRecord.enabled) return null;
+    const closed = await platform.resolve("completedAssignments", { login: author });
+    if (closed.ok) return tallyCompletions(closed.value);
+    platform.explain({
+        capability: prDashboardDeclaration.name,
+        summary:
+            "Left the author's record off the dashboard: their completed issues could not be read.",
+        detail: [`resolver reason: ${closed.reason}`, closed.detail],
+    });
+    return null;
+}
+
 export const prDashboard: Capability<PrDashboardDeclaration> = {
     declaration: prDashboardDeclaration,
 
@@ -210,11 +230,12 @@ export const prDashboard: Capability<PrDashboardDeclaration> = {
 
         const touchedAt = touchOf(facts, commits, platform);
         const remindEvery = remindReviewers.enabled ? remindReviewers.remindEvery : null;
+        const completed = await completedBy(facts.author, config, platform);
         const report = platform.intent({
             operation: "postManagedComment",
             desired: {
                 kind: "summary",
-                body: dashboard(facts.author, rows, verdict, review, remindEvery),
+                body: dashboard(facts.author, rows, verdict, review, remindEvery, completed),
             },
             cause: "pullRequestChecked",
             touchedAt,

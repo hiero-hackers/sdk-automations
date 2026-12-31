@@ -35,6 +35,8 @@
         "prDashboard.remindReviewers.enabled",
         "prDashboard.remindReviewers.remindEvery",
         "prDashboard.remindReviewers.notify",
+        "prDashboard.authorRecord",
+        "prDashboard.authorRecord.enabled",
         "inactivity",
         "inactivity.enabled",
         "inactivity.mode",

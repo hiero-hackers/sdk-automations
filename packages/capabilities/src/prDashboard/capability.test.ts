@@ -497,6 +497,7 @@ describe("prDashboard", () => {
             "checks",
             "applyLabels",
             "remindReviewers",
+            "authorRecord",
         ]);
         expect(view({}).settings).toEqual({
             checks: {
@@ -507,6 +508,7 @@ describe("prDashboard", () => {
             },
             applyLabels: [],
             remindReviewers: { enabled: false },
+            authorRecord: { enabled: false },
         });
         expect(linksOnly.settings.checks.linkedIssues).toEqual({
             enabled: true,
@@ -1471,5 +1473,172 @@ describe("the reviewers' reminder", () => {
             /"remindAfter" is not one of enabled, remindEvery, notify/,
         );
         expect(() => reminding({ notify: ["not a login"] })).toThrow(/notify\.0/);
+    });
+});
+
+/** The link check on, and the author's record beside it. */
+const recording = view({ checks: LINKS, authorRecord: on });
+
+/** One completed issue per list of tiers. */
+const completed = (...issues: (readonly string[])[]) =>
+    issues.map((skills, index) => ({ item: { kind: "issue", number: 100 + index }, skills }));
+
+const THREE_AND_ONE = completed(["intermediate"], ["beginner"], ["beginner"], ["beginner"]);
+
+const paragraphsOf = (body: string | null): readonly string[] => body?.split("\n\n") ?? [];
+
+/** The dashboard's record paragraph for these completions, or `null` where it has none. */
+const recordFor = async (done: unknown): Promise<string | null> => {
+    const { body } = await evaluate(recording, answers({ ...CLEAN, completedAssignments: done }));
+    return paragraphsOf(body).find((paragraph) => paragraph.startsWith("📊")) ?? null;
+};
+
+describe("the author's record", () => {
+    it("ends the dashboard with the author's completed issues, each tier easiest first", async () => {
+        const asked: { query: string; input: unknown }[] = [];
+        const { body, handle } = await evaluate(
+            recording,
+            answers({ ...CLEAN, completedAssignments: THREE_AND_ONE }, asked),
+        );
+
+        expect(body).toBe(
+            [
+                "Hey @opener 👋 Thanks for the PR!",
+                "**Waiting on reviewers** — Every check passes.",
+                "✅ **Issue link** — Linked to #11.",
+                "📊 **Your contributions here**\n- 4 issues completed: 3 at <skill:beginner>, 1 at <skill:intermediate>",
+            ].join("\n\n"),
+        );
+        expect(asked.filter(({ query }) => query === "completedAssignments")).toEqual([
+            { query: "completedAssignments", input: { login: "opener" } },
+        ]);
+        expect(handle.explanations).toEqual([]);
+    });
+
+    it("counts an issue carrying two tiers once, at the harder", async () => {
+        expect(await recordFor(completed(["beginner", "intermediate"]))).toBe(
+            "📊 **Your contributions here**\n- 1 issue completed at <skill:intermediate>",
+        );
+    });
+
+    it("names the issues that carried no skill label, after the tiers", async () => {
+        expect(await recordFor(completed([], ["goodFirstIssue"]))).toBe(
+            "📊 **Your contributions here**\n- 2 issues completed: 1 at <skill:goodFirstIssue>, 1 with no skill label",
+        );
+    });
+
+    it("gives the total alone where no completed issue carries a tier", async () => {
+        expect(await recordFor(completed([], [], [], []))).toBe(
+            "📊 **Your contributions here**\n- 4 issues completed",
+        );
+        expect(await recordFor(completed([]))).toBe(
+            "📊 **Your contributions here**\n- 1 issue completed",
+        );
+    });
+
+    it("names the one tier in the sentence when every completion is at it", async () => {
+        expect(await recordFor(completed(["beginner"], ["beginner"]))).toBe(
+            "📊 **Your contributions here**\n- 2 issues completed at <skill:beginner>",
+        );
+    });
+
+    it("sits after the review row", async () => {
+        const { body } = await evaluate(
+            recording,
+            answers({ ...CLEAN, changesRequested: STANDING, completedAssignments: THREE_AND_ONE }),
+        );
+        const [review, record] = paragraphsOf(body).slice(-2);
+
+        expect(review).toContain("💬 **Review**");
+        expect(record).toContain("📊 **Your contributions here**");
+    });
+
+    it("leaves the paragraph out where nothing was completed", async () => {
+        const without = await evaluate(linksOnly, answers(CLEAN));
+        const nothing = await evaluate(recording, answers({ ...CLEAN, completedAssignments: [] }));
+
+        expect(nothing.body).toBe(without.body);
+        expect(nothing.handle.explanations).toEqual([]);
+    });
+
+    it("leaves the paragraph out when the count cannot be read, telling the operator, and changes nothing else", async () => {
+        const labelled = (settings: Readonly<Record<string, unknown>>) =>
+            projectCapabilityView(
+                prDashboard.declaration,
+                configEnabling(
+                    ["prDashboard"],
+                    [prDashboard.declaration],
+                    { prDashboard: { checks: LINKS, applyLabels: BOTH, ...settings } },
+                    MAPPED,
+                ),
+            );
+        const without = await evaluate(labelled({}), answers(CLEAN));
+        const unread = await evaluate(labelled({ authorRecord: on }), answers(CLEAN));
+
+        expect(unread.body).toBe(without.body);
+        expect(unread.label).toEqual({ meaning: "needsReview", cause: "checksPassed" });
+        expect(unread.label).toEqual(without.label);
+        expect(unread.handle.explanations).toEqual([
+            {
+                capability: "prDashboard",
+                summary:
+                    "Left the author's record off the dashboard: their completed issues could not be read.",
+                detail: ["resolver reason: rateLimited", RATE_LIMITED.detail],
+            },
+        ]);
+    });
+
+    it("asks nothing for it while authorRecord is off or absent", async () => {
+        const off = [
+            linksOnly,
+            view({ checks: LINKS, authorRecord: {} }),
+            view({ checks: LINKS, authorRecord: { enabled: false } }),
+        ];
+        for (const config of off) {
+            const asked: { query: string; input: unknown }[] = [];
+            const { body } = await evaluate(
+                config,
+                answers({ ...CLEAN, completedAssignments: THREE_AND_ONE }, asked),
+            );
+
+            expect(asked.map(({ query }) => query)).not.toContain("completedAssignments");
+            expect(body).not.toContain("Your contributions");
+        }
+    });
+
+    it("asks nothing for it where no dashboard is posted: a bot, no check enabled, no check that could run", async () => {
+        const done = { completedAssignments: THREE_AND_ONE };
+        const queriesOf = async (
+            config: ReturnType<typeof view>,
+            scripted: Partial<Record<ResolverName, unknown>>,
+        ) => {
+            const asked: { query: string; input: unknown }[] = [];
+            const { intents } = await evaluate(config, answers(scripted, asked), waiting());
+            return { intents, queries: asked.map(({ query }) => query) };
+        };
+
+        const bot = await queriesOf(recording, { ...CLEAN, ...done, isAutomationActor: true });
+        expect(bot).toEqual({ intents: [], queries: ["isAutomationActor"] });
+
+        const unchecked = await queriesOf(view({ authorRecord: on }), { ...CLEAN, ...done });
+        expect(unchecked).toEqual({ intents: [], queries: [] });
+
+        const reminderOnly = await queriesOf(view({ remindReviewers: WEEKLY, authorRecord: on }), {
+            ...quietFor(7),
+            ...done,
+        });
+        expect(reminderOnly.intents).toHaveLength(1);
+        expect(reminderOnly.queries).not.toContain("completedAssignments");
+
+        const skipped = await queriesOf(recording, done);
+        expect(skipped.intents).toEqual([]);
+        expect(skipped.queries).not.toContain("completedAssignments");
+    });
+
+    it("reads the block as on or parked, and refuses a key inside it", () => {
+        expect(view({ authorRecord: on }).settings.authorRecord).toEqual({ enabled: true });
+        expect(() => view({ authorRecord: { enabled: true, comments: true } })).toThrow(
+            /"comments" is not one of enabled/,
+        );
     });
 });

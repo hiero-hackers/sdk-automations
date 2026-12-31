@@ -25,6 +25,7 @@ export {
     assigneeClock,
     CANCELLED_BY,
     changesOutstanding,
+    highest,
     HOUR_MS,
     inert,
     isConflicted,
@@ -43,8 +44,10 @@ export {
     quiet,
     REVERSES_WITH,
     reviewersClock,
+    tallyCompletions,
     type ActorLookup,
     type Clock,
+    type Completions,
     type PullRequestClockFacts,
     type ReviewTurn,
 } from "../capability/facts.ts";

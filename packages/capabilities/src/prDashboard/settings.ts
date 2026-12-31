@@ -1,7 +1,7 @@
 /**
  * The settings prDashboard reads beside its `enabled`: `design.md`'s `checks`
  * block — five checks, each off until a repository enables it — the positions
- * it may set, and the reviewers' reminder.
+ * it may set, the reviewers' reminder, and the author's record.
  */
 
 import {
@@ -76,5 +76,9 @@ export const PR_DASHBOARD_SETTINGS = spec({
             }),
         },
         { doc: "Remind reviewers, in a new comment, about a pull request that has waited on them" },
+    ),
+    authorRecord: block(
+        {},
+        { doc: "Tell the author, on the dashboard, how many issues they have completed here" },
     ),
 });
