@@ -52,8 +52,9 @@ Refused — at the cap, with the `unassign` block off:
 Refused by the skill gate — the tier, what opens it, how far along the commenter is, and the
 hardest tier open to them now:
 
-> Hi @alice, this issue is at the `intermediate` tier, which opens here after 3 completed
-> `beginner` issues. You have completed 1 so far. Issues at the `beginner` tier are open to you.
+> Hi @alice, this issue is at the `skill: intermediate` tier, which opens here after 3 completed
+> `skill: beginner` issues. You have completed 1 so far. Issues at the `skill: beginner` tier are
+> open to you.
 
 Released, nobody else assigned, with the `autoAssign` block on:
 
@@ -65,8 +66,9 @@ Released, someone else still assigned or `autoAssign` off:
 > @alice claimed this issue and has since been unassigned at their request.
 
 A sentence names a command with `commandWord()` and the platform spells it as this repository
-maps it (D254): mapped to `/release`, the first example reads "comment `/release`". The view still
-carries mapped names only (`packages/capabilities/authoring.md` §3.2). A meaning or a skill tier is named, never its label.
+maps it (D254): mapped to `/release`, the first example reads "comment `/release`". A skill tier is
+placed with `skillWord()` and printed as its label (D273). The view still carries mapped names only
+(`packages/capabilities/authoring.md` §3.2), and a meaning is named, never its label.
 
 ## What the config looks like
 
@@ -297,6 +299,7 @@ Each built row names the test that proves it, as file › title; `·` separates 
 | A completed issue carrying two skill labels | counted once, at the harder tier | `capability.test.ts` › counts a completed issue carrying two skill labels at the harder tier |
 | The tier below is unmapped | the nearest mapped tier below is counted | `capability.test.ts` › counts the nearest mapped tier below when the one between is unmapped |
 | Refused at the gate with nothing completed | the notice names the hardest tier open to the commenter, not only the one below | `capability.test.ts` › names the hardest tier open to the commenter, not only the one below |
+| A tier the notice names | printed as the repository's label; an unmapped tier, or a label a code span cannot hold, keeps its name (D273) | `managed.test.ts` › spellSkills |
 | Completions nobody could read | an operator skip, never an assignment (unknown ≠ enough) | `capability.test.ts` › Completions nobody could read · `item-resolvers.test.ts` › gives up rather than answering a closed list longer than the walk |
 | A blocked issue at a gated tier | the deny notice; completions are asked only of a claimable issue | `capability.test.ts` › asks for completions only once the issue is claimable |
 | `skillGate` off, or on with no tier mapped | off: nothing gated, nothing asked; unmapped: every comment is an operator skip naming the dotted path | `capability.test.ts` › does nothing, and asks nothing, while skillGate is off · skips with the dotted path when the gate is on and no tier is mapped |

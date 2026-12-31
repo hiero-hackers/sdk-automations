@@ -821,7 +821,7 @@ describe("the skill gate", () => {
             "postManagedComment",
         ]);
         expect(noticeOf(refused.intents).body).toBe(
-            "Hi @alice, this issue is at the `intermediate` tier, which opens here after 3 completed `beginner` issues. You have completed 1 so far. Issues at the `beginner` tier are open to you.",
+            "Hi @alice, this issue is at the <skill:intermediate> tier, which opens here after 3 completed <skill:beginner> issues. You have completed 1 so far. Issues at the <skill:beginner> tier are open to you.",
         );
         expect(refused.intents.map(({ claims }) => claims.meaningsAbsent)).toEqual([[]]);
         // Refused at the gate: the cap is never asked.
@@ -902,7 +902,9 @@ describe("the skill gate", () => {
             claimAt("intermediate", "beginner"),
         ]) {
             const { intents } = await run(record, { completed }, view);
-            expect(noticeOf(intents).body).toContain("this issue is at the `intermediate` tier");
+            expect(noticeOf(intents).body).toContain(
+                "this issue is at the <skill:intermediate> tier",
+            );
         }
 
         const alone = await run(claimAt("beginner"), { completed }, view);
@@ -929,7 +931,7 @@ describe("the skill gate", () => {
             gated(),
         );
         expect(noticeOf(mixed.intents).body).toContain(
-            "after 3 completed `intermediate` issues. You have completed 2 so far.",
+            "after 3 completed <skill:intermediate> issues. You have completed 2 so far.",
         );
     });
 
@@ -939,7 +941,7 @@ describe("the skill gate", () => {
 
         const refused = await run(claimAt("intermediate"), {}, view);
         expect(noticeOf(refused.intents).body).toBe(
-            "Hi @alice, this issue is at the `intermediate` tier, which opens here after 1 completed `goodFirstIssue` issue. You have completed 0 so far. Issues at the `goodFirstIssue` tier are open to you.",
+            "Hi @alice, this issue is at the <skill:intermediate> tier, which opens here after 1 completed <skill:goodFirstIssue> issue. You have completed 0 so far. Issues at the <skill:goodFirstIssue> tier are open to you.",
         );
 
         const accepted = await run(
@@ -953,7 +955,7 @@ describe("the skill gate", () => {
     it("names the hardest tier open to the commenter, not only the one below", async () => {
         const nothing = await run(claimAt("advanced"), {}, gated());
         expect(noticeOf(nothing.intents).body).toContain(
-            "Issues at the `goodFirstIssue` tier are open to you.",
+            "Issues at the <skill:goodFirstIssue> tier are open to you.",
         );
 
         const some = await run(
@@ -962,7 +964,7 @@ describe("the skill gate", () => {
             gated(),
         );
         expect(noticeOf(some.intents).body).toContain(
-            "Issues at the `beginner` tier are open to you.",
+            "Issues at the <skill:beginner> tier are open to you.",
         );
     });
 

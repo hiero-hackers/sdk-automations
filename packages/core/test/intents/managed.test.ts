@@ -27,7 +27,9 @@ import {
     managedMarkerPayload,
     matchesManagedComment,
     parseManagedMarker,
+    skillWord,
     spellCommands,
+    spellSkills,
     type ManagedIdentity,
 } from "../../src/index.ts";
 
@@ -461,5 +463,56 @@ describe("spellCommands", () => {
 
         expect(spellCommands(quoted, commands)).toBe(quoted);
         expect(quoted).not.toContain(commandWord("unassign"));
+    });
+});
+
+/** The one place a tier NAME becomes the label a contributor sees: the same boundary (D273). */
+describe("spellSkills", () => {
+    const skills = { goodFirstIssue: "good first issue", beginner: "skill: beginner" };
+    const sentence = `Issues at the ${skillWord("goodFirstIssue")} tier are open to you.`;
+
+    it("leaves a body that names no tier exactly as it was", () => {
+        expect(spellSkills("plain body", skills)).toBe("plain body");
+    });
+
+    it("spells every tier a body names as its label, where the sentence placed it", () => {
+        const both = `${skillWord("beginner")} opens after ${skillWord("goodFirstIssue")}.`;
+
+        expect(spellSkills(both, skills)).toBe("`skill: beginner` opens after `good first issue`.");
+    });
+
+    it("keeps the name of an unmapped tier, so no placeholder is ever posted", () => {
+        expect(spellSkills(sentence, {})).toBe(
+            "Issues at the `goodFirstIssue` tier are open to you.",
+        );
+    });
+
+    /** A label that would end the code span early, or break the line, would garble the sentence. */
+    it.each(["good `first` issue", "good\nfirst issue", "good\rfirst issue", "   "])(
+        "keeps the name of a tier mapped to the unquotable %j",
+        (spelling) => {
+            expect(spellSkills(sentence, { goodFirstIssue: spelling })).toBe(
+                "Issues at the `goodFirstIssue` tier are open to you.",
+            );
+        },
+    );
+
+    it("spells a padded mapping without its padding", () => {
+        expect(spellSkills(sentence, { goodFirstIssue: " good first issue " })).toBe(
+            "Issues at the `good first issue` tier are open to you.",
+        );
+    });
+
+    it("leaves a tier outside the vocabulary alone", () => {
+        expect(spellSkills("<skill:expert> and <skill:>", skills)).toBe(
+            "<skill:expert> and <skill:>",
+        );
+    });
+
+    it("cannot be forged by quoted text, which `inert()` has escaped", () => {
+        const quoted = inert(skillWord("beginner"));
+
+        expect(spellSkills(quoted, skills)).toBe(quoted);
+        expect(quoted).not.toContain(skillWord("beginner"));
     });
 });

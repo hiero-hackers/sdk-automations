@@ -4,6 +4,7 @@ import {
     commandWord,
     inert,
     mentions,
+    skillWord,
     type MappableMeaning,
 } from "@hiero-hackers/automation-core/author";
 import type { TierProgress } from "./gate.ts";
@@ -64,7 +65,7 @@ export function atCap(login: string, held: number, limit: number, canRelease: bo
 export function tierNotOpen(login: string, progress: TierProgress): string {
     const { tier, below, needed, done, open } = progress;
     const issues = needed === 1 ? "issue" : "issues";
-    return `Hi ${mentions([login])}, this issue is at the \`${tier}\` tier, which opens here after ${String(needed)} completed \`${below}\` ${issues}. You have completed ${String(done)} so far. Issues at the \`${open}\` tier are open to you.`;
+    return `Hi ${mentions([login])}, this issue is at the ${skillWord(tier)} tier, which opens here after ${String(needed)} completed ${skillWord(below)} ${issues}. You have completed ${String(done)} so far. Issues at the ${skillWord(open)} tier are open to you.`;
 }
 
 /** Rewrites the claim notice in place, so it tells the whole story: claimed, then released. */

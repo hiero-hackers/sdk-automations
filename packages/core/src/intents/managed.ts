@@ -6,7 +6,7 @@
 
 import { createHash } from "node:crypto";
 import { MANAGED_COMMENT_KINDS, type ItemRef, type ManagedCommentKind } from "../catalogue.ts";
-import { COMMANDS, type Command } from "../config/schema.ts";
+import { COMMANDS, SKILL_TIERS, type Command, type Skill } from "../config/schema.ts";
 
 // ─── Shape and bounds ────────────────────────────────────────────────
 
@@ -338,5 +338,30 @@ export function spellCommands(
         return spelling !== undefined && SPELLABLE.test(spelling)
             ? `\`${spelling}\``
             : `this repository's ${command} command`;
+    });
+}
+
+// ─── Naming a skill tier ─────────────────────────────────────────────
+
+/** A skill tier's place in a sentence, by NAME, as `commandWord` places a command. */
+export const skillWord = (skill: Skill): string => `<skill:${skill}>`;
+
+const SKILL_WORD = new RegExp(`<skill:(${SKILL_TIERS.join("|")})>`, "g");
+
+/** A label a code span holds whole: one line, no backtick. */
+const QUOTABLE = /^[^`\r\n]+$/u;
+
+/**
+ * The one place a tier NAME becomes the label a contributor sees (D273). A tier the
+ * file does not map, or maps to a label a code span cannot hold, keeps its name.
+ */
+export function spellSkills(
+    body: string,
+    skills: Partial<Readonly<Record<Skill, string>>>,
+): string {
+    return body.replace(SKILL_WORD, (_placed, skill: Skill) => {
+        const spelling = skills[skill]?.trim();
+        const label = spelling !== undefined && QUOTABLE.test(spelling) ? spelling : skill;
+        return `\`${label}\``;
     });
 }

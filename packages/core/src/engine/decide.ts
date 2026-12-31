@@ -18,6 +18,7 @@ import {
     addressManagedComment,
     managedCommentOf,
     spellCommands,
+    spellSkills,
     type AnyIntent,
     type DestructiveGrace,
     type Intent,
@@ -155,11 +156,12 @@ async function orderingFor(
 }
 
 /**
- * The intent as the platform will act on it: every body's command names spelt, and a
- * comment's principal name resolved. Here, so everything downstream reads the same bytes.
+ * The intent as the platform will act on it: every body's command and tier names spelt, and
+ * a comment's principal name resolved. Here, so everything downstream reads the same bytes.
  */
 function addressed(intent: AnyIntent, config: RepositoryConfig): AnyIntent {
-    const spelt = (body: string): string => spellCommands(body, config.mappings.commands);
+    const { commands, skills } = config.mappings;
+    const spelt = (body: string): string => spellSkills(spellCommands(body, commands), skills);
     const grace =
         intent.grace === null
             ? null
