@@ -90,6 +90,7 @@ const TEST_MERGE_QUERY = `query TestMerge($owner: String!, $repo: String!, $numb
       number
       baseRefName
       headRefOid
+      mergeable
       potentialMergeCommit {
         file(path: $path) { object { ... on Blob { oid isTruncated isBinary text } } }
         parents(first: 1) { nodes { oid file(path: $path) { object { ... on Blob { oid isTruncated isBinary text } } } } }
@@ -392,6 +393,7 @@ export const SHAPE_RECORDS: readonly ShapeRecord[] = [
                 "data.repository.pullRequest.number",
                 "data.repository.pullRequest.baseRefName",
                 "data.repository.pullRequest.headRefOid",
+                "data.repository.pullRequest.mergeable",
                 "data.repository.pullRequest.potentialMergeCommit.parents.nodes[].oid",
             ],
         },

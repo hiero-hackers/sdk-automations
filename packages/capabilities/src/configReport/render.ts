@@ -279,12 +279,14 @@ const HEADS_UP: Readonly<Record<NonNullable<Difference["graver"]>, string>> = {
     moves: "**After this merges the Action closes pull requests or unassigns people on a different clock.**",
 };
 
+/** Whether the two files differ in nothing the Action does. */
+const same = ({ starts, changes, stops }: Difference): boolean =>
+    starts.length + changes.length + stops.length === 0;
+
 /** What the pull request starts, changes and stops, the gravest line first. */
 function changed(difference: Difference): readonly string[] {
     const { starts, changes, stops, graver } = difference;
-    if (starts.length + changes.length + stops.length === 0) {
-        return ["", "Nothing the Action does would change."];
-    }
+    if (same(difference)) return ["", "Nothing the Action does would change."];
     return [
         ...(graver === null ? [] : ["", HEADS_UP[graver]]),
         ...differenceSection("Starts", starts),
@@ -335,14 +337,22 @@ function earlier(before: ConfigBefore, after: Described): Described | null {
         : { standings: [], values: after.values };
 }
 
+/** Why GitHub holds no test merge to compare with, as the opening paragraph says it. */
+const NO_MERGE = {
+    conflicting:
+        "This branch does not merge cleanly yet, so this describes its own copy of the file and cannot say what would change.",
+    mergeUnknown:
+        "GitHub has not yet worked out whether this branch merges, so this describes its own copy of the file and cannot yet say what would change.",
+} as const;
+
 /** The opening paragraph: what was read, and what it was compared with or why with nothing. */
 function opening(revision: string, before: ConfigBefore): string {
     const parses = `The file at \`${revision}\` parses.`;
     if (!before.compared) {
-        return before.why === "noTestMerge"
-            ? `${parses} This branch does not merge cleanly yet, so this describes its own copy of the file and cannot say what would change.`
-            : `${parses} This pull request targets ${inert(before.branch)}, and the file is read on the default branch, ` +
-                  "so merging it changes nothing the Action does. This describes its own copy of the file.";
+        return before.why === "notDefaultBranch"
+            ? `${parses} This pull request targets ${inert(before.branch)}, and the file is read on the default branch, ` +
+                  "so merging it changes nothing the Action does. This describes its own copy of the file."
+            : `${parses} ${NO_MERGE[before.why]}`;
     }
     const base = `${inert(before.branch)} at \`${before.commit}\``;
     const against = before.result.ok
@@ -368,6 +378,14 @@ function wholeFile(config: RepositoryConfig, told: readonly string[]): string {
     ]);
 }
 
+const APPLIES = "Read it carefully: it applies as soon as this pull request merges.";
+
+/** Whether merging could change what the Action does: never into another branch, or with no difference. */
+function applies(before: ConfigBefore, difference: Difference | null): boolean {
+    if (difference !== null) return !same(difference);
+    return before.compared || before.why !== "notDefaultBranch";
+}
+
 /** What merging this file would change, or do where there is nothing to compare it with. */
 export function renderConfiguration(
     revision: string,
@@ -385,6 +403,7 @@ export function renderConfiguration(
         TITLE,
         "",
         opening(revision, before),
+        ...(applies(before, difference) ? ["", APPLIES] : []),
         ...(difference === null ? does : changed(difference)),
         ...worthChecking(config, stood, difference),
         ...onceMerged(stood),

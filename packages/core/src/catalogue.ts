@@ -206,8 +206,10 @@ export interface ContributionCounts {
 
 /** The file a pull request's test merge was made on, parsed, or why there is none to compare (D283). */
 export type ConfigBefore =
-    /** GitHub holds no test merge: a conflict, or mergeability it has not computed yet. */
-    | { readonly compared: false; readonly why: "noTestMerge" }
+    /** GitHub judged the merge a conflict, so it holds no test merge. */
+    | { readonly compared: false; readonly why: "conflicting" }
+    /** GitHub has not judged the merge yet: the seconds after a push to either branch. */
+    | { readonly compared: false; readonly why: "mergeUnknown" }
     /** The pull request targets `branch`, and the file is read on the default branch. */
     | { readonly compared: false; readonly why: "notDefaultBranch"; readonly branch: string }
     | {

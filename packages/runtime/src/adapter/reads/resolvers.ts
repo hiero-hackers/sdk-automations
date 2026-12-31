@@ -37,6 +37,7 @@ import {
     repoPath,
     type GitHubHttpClient,
 } from "../client/contract.ts";
+import { wait } from "../client/http.ts";
 import { decodeContents } from "./config.ts";
 import { readContributionCounts } from "./counts.ts";
 import type { RepositoryReads } from "./facts.ts";
@@ -55,6 +56,8 @@ export interface ResolverSourceOptions {
     readonly config: RepositoryConfig;
     /** The declarations the shell ships; the adapter may not import them itself. */
     readonly knownCapabilities: readonly AdmittedCapability[];
+    /** The pause before asking again about a merge GitHub has not judged; unset is the real timer. */
+    readonly sleep?: (milliseconds: number) => Promise<void>;
 }
 
 /**
@@ -556,9 +559,9 @@ async function configAtHead(
     if (change.status === null) return { ok: true, value: { touched: false } };
     const removed = change.status === "removed";
 
-    const read = await readTestMerge(options, number, CONFIG_PATH);
+    const read = await readTestMerge(options, number, CONFIG_PATH, options.sleep ?? wait);
     if (!read.ok) return read;
-    const { merge, baseBranch, defaultBranch } = read.value;
+    const { merge, verdict, baseBranch, defaultBranch } = read.value;
     const elsewhere: ConfigBefore | null =
         baseBranch === defaultBranch
             ? null
@@ -574,7 +577,10 @@ async function configAtHead(
             value: {
                 touched: true,
                 ...parsedAt(own.value, knownCapabilities),
-                before: elsewhere ?? { compared: false, why: "noTestMerge" },
+                before: elsewhere ?? {
+                    compared: false,
+                    why: verdict === "CONFLICTING" ? "conflicting" : "mergeUnknown",
+                },
             },
         };
     }

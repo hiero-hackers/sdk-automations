@@ -27,6 +27,7 @@ import {
     CONFIRMED_RESOLVER_READS,
     createResolverSource,
 } from "../../../src/adapter/reads/resolvers.ts";
+import { VERDICT_GAP_MS } from "../../../src/adapter/reads/test-merge.ts";
 import { httpHarness, installationToken, success, type ResponseStep } from "../harness.ts";
 
 const REPOSITORY = { owner: "Hiero-Hackers", repo: "SDK-Automations" } as const;
@@ -55,19 +56,30 @@ const KNOWN: readonly AdmittedCapability[] = [
 /** What the documented workflow grants that these reads need. */
 const GRANTS: readonly PermissionGrant[] = ["contents:read", "pull_requests:read"];
 
-function source(steps: readonly ResponseStep[], grants = GRANTS) {
+/** A resolver source over scripted responses; `sleep` records each pause and ends it at once. */
+function source(
+    steps: readonly ResponseStep[],
+    grants = GRANTS,
+    sleep: (milliseconds: number) => Promise<void> = () => Promise.resolve(),
+) {
     const harness = httpHarness(steps, {
         outcomes: [{ ok: true, token: { ...installationToken("resolver-token"), grants } }],
     });
+    const waits: number[] = [];
     return {
         resolve: createResolverSource({
             http: harness.client,
             repository: REPOSITORY,
             config: NO_CONFIG,
             knownCapabilities: KNOWN,
+            sleep: async (milliseconds) => {
+                waits.push(milliseconds);
+                await sleep(milliseconds);
+            },
         }),
         urls: () => harness.scripted.calls.map((call) => call.url),
         bodies: () => harness.scripted.calls.map((call) => String(call.init.body)),
+        waits,
     };
 }
 
@@ -137,6 +149,7 @@ function testMerge(merge: Merge | null, pull: Record<string, unknown> = {}) {
                         number: 34,
                         baseRefName: merge?.baseRefName ?? "main",
                         headRefOid: HEAD,
+                        mergeable: merge === null ? "CONFLICTING" : "MERGEABLE",
                         potentialMergeCommit:
                             merge === null
                                 ? null
@@ -424,23 +437,30 @@ describe("configAtHead, where GitHub holds a test merge", () => {
 });
 
 describe("configAtHead, where GitHub holds no test merge", () => {
-    it("reads the pull request's own copy at its head commit, and compares nothing", async () => {
-        const { resolve, urls } = source([
-            success(JSON.stringify([fileEntry()])),
-            testMerge(null),
-            contents(PROPOSED),
-        ]);
+    it.each([
+        ["a conflict", "CONFLICTING", "conflicting"],
+        ["a merge GitHub calls clean and does not hold", "MERGEABLE", "mergeUnknown"],
+    ])(
+        "reads the pull request's own copy at its head commit for %s, and says which",
+        async (_what, mergeable, why) => {
+            const { resolve, urls, waits } = source([
+                success(JSON.stringify([fileEntry()])),
+                testMerge(null, { mergeable }),
+                contents(PROPOSED),
+            ]);
 
-        expect(await ask(resolve)).toMatchObject({
-            ok: true,
-            value: {
-                touched: true,
-                result: { ok: true, config: { mode: "active" } },
-                before: { compared: false, why: "noTestMerge" },
-            },
-        });
-        expect(urls()[2]).toBe(`${REPO_URL}/contents/sdk-automations.yml?ref=${HEAD}`);
-    });
+            expect(await ask(resolve)).toMatchObject({
+                ok: true,
+                value: {
+                    touched: true,
+                    result: { ok: true, config: { mode: "active" } },
+                    before: { compared: false, why },
+                },
+            });
+            expect(urls()[2]).toBe(`${REPO_URL}/contents/sdk-automations.yml?ref=${HEAD}`);
+            expect(waits).toEqual([]);
+        },
+    );
 
     it("names the other branch first, where the pull request also targets one", async () => {
         const { resolve } = source([
@@ -494,6 +514,95 @@ describe("configAtHead, where GitHub holds no test merge", () => {
     });
 });
 
+/** GitHub judges a merge when first asked, so the first answer after a push is `UNKNOWN` (protocol 6.19). */
+describe("configAtHead, where GitHub has not judged the merge yet", () => {
+    const listed = () => success(JSON.stringify([fileEntry()]));
+    const unjudged = () => testMerge(null, { mergeable: "UNKNOWN" });
+
+    it("asks once more after the gap, and compares with the merge GitHub then holds", async () => {
+        const { resolve, urls, waits } = source([
+            listed(),
+            unjudged(),
+            testMerge({ before: BEFORE, after: PROPOSED }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: true, commit: BASE.slice(0, 7) } },
+        });
+        expect(waits).toEqual([VERDICT_GAP_MS]);
+        expect(urls().slice(1)).toEqual([GRAPHQL_URL, GRAPHQL_URL]);
+    });
+
+    it("says it is a conflict where the second answer says so", async () => {
+        const { resolve, urls } = source([
+            listed(),
+            unjudged(),
+            testMerge(null),
+            contents(PROPOSED),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: false, why: "conflicting" } },
+        });
+        expect(urls()).toHaveLength(4);
+    });
+
+    it("asks no third time: a verdict still unknown is said to be unknown", async () => {
+        const { resolve, urls, waits } = source([
+            listed(),
+            unjudged(),
+            unjudged(),
+            contents(PROPOSED),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: {
+                result: { ok: true, config: { mode: "active" } },
+                before: { compared: false, why: "mergeUnknown" },
+            },
+        });
+        expect(waits).toEqual([VERDICT_GAP_MS]);
+        expect(urls()).toHaveLength(4);
+    });
+
+    it("does not wait where GitHub holds a merge it has not re-judged", async () => {
+        const merge = testMerge({ before: BEFORE, after: PROPOSED }, { mergeable: "UNKNOWN" });
+        const { resolve, urls, waits } = source([listed(), merge]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: true } },
+        });
+        expect(waits).toEqual([]);
+        expect(urls()).toHaveLength(2);
+    });
+
+    it("keeps the first answer where the pause itself fails", async () => {
+        const { resolve, urls } = source([listed(), unjudged(), contents(PROPOSED)], GRANTS, () =>
+            Promise.reject(new Error("no timer")),
+        );
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: false, why: "mergeUnknown" } },
+        });
+        expect(urls()).toHaveLength(3);
+    });
+
+    it("refuses where the second ask is refused, and reads no file", async () => {
+        const denied = success(
+            JSON.stringify({ errors: [{ type: "FORBIDDEN", path: ["repository"] }] }),
+        );
+        const { resolve, urls } = source([listed(), unjudged(), denied]);
+
+        expect(await ask(resolve)).toMatchObject({ ok: false });
+        expect(urls()).toHaveLength(3);
+    });
+});
+
 describe("the test-merge read", () => {
     const refused = async (step: ResponseStep) => {
         const { resolve, urls } = source([success(JSON.stringify([fileEntry()])), step]);
@@ -536,6 +645,11 @@ describe("the test-merge read", () => {
         ["a head commit that is not one", () => testMerge(null, { headRefOid: "../../etc" })],
         ["no base branch", () => testMerge(null, { baseRefName: null })],
         ["errors that are not a list", () => success(JSON.stringify({ data: {}, errors: "no" }))],
+        [
+            "a verdict that is not one of GitHub's three",
+            () => testMerge(null, { mergeable: "MAYBE" }),
+        ],
+        ["no verdict at all", () => testMerge(null, { mergeable: null })],
         [
             "a merge with no parent",
             () => testMerge(null, { potentialMergeCommit: { file: null, parents: { nodes: [] } } }),

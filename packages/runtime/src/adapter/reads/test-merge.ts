@@ -23,6 +23,7 @@ const TEST_MERGE_QUERY = `query TestMerge($owner: String!, $repo: String!, $numb
       number
       baseRefName
       headRefOid
+      mergeable
       potentialMergeCommit {
         file(path: $path) { ${BLOB} }
         parents(first: 1) { nodes { oid file(path: $path) { ${BLOB} } } }
@@ -36,9 +37,16 @@ export type FileAt =
     | { readonly present: true; readonly blob: string; readonly text: string }
     | { readonly present: false };
 
-/** What GitHub holds for one pull request; `merge` is `null` on a conflict or before it is computed. */
+/** GitHub's verdict on merging a pull request; `UNKNOWN` for the seconds it takes to reach one. */
+const VERDICTS = ["MERGEABLE", "CONFLICTING", "UNKNOWN"] as const;
+
+/** How long GitHub is given to judge a merge it was first asked about; it took four seconds at most. */
+export const VERDICT_GAP_MS = 5_000;
+
+/** What GitHub holds for one pull request; `merge` is `null` on a conflict, and until it has judged. */
 export interface TestMerge {
     readonly headSha: string;
+    readonly verdict: (typeof VERDICTS)[number];
     readonly baseBranch: string;
     readonly defaultBranch: string;
     /** The file's blob at the default branch's tip, or `null` where the tip has none. */
@@ -100,8 +108,8 @@ function mergeOf(pull: unknown): TestMerge["merge"] | "unreadable" | undefined {
     return before === null || after === null ? "unreadable" : { base, before, after };
 }
 
-/** One pull request's test merge, with `path` read at the merge and at the base it was made on. */
-export async function readTestMerge(
+/** One request for a pull request's test merge, read as GitHub answered it this once. */
+async function askTestMerge(
     context: RepositoryReads,
     number: number,
     path: string,
@@ -138,10 +146,11 @@ export async function readTestMerge(
     const defaultName = field(defaultBranch, "name");
     const tipBlob = tipBlobOf(defaultBranch);
     const merge = mergeOf(pull);
+    const verdict = VERDICTS.find((known) => known === field(pull, "mergeable"));
     if (headSha === null || typeof baseBranch !== "string" || typeof defaultName !== "string") {
         return malformed();
     }
-    if (tipBlob === undefined || merge === undefined) return malformed();
+    if (tipBlob === undefined || merge === undefined || verdict === undefined) return malformed();
     if (merge === "unreadable") {
         return unavailable(
             "the config file in the test merge is not text GitHub sends whole: too large, binary, or not a file",
@@ -149,6 +158,27 @@ export async function readTestMerge(
     }
     return {
         ok: true,
-        value: { headSha, baseBranch, defaultBranch: defaultName, tipBlob, merge },
+        value: { headSha, verdict, baseBranch, defaultBranch: defaultName, tipBlob, merge },
     };
+}
+
+/**
+ * One pull request's test merge, with `path` read at the merge and at the base it was made on.
+ * GitHub judges a merge when first asked, so an unknown verdict is asked for once more after
+ * `VERDICT_GAP_MS`; the second answer stands whatever it is (D286).
+ */
+export async function readTestMerge(
+    context: RepositoryReads,
+    number: number,
+    path: string,
+    sleep: (milliseconds: number) => Promise<void>,
+): Promise<ResolverAnswer<TestMerge>> {
+    const first = await askTestMerge(context, number, path);
+    if (!first.ok || first.value.merge !== null || first.value.verdict !== "UNKNOWN") return first;
+    try {
+        await sleep(VERDICT_GAP_MS);
+    } catch {
+        return first;
+    }
+    return askTestMerge(context, number, path);
 }

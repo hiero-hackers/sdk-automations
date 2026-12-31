@@ -265,7 +265,8 @@ tier's, and a setting that names an alert you did not map is an error.
   report on that pull request, and nothing is ever decided under it.
 - **The report compares, where GitHub can merge.** It lists what merging the pull request would
   start, change and stop, against the file on the default branch. A pull request that does not merge
-  cleanly gets its own copy described, with a line saying nothing was compared.
+  cleanly, or that GitHub has not judged yet, gets its own copy described, with a line saying why
+  nothing was compared.
 - **A file over 64 KB is rejected unread.** The full example is under 6 KB.
 - **The editor schema checks shape and spelling only.** Rules that span keys stay the parser's: two
   meanings sharing a label, a setting naming a meaning or principal the file does not map, one clock

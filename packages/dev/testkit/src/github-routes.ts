@@ -89,6 +89,7 @@ function testMerge(script: GitHubScript, requestBody: string): unknown {
                     number: asked?.number,
                     baseRefName: "main",
                     headRefOid: "a".repeat(40),
+                    mergeable: "MERGEABLE",
                     potentialMergeCommit: {
                         file: fileOf(after),
                         parents: { nodes: [{ oid: "b".repeat(40), file: fileOf(before) }] },

@@ -8,6 +8,8 @@ One comment per pull request, updated in place. When the file parses and GitHub 
 >
 > The file at `sha256:996880b44c45` parses. Compared with the file on main at `36af1f4`.
 >
+> Read it carefully: it applies as soon as this pull request merges.
+>
 > **After this merges the Action closes pull requests or unassigns people where it does not today.**
 >
 > **Starts**
@@ -100,8 +102,13 @@ The opening paragraph says what the file was compared with:
 | a test merge | Compared with the file on main at `36af1f4`. |
 | the file on the default branch is rejected | The file on main at `36af1f4` is rejected, so nothing runs today and everything here would start. |
 | the default branch has changed the file since the merge was made | either line above, then: main has changed the file since, and this compares with the older one until this branch gets a new commit. |
-| no test merge | This branch does not merge cleanly yet, so this describes its own copy of the file and cannot say what would change. |
+| a conflict, so no test merge | This branch does not merge cleanly yet, so this describes its own copy of the file and cannot say what would change. |
+| GitHub has not judged the merge yet | GitHub has not yet worked out whether this branch merges, so this describes its own copy of the file and cannot yet say what would change. |
 | a pull request into another branch | This pull request targets release/1.x, and the file is read on the default branch, so merging it changes nothing the Action does. This describes its own copy of the file. |
+
+The line "Read it carefully: it applies as soon as this pull request merges." follows the opening
+wherever merging could change what the Action does. It is left out where nothing would change, for a
+pull request into another branch, and on a rejected file.
 
 With nothing compared, **What it does** stands where the three lists stood, and the fold holds the
 file alone:
@@ -177,7 +184,7 @@ flowchart LR
     T -->|no| N1["nothing"]
     T -->|yes| M{"a test merge onto the default branch?"}
     M -->|yes| C["compare the merged file with the one it was merged onto"]
-    M -->|no| D["describe the pull request's own copy"]
+    M -->|"no: a conflict, or not judged yet"| D["describe the pull request's own copy"]
     C --> P["postManagedComment — update in place"]
     D --> P
 ```
@@ -186,8 +193,11 @@ flowchart LR
 request reads the file in that merge and in the merge's own first parent, so the two files are one
 consistent pair and the difference is the pull request's alone (protocol 6.19). GitHub keeps an old
 merge after the base moves; the request also reads the file's blob at the default branch's tip, and
-a blob that differs is the "has changed the file since" line. The sweep reaches a pull request whose
-event GitHub refused (D256), and the comment is dated as `prDashboard`'s is (D255).
+a blob that differs is the "has changed the file since" line. The same request asks GitHub's
+verdict. GitHub judges a merge when first asked, so the first answer after a push to either branch
+is `UNKNOWN` with no merge: the read asks once more five seconds later, and a verdict still unknown
+gets its own line, never the conflict's (D286). The sweep reaches a pull request whose event GitHub refused (D256), and
+the comment is dated as `prDashboard`'s is (D255).
 
 **The sentences.** A flag that is `true` and a block that is enabled each give one sentence: the
 first clause of the setting's own `doc`. `inactivity` writes its own, because its sentence needs the
@@ -228,7 +238,7 @@ shows the escaping and a block scalar can close one.
 |---|---|
 | `triggers` | `pull_request`, and the schedule (D256) |
 | `facts` / `needs` | one `pullRequest` record with `readiness`, for the day it was opened |
-| `resolvers` | `configAtHead`: the file list, then one GraphQL read where the file is touched, then the contents read where there is no merge. `commitAttestations` dates the newest commit |
+| `resolvers` | `configAtHead`: the file list, then one GraphQL read where the file is touched (a second where GitHub had not judged the merge), then the contents read where there is no merge. `commitAttestations` dates the newest commit |
 | `intents` | `postManagedComment` (`summary`) |
 | `requiredMappings` | none |
 | Permissions | repository: `pull_requests:read`, `contents:read`, `issues:write` · organization: none |
@@ -255,7 +265,9 @@ shows the escaping and a block scalar can close one.
 | The pull request adds the file; deletes it | everything under Starts; everything under Stops |
 | The file on the default branch is rejected | the opening says so, and everything is under Starts |
 | The default branch changed the file after the merge was made | the opening says the comparison is the older one |
-| No test merge; a pull request into another branch | the own copy described, the reason given, nothing compared |
+| A conflict; a merge GitHub has not judged yet; a pull request into another branch | the own copy described, each with its own reason, nothing compared |
+| A verdict unknown, then a merge, a conflict, or unknown again | one more ask after the gap and never a third; the second answer stands |
+| A file that differs, conflicts or is not judged; one that changes nothing, targets another branch, or is rejected | the line to read it before merging under the opening; left out |
 | The test merge and the file list disagree | unread, never an absent file (D51) |
 | A block written without `enabled` | `off` with its reason in the table; a nested one under Worth checking |
 | `triageQueue` and `autoAssign` on, `awaitingTriage` not held | the Worth checking line names the key |

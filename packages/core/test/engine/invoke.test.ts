@@ -89,7 +89,7 @@ const VALID = [
                 ok: false,
                 errors: [{ code: "documentUnparseable", message: "no", path: null }],
             },
-            before: { compared: false, why: "noTestMerge" },
+            before: { compared: false, why: "mergeUnknown" },
         },
     ],
 ] as const satisfies readonly (readonly [ResolverName, unknown])[];

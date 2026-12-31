@@ -122,8 +122,8 @@ const RATE_LIMITED = {
     detail: "secondary rate limit on this installation",
 } as const;
 
-/** No test merge to compare with: the body that only describes the file. */
-const UNCOMPARED: ConfigBefore = { compared: false, why: "noTestMerge" };
+/** A conflict, so no test merge to compare with: the body that only describes the file. */
+const UNCOMPARED: ConfigBefore = { compared: false, why: "conflicting" };
 
 /** The file a test merge was made on, as the resolver answers it. */
 const mergedOnto = (
@@ -298,6 +298,7 @@ const TITLE = "### `sdk-automations.yml` — what this pull request would mean";
 const FOOTER = "Read on the default branch, this changes nothing until it merges.";
 const SHORTENED = "_Report shortened to fit in a GitHub comment._";
 const UNCHANGED = "Nothing the Action does would change.";
+const APPLIES = "Read it carefully: it applies as soon as this pull request merges.";
 const REHEARSED = " _(rehearsed, nothing written)_";
 
 /** The line above everything when a close or a release begins, or moves to another clock. */
@@ -713,8 +714,8 @@ describe("the report on a file with nothing to compare it with", () => {
         expect(shown(body)).toEqual([
             { name: "configReport", mode: "dry-run", source: "inherited", rows: [], labels: [] },
         ]);
-        // The opening paragraph and the footer, with no sentence between them.
-        expect(prose(body)).toHaveLength(2);
+        // The opening paragraph, the warning and the footer, with no sentence between them.
+        expect(prose(body)).toHaveLength(3);
     });
 
     /** Writing, rehearsing or off, with the mode and where it came from as the reason. */
@@ -776,9 +777,14 @@ capabilities:
 
     it.each<[string, ConfigBefore, RegExp]>([
         [
-            "a branch with no test merge",
+            "a branch that conflicts",
             UNCOMPARED,
             /does not merge cleanly yet.*cannot say what would change/,
+        ],
+        [
+            "a branch GitHub has not judged yet",
+            { compared: false, why: "mergeUnknown" },
+            /GitHub has not yet worked out whether this branch merges.*cannot yet say/,
         ],
         [
             "a pull request into another branch",
@@ -1037,6 +1043,32 @@ describe("the report on what a pull request changes", () => {
         expect(prose(body)[0]).toBe(
             `The file at \`${REVISION}\` parses. Compared with the file on main at \`36af1f4\`.`,
         );
+    });
+
+    /** A merged file is the configuration from that moment: nothing else has to be switched on. */
+    describe("the warning to read it before merging", () => {
+        const second = (body: string) => prose(body)[1];
+
+        it.each<[string, ConfigBefore]>([
+            ["a file that differs from the one before", mergedOnto(CLEAN)],
+            ["a branch that conflicts", UNCOMPARED],
+            ["a branch GitHub has not judged yet", { compared: false, why: "mergeUnknown" }],
+            ["a file compared with a rejected one", mergedOnto("mode: loud\n")],
+        ])("stands under the opening for %s", async (_what, before) => {
+            expect(second(await bodyFor(STANDING, before))).toBe(APPLIES);
+        });
+
+        it.each<[string, string, ConfigBefore]>([
+            ["a file that changes nothing the Action does", STANDING, mergedOnto(STANDING)],
+            [
+                "a pull request into another branch, which merging does not apply",
+                STANDING,
+                { compared: false, why: "notDefaultBranch", branch: "release/1.x" },
+            ],
+            ["a rejected file, which applies nothing", CASCADE, mergedOnto(STANDING)],
+        ])("is left out for %s", async (_what, text, before) => {
+            expect(await bodyFor(text, before)).not.toContain(APPLIES);
+        });
     });
 
     /** A comment, a reordering, a default written out: the parsed files are the same. */
@@ -1619,6 +1651,8 @@ mappings:
                 "",
                 `The file at \`${REVISION}\` parses. Compared with the file on main at \`36af1f4\`.`,
                 "",
+                APPLIES,
+                "",
                 HEADS_UP.begins,
                 "",
                 "**Starts**",
@@ -1717,6 +1751,8 @@ mappings:
                 `The file at \`${REVISION}\` parses. This branch does not merge cleanly yet, so this describes ` +
                     "its own copy of the file and cannot say what would change.",
                 "",
+                APPLIES,
+                "",
                 "**What it does**",
                 "",
                 "- Post a welcome comment on a new issue, saying it is waiting for triage — `triageQueue.welcome`",
@@ -1769,6 +1805,17 @@ mappings:
         );
     });
 
+    /** The seconds after a push: a clean branch is never told it conflicts. */
+    it("pins the opening for a branch GitHub has not judged yet", () => {
+        const body = rendered({}, { compared: false, why: "mergeUnknown" });
+
+        expect(prose(body)[0]).toBe(
+            `The file at \`${REVISION}\` parses. GitHub has not yet worked out whether this branch merges, ` +
+                "so this describes its own copy of the file and cannot yet say what would change.",
+        );
+        expect(body).not.toContain("does not merge cleanly");
+    });
+
     it("pins the opening for a pull request into another branch", () => {
         const body = rendered(
             {},
@@ -1795,7 +1842,7 @@ mappings:
     it("pins the line for a close or a release that only moves", async () => {
         const body = await changing(BEFORE, edited("60d", "45d", BEFORE));
 
-        expect(body.split("\n\n")[2]).toBe(HEADS_UP.moves);
+        expect(body.split("\n\n").slice(2, 4)).toEqual([APPLIES, HEADS_UP.moves]);
     });
 
     it("pins what an empty configuration says in place of its two lists", () => {

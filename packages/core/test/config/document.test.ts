@@ -378,18 +378,17 @@ describe("no document, however hostile, escapes as an exception", () => {
         expect(result.errors.map((e) => e.code)).toEqual(["unknownKey"]);
     });
 
-    /** A key a line: at the limit every one is read, and one character more reads none (D284). */
+    /** One key under a comment as long as asked: the limit is on length, whatever the text holds (D284). */
     const padded = (length: number): string => {
-        const keys = Array.from({ length: Math.ceil(length / 8) }, (_, n) => `k${String(n)}: 1\n`);
-        return keys
-            .join("")
-            .slice(0, length - 1)
-            .concat("\n");
+        const key = "mode: active\n# ";
+        return `${key}${"-".repeat(length - key.length - 1)}\n`;
     };
 
     it("a file one character over the limit is refused without being read", () => {
-        const result = parse(padded(MAX_CONFIG_CHARS + 1));
+        const text = padded(MAX_CONFIG_CHARS + 1);
+        const result = parse(text);
 
+        expect(text).toHaveLength(MAX_CONFIG_CHARS + 1);
         expect(result.ok ? [] : result.errors).toEqual([
             {
                 code: "documentUnparseable",
@@ -399,11 +398,11 @@ describe("no document, however hostile, escapes as an exception", () => {
         ]);
     });
 
-    it("a file at the limit is read, key by key", () => {
-        const result = parse(padded(MAX_CONFIG_CHARS));
+    it("a file at the limit is read", () => {
+        const text = padded(MAX_CONFIG_CHARS);
+        const result = parse(text);
 
-        expect(result.ok ? [] : new Set(result.errors.map((error) => error.code))).toEqual(
-            new Set(["unknownKey"]),
-        );
+        expect(text).toHaveLength(MAX_CONFIG_CHARS);
+        expect(result.ok ? result.config.mode : result.errors).toBe("active");
     });
 });
