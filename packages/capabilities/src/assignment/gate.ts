@@ -29,6 +29,11 @@ export function highest(tiers: readonly Skill[]): Skill | null {
     );
 }
 
+/** The nearest mapped tier above `tier`; `null` where the repository maps none. */
+export function nextAbove(mapped: readonly Skill[], tier: Skill): Skill | null {
+    return SKILL_TIERS.find((each) => rank(each) > rank(tier) && mapped.includes(each)) ?? null;
+}
+
 /** `null` is an open tier: no number set, or no mapped tier below it to count. */
 export function requirementOf(
     numbers: GateNumbers,

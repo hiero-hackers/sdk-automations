@@ -36,6 +36,10 @@ export const ASSIGNMENT_SETTINGS = spec({
                         default: false,
                         doc: "Link the refusal to this repository's open, unassigned, claimable issues at the tier the commenter can claim",
                     }),
+                    showProgress: flag({
+                        default: false,
+                        doc: "Say on the claim confirmation how many issues the claimer has completed of the number the next tier asks for",
+                    }),
                 },
                 {
                     doc: "Open a skill tier only to someone who has completed enough issues of the tier below in this repository — needs mappings.skills",

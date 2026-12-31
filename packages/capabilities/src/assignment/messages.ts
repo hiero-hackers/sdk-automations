@@ -23,9 +23,18 @@ function listed(meanings: readonly MappableMeaning[], conjunction: "and" | "or")
 const stepAway = (canRelease: boolean): string =>
     canRelease ? ` If you need to step away, comment ${commandWord("unassign")}.` : "";
 
-/** The claim, confirmed to the commenter it was made for. */
-export function claimed(login: string, canRelease: boolean): string {
-    return `✅ Hi ${mentions([login])} — you are assigned to this issue. Thank you for picking it up!${stepAway(canRelease)}`;
+/** How far the claimer is from the next tier up, and whether this issue reaches its number. */
+function toward(progress: TierProgress | null): string {
+    if (progress === null) return "";
+    const { tier, below, needed, done } = progress;
+    const issues = needed === 1 ? "issue that opens" : "issues that open";
+    const reaches = done + 1 >= needed ? "; completing this one opens it" : "";
+    return ` You have completed ${String(done)} of the ${String(needed)} ${skillWord(below)} ${issues} the ${skillWord(tier)} tier here${reaches}.`;
+}
+
+/** The claim, confirmed to the commenter it was made for; `progress` is the next tier's, where it is told. */
+export function claimed(login: string, canRelease: boolean, progress: TierProgress | null): string {
+    return `✅ Hi ${mentions([login])} — you are assigned to this issue. Thank you for picking it up!${stepAway(canRelease)}${toward(progress)}`;
 }
 
 /** The holders are named, not mentioned: the refusal is for the commenter alone. */

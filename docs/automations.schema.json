@@ -778,6 +778,11 @@
                                                             "type": "boolean",
                                                             "description": "Link the refusal to this repository's open, unassigned, claimable issues at the tier the commenter can claim.",
                                                             "default": false
+                                                        },
+                                                        "showProgress": {
+                                                            "type": "boolean",
+                                                            "description": "Say on the claim confirmation how many issues the claimer has completed of the number the next tier asks for.",
+                                                            "default": false
                                                         }
                                                     },
                                                     "required": [

@@ -16,6 +16,18 @@ Claim accepted, with the `unassign` block off:
 
 > ✅ Hi @alice — you are assigned to this issue. Thank you for picking it up!
 
+Claim accepted, with `showProgress` on and the next tier not yet open to the claimer:
+
+> ✅ Hi @alice — you are assigned to this issue. Thank you for picking it up! If you need to step
+> away, comment `/unassign`. You have completed 0 of the 2 `skill: good first issue` issues that
+> open the `skill: beginner` tier here.
+
+The same, when this issue reaches the next tier's number:
+
+> ✅ Hi @alice — you are assigned to this issue. Thank you for picking it up! If you need to step
+> away, comment `/unassign`. You have completed 1 of the 2 `skill: good first issue` issues that
+> open the `skill: beginner` tier here; completing this one opens it.
+
 Already claimed — each holder is named through `inert()`, a zero-width space after the `@`, so the
 refusal pings nobody but the commenter:
 
@@ -152,6 +164,7 @@ capabilities:
                 intermediate: 3 # completed beginner issues
                 advanced: 3 # completed intermediate issues; 0, the default, leaves a tier open
                 linkOpenIssues: true # the refusal links to open, unassigned issues the commenter can claim
+                showProgress: true # the confirmation says how far the claimer is from the next tier
 
 mappings:
     skills:
@@ -172,6 +185,10 @@ one with two is the harder tier's.
 `linkOpenIssues` searches this repository's issues for the open, unassigned ones carrying the open
 tier's label, any `claimableOnlyWhen` label and no `notClaimableWhen` label (D274). No issue is
 read. A name with no label a search can hold leaves the sentence unlinked.
+
+`showProgress` adds to the claim confirmation the gate's own measure of the nearest mapped tier
+above the issue's (D275). It adds nothing where that tier asks for no number or is already open to
+the claimer. The confirmation is not rewritten when a later issue completes.
 
 A command counts only as the first word of a line, outside a code block — fenced, or indented four
 spaces or a tab — in a newly created comment. The cap counts open issues in this repository the commenter is assigned to (D57).
@@ -227,6 +244,10 @@ the write lands stops it, and its notice with it. A
 completions only where the issue's tier asks for a number. A resolver nobody could answer — who
 is a bot, who holds the issue, what the commenter completed, how many they hold — ends the evaluation in an operator
 skip: nothing is assigned, nothing is released, and the commenter sees no comment.
+
+`showProgress` is no guard. It asks for completions last, for a claim every guard passed, and only
+where the gate has not read them already. Unanswered there, the line is dropped and the claim
+stands.
 
 There is no `requiredMappings`: a command word has no default spelling, so requiring one would
 refuse every file that enables the capability before it mapped a word, and a block that is off
@@ -315,6 +336,15 @@ Each built row names the test that proves it, as file › title; `·` separates 
 | A tier the notice names | printed as the repository's label; an unmapped tier, or a label a code span cannot hold, keeps its name (D273) | `managed.test.ts` › spellSkills |
 | `linkOpenIssues` on | the refusal's last sentence places a search for the open tier, by the block's own claimability; off, no link is placed | `capability.test.ts` › links the tier open to the commenter while linkOpenIssues is on |
 | The link the platform builds | open, unassigned, the tier's label, any-of in one qualifier, each excluded label; a name with no searchable label leaves the text unlinked (D274) | `managed.test.ts` › linkIssues |
+| An accepted claim, `showProgress` on | the confirmation ends with the completions, the number and both tiers; completions are asked last, after the cap | `capability.test.ts` › says how far along the next tier is on an accepted claim |
+| This issue reaches the next tier's number | the line ends "completing this one opens it"; one short of the number, it does not | `capability.test.ts` › says when this issue reaches the next tier's number |
+| The next tier already open to the claimer | no line — by enough completions, or one at that tier or above | `capability.test.ts` › says nothing when the next tier is already open |
+| No skill label, no mapped tier above, or a tier above with no number | no line, and completions are never asked | `capability.test.ts` › asks nothing where no tier above asks for a number |
+| The tier above is unmapped | the nearest mapped tier above is measured | `capability.test.ts` › measures the nearest mapped tier above |
+| A claim that passed the gate at a gated tier | the gate's read is reused — completions are asked once | `capability.test.ts` › reuses the gate's read at a gated tier |
+| Completions unreadable where the gate asked nothing | assigned without the line, and no skip — the claim passed every guard already | `capability.test.ts` › keeps the claim when the count cannot be read |
+| A refused claim, `showProgress` on | the refusal as it was, and completions never asked | `capability.test.ts` › never asks for a refused claim |
+| `showProgress` off, or on under a gate that is off | the plain confirmation, and nothing asked | `capability.test.ts` › says nothing while showProgress or the gate is off |
 | Completions nobody could read | an operator skip, never an assignment (unknown ≠ enough) | `capability.test.ts` › Completions nobody could read · `item-resolvers.test.ts` › gives up rather than answering a closed list longer than the walk |
 | A blocked issue at a gated tier | the deny notice; completions are asked only of a claimable issue | `capability.test.ts` › asks for completions only once the issue is claimable |
 | `skillGate` off, or on with no tier mapped | off: nothing gated, nothing asked; unmapped: every comment is an operator skip naming the dotted path | `capability.test.ts` › does nothing, and asks nothing, while skillGate is off · skips with the dotted path when the gate is on and no tier is mapped |

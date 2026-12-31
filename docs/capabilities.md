@@ -118,6 +118,7 @@ autoAssign: # off until enabled — Assign a commenter who uses this repository'
     intermediate: 0 # default — Completed issues of the mapped tier below that open an intermediate issue; 0 leaves it open
     advanced: 0 # default — Completed issues of the mapped tier below that open an advanced issue; 0 leaves it open
     linkOpenIssues: false # default — Link the refusal to this repository's open, unassigned, claimable issues at the tier the commenter can claim
+    showProgress: false # default — Say on the claim confirmation how many issues the claimer has completed of the number the next tier asks for
 unassign: # off until enabled — Release the commenter's own assignment when they use this repository's unassign command — needs mappings.commands.unassign
   enabled: true
 ```

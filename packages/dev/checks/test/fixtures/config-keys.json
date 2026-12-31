@@ -86,6 +86,7 @@
         "assignment.autoAssign.skillGate.intermediate",
         "assignment.autoAssign.skillGate.advanced",
         "assignment.autoAssign.skillGate.linkOpenIssues",
+        "assignment.autoAssign.skillGate.showProgress",
         "assignment.unassign",
         "assignment.unassign.enabled"
     ]
