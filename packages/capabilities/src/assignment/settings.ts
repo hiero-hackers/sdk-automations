@@ -1,6 +1,6 @@
 /** The settings assignment reads beside its `enabled`: one block per command. */
 
-import { block, count, meanings, spec } from "@hiero-hackers/automation-core/author";
+import { block, count, flag, meanings, spec } from "@hiero-hackers/automation-core/author";
 
 export const ASSIGNMENT_SETTINGS = spec({
     autoAssign: block(
@@ -18,6 +18,33 @@ export const ASSIGNMENT_SETTINGS = spec({
                 default: 2,
                 doc: "How many open assignments in this repository a person may hold before a claim is refused; 0 means uncapped",
             }),
+            skillGate: block(
+                {
+                    beginner: count({
+                        default: 0,
+                        doc: "Completed issues of the mapped tier below that open a beginner issue; 0 leaves it open",
+                    }),
+                    intermediate: count({
+                        default: 0,
+                        doc: "Completed issues of the mapped tier below that open an intermediate issue; 0 leaves it open",
+                    }),
+                    advanced: count({
+                        default: 0,
+                        doc: "Completed issues of the mapped tier below that open an advanced issue; 0 leaves it open",
+                    }),
+                    linkOpenIssues: flag({
+                        default: false,
+                        doc: "Link the refusal to this repository's open, unassigned, claimable issues at the tier the commenter can claim",
+                    }),
+                    showProgress: flag({
+                        default: false,
+                        doc: "Say on the claim confirmation how many issues the claimer has completed of the number the next tier asks for",
+                    }),
+                },
+                {
+                    doc: "Open a skill tier only to someone who has completed enough issues of the tier below in this repository — needs mappings.skills",
+                },
+            ),
         },
         {
             doc: "Assign a commenter who uses this repository's assign command — needs mappings.commands.assign",

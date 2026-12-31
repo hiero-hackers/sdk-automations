@@ -110,19 +110,19 @@ flowchart LR
 | Read | Resolver | Unknown means |
 |---|---|---|
 | the author is a person | `isAutomationActor` | nothing posted |
-| completions at a tier | `completedCount({ login, tier })` — closed issues carrying the tier's label the author was assigned to, this repository | thanks only, with one honest line |
+| completions at a tier | `completedAssignments({ login })` — the issues here the author was assigned to that closed as completed, each with its tiers (D272) | thanks only, with one honest line |
 | candidate issues | `openIssues({ tier, unassigned: true, onlyWhen })` — the list read the matrix confirms, filtered to issues with no open linked pull request | thanks only, with one honest line |
 
 | Phase | Ships | Needs first |
 |---|---|---|
 | 1 | thanks, with the closed issues | `merged` on the pull-request facts (exists as `closedBy`) and `author` (a plain field) · `links.issues`, which exists but is read by the SWEEP alone: on a `pull_request` trigger the group is unread, so this is a producer question before it is a capability |
-| 2 | the recommendation and the ladder walk | `completedCount` and `openIssues` resolvers — the same closed-issue and list reads `assignment` needs, gated on the endpoint matrix · `mention` (exists) |
+| 2 | the recommendation and the ladder walk | `completedAssignments` (exists) and an `openIssues` resolver — a list read gated on the endpoint matrix · `mention` (exists) |
 
 | Declaration | Value |
 |---|---|
 | `triggers` | `pull_request` |
 | `facts` / `needs` | `pullRequest`, needing `links` — which the `pull_request` producer does not read, so this pair does not boot as written |
-| `resolvers` | `isAutomationActor` (exists) · `completedCount` (new, shared with assignment) · `openIssues` (new) |
+| `resolvers` | `isAutomationActor` (exists) · `completedAssignments` (exists, shared with assignment) · `openIssues` (new) |
 | `intents` | `postManagedComment` (`notice`, one per pull request) |
 | `requiredMappings` | `skills` when `recommend` is enabled; `labels` for `onlyWhen`'s meanings |
 | Permissions | repository: `issues:read`, `pull_requests:read`, `issues:write` · organization: none |
@@ -147,7 +147,7 @@ choice between the schedule as its trigger and the fact-shape change
 | Candidate issue is assigned, paused, or has an open linked pull request | not recommended |
 | Fewer candidates than `count` | the ones there are; none is not an error |
 | No candidates at all | thanks, and one line saying nothing is open at that level |
-| `completedCount` or `openIssues` cannot answer | thanks with the honest line; never a guessed list |
+| `completedAssignments` or `openIssues` cannot answer | thanks with the honest line; never a guessed list |
 | Redelivered `closed` event | one comment, updated in place |
 | Closed no skill-labelled issue | thanks; recommendations at the lowest mapped tier |
 | `recommend` enabled without `mappings.skills` | rejected with the file |

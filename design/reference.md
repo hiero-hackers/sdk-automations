@@ -29,6 +29,7 @@ Every table is generated from the code by `pnpm contracts`.
 | `mergeability` | `item` | `boolean` |
 | `assigneesOf` | `item` | `string[]` |
 | `openAssignments` | `login` | `{ item, meanings }[]` |
+| `completedAssignments` | `login` | `{ item, skills }[]` |
 | `configAtHead` | `item` | `ConfigAtHead` |
 | `changesRequested` | `item` | `Date | null` |
 

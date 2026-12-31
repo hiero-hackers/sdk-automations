@@ -238,6 +238,9 @@ The fields are `CapabilityDeclaration`'s, in `packages/core/src/capability/decla
   command word, team behind a principal, mode, enabled flag or sibling's block (D71).
 - A capability names a command in the words it posts with `commandWord("unassign")`, and the
   platform spells it as the repository maps it (D254). The capability never reads the spelling.
+- A skill tier is placed the same way with `skillWord("beginner")`, and prints as its label (D273).
+- A link to open issues is placed with `openIssuesLink(text, search)`, the search by name; the
+  platform builds its target (D274).
 
 ### 3.3 The stops
 

@@ -15,6 +15,8 @@ import {
     spec,
     deriveManagedMarker,
     commandWord,
+    openIssuesLink,
+    skillWord,
     intentFactory,
     deriveIdempotencyKey,
     MANAGED_MARKER_PREFIX,
@@ -1535,37 +1537,42 @@ describe("a command named in a body is spelt as the repository maps it", () => {
     };
 
     const SAID = { cause: "claimRequested", explain: { summary: "Told the commenter." } } as const;
-    const desired = { login: "alice", notice: NOTICE };
 
     type Make = ReturnType<typeof intentFactory>;
+    type Notice = typeof NOTICE;
     const REQUESTS = {
-        assign: (make: Make) => make({ operation: "assign", desired, ...SAID }),
-        unassign: (make: Make) => make({ operation: "unassign", desired, ...SAID }),
-        postManagedComment: (make: Make) =>
+        assign: (make: Make, notice: Notice) =>
+            make({ operation: "assign", desired: { login: "alice", notice }, ...SAID }),
+        unassign: (make: Make, notice: Notice) =>
+            make({ operation: "unassign", desired: { login: "alice", notice }, ...SAID }),
+        postManagedComment: (make: Make, notice: Notice) =>
             make({
                 operation: "postManagedComment",
-                desired: { kind: "notice", ...NOTICE },
+                desired: { kind: "notice", ...notice },
                 ...SAID,
             }),
     };
 
-    const saying = (operation: keyof typeof REQUESTS): EngineCapability => ({
+    const saying = (operation: keyof typeof REQUESTS, notice: Notice): EngineCapability => ({
         declaration: speaker as never,
         async evaluate(facts: never): Promise<readonly AnyIntent[]> {
             const { repository, item, observedAt } = facts as IssueFacts;
-            return [REQUESTS[operation](intentFactory("triage", { repository, item, observedAt }))];
+            const make = intentFactory("triage", { repository, item, observedAt });
+            return [REQUESTS[operation](make, notice)];
         },
     });
 
     async function bodyOf(
         operation: keyof typeof REQUESTS,
         commands: RepositoryConfig["mappings"]["commands"],
+        skills: RepositoryConfig["mappings"]["skills"] = {},
+        notice: Notice = NOTICE,
     ): Promise<string> {
         const config = configIn("active");
         const decision = await decide(
             { kind: "facts", facts: webhookIssue() },
-            { ...config, mappings: { ...config.mappings, commands } },
-            [saying(operation)],
+            { ...config, mappings: { ...config.mappings, commands, skills } },
+            [saying(operation, notice)],
             externals,
         );
         expect(decision.approved).toHaveLength(1);
@@ -1592,4 +1599,31 @@ describe("a command named in a body is spelt as the repository maps it", () => {
             "Comment this repository's unassign command to step away, or `/assign` to return.",
         );
     });
+
+    it.each(["assign", "unassign", "postManagedComment"] as const)(
+        "and a skill tier as its label (D273), in the body %s carries",
+        async (operation) => {
+            const body = `The ${skillWord("beginner")} tier opens with ${commandWord("assign")}.`;
+            const skills = { beginner: "skill: beginner" };
+
+            expect(
+                await bodyOf(operation, { assign: "/claim" }, skills, { topic: "alice", body }),
+            ).toBe("The `skill: beginner` tier opens with `/claim`.");
+        },
+    );
+
+    it.each(["assign", "unassign", "postManagedComment"] as const)(
+        "and an issue search as a link, its text spelt first (D274), in the body %s carries",
+        async (operation) => {
+            const search = { skill: "beginner", anyOf: [], noneOf: [] } as const;
+            const text = `open ${skillWord("beginner")} issues`;
+            const body = `Claim one of the ${openIssuesLink(text, search)}.`;
+            const skills = { beginner: "skill: beginner" };
+            const { owner, repo } = webhookIssue().repository;
+
+            expect(await bodyOf(operation, {}, skills, { topic: "alice", body })).toBe(
+                `Claim one of the [open \`skill: beginner\` issues](https://github.com/${owner}/${repo}/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22skill%3A%20beginner%22).`,
+            );
+        },
+    );
 });

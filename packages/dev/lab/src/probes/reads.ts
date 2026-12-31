@@ -263,6 +263,29 @@ export const SHAPE_RECORDS: readonly ShapeRecord[] = [
         },
     },
     {
+        name: "completedAssignments",
+        row: "List issues (paged)",
+        request: {
+            method: "GET",
+            path: `/repos/{o}/{r}/issues?${PAGED}&state=closed&assignee={login}`,
+        },
+        fixture: "MERGED_LOGIN",
+        shape: {
+            status: 200,
+            permission: "issues:read",
+            headers: ["etag"],
+            pagination: "next-only",
+            conditional: "304-free",
+            fields: [
+                "number",
+                "labels[].name",
+                "assignees[].login",
+                "pull_request?",
+                "state_reason",
+            ],
+        },
+    },
+    {
         name: "configAtHead",
         row: "Read file (config)",
         request: { method: "GET", path: `/repos/{o}/{r}/contents/${CONFIG_PATH}?ref={ref}` },

@@ -24,9 +24,9 @@ A capability is one automation you switch on.
 enabled: true
 # mode: dry-run — optional; observe, dry-run, active, never above the file's mode, which a block leaving it out inherits
 welcome: false # default — Post a welcome comment on a new issue, saying it is waiting for triage; a requirement below posts it too
-lockUntilTriaged: false # default — Lock a new issue's conversation until someone with triage access adds the ready label — mappings.labels.ready, default "status: ready", which no capability creates yet; the welcome is posted either way
+lockUntilTriaged: false # default — Lock a new issue's conversation until someone with triage access adds the ready label — mappings.labels.ready, default "status: ready", which no capability creates; the welcome is posted either way
 confirmUnlock: false # default — Post a comment when the ready label unlocks the issue; does nothing unless lockUntilTriaged is on
-requirements: # default — What a triaged issue carries, one opt-in item each, shown as a checklist in the welcome; nothing moves the issue yet
+requirements: # default — What a triaged issue carries, one opt-in item each, shown as a checklist in the welcome; the checklist never moves the issue
   skill: false # default — Exactly one mapped skill label, from mappings.skills; the repository creates those labels
 ```
 
@@ -112,6 +112,13 @@ autoAssign: # off until enabled — Assign a commenter who uses this repository'
   notClaimableWhen: [] # none — An issue carrying any of these meanings is not claimable, whatever claimableOnlyWhen says
   capIgnores: [] # none — An open assignment carrying any of these meanings does not count toward maxOpen
   maxOpen: 2 # default — How many open assignments in this repository a person may hold before a claim is refused; 0 means uncapped
+  skillGate: # off until enabled — Open a skill tier only to someone who has completed enough issues of the tier below in this repository — needs mappings.skills
+    enabled: true
+    beginner: 0 # default — Completed issues of the mapped tier below that open a beginner issue; 0 leaves it open
+    intermediate: 0 # default — Completed issues of the mapped tier below that open an intermediate issue; 0 leaves it open
+    advanced: 0 # default — Completed issues of the mapped tier below that open an advanced issue; 0 leaves it open
+    linkOpenIssues: false # default — Link the refusal to this repository's open, unassigned, claimable issues at the tier the commenter can claim
+    showProgress: false # default — Say on the claim confirmation how many issues the claimer has completed of the number the next tier asks for
 unassign: # off until enabled — Release the commenter's own assignment when they use this repository's unassign command — needs mappings.commands.unassign
   enabled: true
 ```

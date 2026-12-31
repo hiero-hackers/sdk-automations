@@ -15,6 +15,7 @@ import {
     type Projection,
     type ResolverName,
     type ResolverSource,
+    type Skill,
 } from "@hiero-hackers/automation-core";
 import {
     commentedIssue,
@@ -53,11 +54,15 @@ function viewWith(
 
 const DEFAULT_VIEW = viewWith();
 
-/** A comment by `by` on an issue standing at `meaning`, perhaps paused. */
+/** A comment by `by` on an issue standing at `meaning`, perhaps paused, carrying `skills`. */
 function comment(
     issued: Command | null,
     by = "alice",
-    state: { readonly meaning?: IssueMeaning | null; readonly blocked?: boolean } = {},
+    state: {
+        readonly meaning?: IssueMeaning | null;
+        readonly blocked?: boolean;
+        readonly skills?: readonly Skill[];
+    } = {},
 ) {
     const position = {
         kind: "position",
@@ -66,7 +71,7 @@ function comment(
     } satisfies Projection<IssueMeaning>;
     return factsFor(
         assignmentDeclaration,
-        commentedIssue({ command: { issued, by, at: AT }, position }),
+        commentedIssue({ command: { issued, by, at: AT }, position, skills: state.skills ?? [] }),
     );
 }
 
@@ -82,10 +87,23 @@ const open = (n: number, meanings: readonly MappableMeaning[] = []): Open =>
         meanings,
     }));
 
+type Completed = readonly {
+    readonly item: { readonly kind: "issue"; readonly number: number };
+    readonly skills: readonly Skill[];
+}[];
+
+/** `n` completed issues in this repository, each carrying `skills`. */
+const done = (n: number, ...skills: readonly Skill[]): Completed =>
+    Array.from({ length: n }, (_, i) => ({
+        item: { kind: "issue", number: 200 + i },
+        skills,
+    }));
+
 interface Script {
     readonly bots?: readonly string[];
     readonly holders?: readonly string[];
     readonly open?: Open;
+    readonly completed?: Completed;
     readonly failing?: ResolverName;
 }
 
@@ -106,7 +124,9 @@ function watch(record: Facts, script: Script = {}) {
                 ? (script.bots ?? []).includes((input as { readonly login: string }).login)
                 : query === "assigneesOf"
                   ? (script.holders ?? [])
-                  : (script.open ?? []);
+                  : query === "completedAssignments"
+                    ? (script.completed ?? [])
+                    : (script.open ?? []);
         return await Promise.resolve({ ok: true, value } as never);
     };
     const handle = handleFor(assignmentDeclaration, record, source);
@@ -764,5 +784,428 @@ describe("the switches, the guard and the lists", () => {
         expect(accepted.intents.map(({ claims }) => claims.meaningsAbsent)).toEqual([
             ["awaitingTriage"],
         ]);
+    });
+});
+
+const TIERS = {
+    goodFirstIssue: "skill: good first issue",
+    beginner: "skill: beginner",
+    intermediate: "skill: intermediate",
+    advanced: "skill: advanced",
+};
+
+/** The gate on at 2, 3 and 3 over all four tiers; a test states only what it changes. */
+function gated(
+    numbers: Readonly<Record<string, number | boolean>> = {
+        beginner: 2,
+        intermediate: 3,
+        advanced: 3,
+    },
+    skills: Readonly<Record<string, string>> = TIERS,
+    autoAssign: Readonly<Record<string, unknown>> = {},
+) {
+    return viewWith(
+        { skillGate: { enabled: true, ...numbers }, ...autoAssign },
+        { enabled: true },
+        { ...MAPPINGS, skills },
+    );
+}
+
+/** An assign command by alice on an issue carrying these tiers. */
+const claimAt = (...skills: readonly Skill[]) => comment("assign", "alice", { skills });
+
+describe("the skill gate", () => {
+    it("`/assign` on an issue above the commenter's tier", async () => {
+        const refused = await run(
+            claimAt("intermediate"),
+            { completed: done(1, "beginner") },
+            gated(),
+        );
+        expect(acts(refused.intents).map(({ operation }) => operation)).toEqual([
+            "postManagedComment",
+        ]);
+        expect(noticeOf(refused.intents).body).toBe(
+            "Hi @alice, this issue is at the <skill:intermediate> tier, which opens here after 3 completed <skill:beginner> issues. You have completed 1 so far. Issues at the <skill:beginner> tier are open to you.",
+        );
+        expect(refused.intents.map(({ claims }) => claims.meaningsAbsent)).toEqual([[]]);
+        // Refused at the gate: the cap is never asked.
+        expect(refused.queries()).toEqual([
+            "isAutomationActor",
+            "assigneesOf",
+            "completedAssignments",
+        ]);
+        expect(refused.asked[2]?.input).toEqual({ login: "alice" });
+
+        const accepted = await run(
+            claimAt("intermediate"),
+            { completed: done(3, "beginner") },
+            gated(),
+        );
+        expectClaim(accepted.intents);
+        expect(accepted.queries()).toEqual([
+            "isAutomationActor",
+            "assigneesOf",
+            "completedAssignments",
+            "openAssignments",
+        ]);
+    });
+
+    it("A completion at the issue's tier or above", async () => {
+        for (const tier of ["intermediate", "advanced"] as const) {
+            const { intents } = await run(
+                claimAt("intermediate"),
+                { completed: done(1, tier) },
+                gated(),
+            );
+            expectClaim(intents);
+        }
+
+        // The tier below is not the tier: two of three is still short.
+        const short = await run(
+            claimAt("intermediate"),
+            { completed: done(2, "beginner") },
+            gated(),
+        );
+        expect(noticeOf(short.intents).body).toContain("You have completed 2 so far.");
+    });
+
+    it("Skill-unlabelled issue", async () => {
+        const view = gated(undefined, undefined, { maxOpen: 1 });
+
+        const claimed = await run(claimAt(), {}, view);
+        expectClaim(claimed.intents);
+        expect(claimed.queries()).not.toContain("completedAssignments");
+
+        const capped = await run(claimAt(), { open: open(1) }, view);
+        expect(noticeOf(capped.intents).body).toContain("this repository's limit is 1");
+    });
+
+    it("asks nothing at the easiest mapped tier, or at a tier with no number", async () => {
+        const easiest = await run(claimAt("goodFirstIssue"), {}, gated());
+        expectClaim(easiest.intents);
+        expect(easiest.queries()).not.toContain("completedAssignments");
+
+        const unset = await run(claimAt("advanced"), {}, gated({ beginner: 2 }));
+        expectClaim(unset.intents);
+        expect(unset.queries()).not.toContain("completedAssignments");
+
+        // Beginner is the easiest tier this repository maps: nothing below it to count.
+        const { goodFirstIssue: _unmapped, ...upper } = TIERS;
+        const floor = await run(claimAt("beginner"), {}, gated({ beginner: 2 }, upper));
+        expectClaim(floor.intents);
+        expect(floor.queries()).not.toContain("completedAssignments");
+    });
+
+    it("An issue carrying two skill labels", async () => {
+        const view = gated({ beginner: 1, intermediate: 2 });
+        const completed = done(1, "goodFirstIssue");
+
+        // Enough for beginner, not for intermediate: the harder tier governs, in either order.
+        for (const record of [
+            claimAt("beginner", "intermediate"),
+            claimAt("intermediate", "beginner"),
+        ]) {
+            const { intents } = await run(record, { completed }, view);
+            expect(noticeOf(intents).body).toContain(
+                "this issue is at the <skill:intermediate> tier",
+            );
+        }
+
+        const alone = await run(claimAt("beginner"), { completed }, view);
+        expectClaim(alone.intents);
+    });
+
+    it("counts a completed issue carrying two skill labels at the harder tier", async () => {
+        const both = await run(
+            claimAt("advanced"),
+            { completed: done(3, "beginner", "intermediate") },
+            gated(),
+        );
+        expectClaim(both.intents);
+
+        const mixed = await run(
+            claimAt("advanced"),
+            {
+                completed: [
+                    ...done(2, "intermediate", "beginner"),
+                    ...done(4, "beginner"),
+                    ...done(1),
+                ],
+            },
+            gated(),
+        );
+        expect(noticeOf(mixed.intents).body).toContain(
+            "after 3 completed <skill:intermediate> issues. You have completed 2 so far.",
+        );
+    });
+
+    it("counts the nearest mapped tier below when the one between is unmapped", async () => {
+        const { beginner: _unmapped, ...sparse } = TIERS;
+        const view = gated({ intermediate: 1 }, sparse);
+
+        const refused = await run(claimAt("intermediate"), {}, view);
+        expect(noticeOf(refused.intents).body).toBe(
+            "Hi @alice, this issue is at the <skill:intermediate> tier, which opens here after 1 completed <skill:goodFirstIssue> issue. You have completed 0 so far. Issues at the <skill:goodFirstIssue> tier are open to you.",
+        );
+
+        const accepted = await run(
+            claimAt("intermediate"),
+            { completed: done(1, "goodFirstIssue") },
+            view,
+        );
+        expectClaim(accepted.intents);
+    });
+
+    it("names the hardest tier open to the commenter, not only the one below", async () => {
+        const nothing = await run(claimAt("advanced"), {}, gated());
+        expect(noticeOf(nothing.intents).body).toContain(
+            "Issues at the <skill:goodFirstIssue> tier are open to you.",
+        );
+
+        const some = await run(
+            claimAt("advanced"),
+            { completed: done(2, "goodFirstIssue") },
+            gated(),
+        );
+        expect(noticeOf(some.intents).body).toContain(
+            "Issues at the <skill:beginner> tier are open to you.",
+        );
+    });
+
+    it("links the tier open to the commenter while linkOpenIssues is on", async () => {
+        const linking = { intermediate: 3, linkOpenIssues: true };
+        const start =
+            "Hi @alice, this issue is at the <skill:intermediate> tier, which opens here after 3 completed <skill:beginner> issues. You have completed 0 so far. You can claim one of the ";
+        const text = "open, unassigned <skill:beginner> issues</issues>.";
+
+        const plain = await run(claimAt("intermediate"), {}, gated(linking));
+        expect(noticeOf(plain.intents).body).toBe(`${start}<issues:beginner;any=;none=>${text}`);
+
+        // The search is the block's own claimability, by name: any of one list, none of the other.
+        const guarded = gated(linking, TIERS, {
+            claimableOnlyWhen: ["ready", "inProgress"],
+            notClaimableWhen: ["blocked"],
+        });
+        const ready = comment("assign", "alice", { meaning: "ready", skills: ["intermediate"] });
+        const refused = await run(ready, {}, guarded);
+        expect(noticeOf(refused.intents).body).toBe(
+            `${start}<issues:beginner;any=ready,inProgress;none=blocked>${text}`,
+        );
+    });
+
+    it("Completions nobody could read", async () => {
+        const record = claimAt("intermediate");
+        const { platform, handle } = watch(record, { failing: "completedAssignments" });
+
+        await expect(
+            assignment.evaluate(
+                record as Parameters<typeof assignment.evaluate>[0],
+                gated(),
+                platform,
+            ),
+        ).rejects.toBeDefined();
+        // Unknown is not enough completions: the evaluation ends, and nothing is assigned.
+        expect(handle.skipped).toBe(true);
+        expect(handle.explanations[0]?.summary).toBe(
+            "Skipped: the completedAssignments resolver could not answer.",
+        );
+    });
+
+    it("asks for completions only once the issue is claimable", async () => {
+        const view = gated(undefined, undefined, { notClaimableWhen: ["blocked"] });
+
+        const denied = await run(
+            comment("assign", "alice", { blocked: true, skills: ["intermediate"] }),
+            {},
+            view,
+        );
+        expect(noticeOf(denied.intents).body).toContain("cannot be claimed while it is marked");
+        expect(denied.queries()).not.toContain("completedAssignments");
+    });
+
+    it("does nothing, and asks nothing, while skillGate is off", async () => {
+        const view = viewWith(
+            { skillGate: { enabled: false, intermediate: 3 } },
+            { enabled: true },
+            { ...MAPPINGS, skills: TIERS },
+        );
+
+        const { intents, queries } = await run(claimAt("intermediate"), {}, view);
+        expectClaim(intents);
+        expect(queries()).not.toContain("completedAssignments");
+    });
+
+    it("skips with the dotted path when the gate is on and no tier is mapped", async () => {
+        const view = viewWith({ skillGate: { enabled: true, beginner: 2 } });
+
+        const { intents, handle, queries } = await run(comment(null), {}, view);
+        expect(intents).toEqual([]);
+        expect(handle.explanations).toEqual([
+            {
+                capability: "assignment",
+                summary: "Skipped: settings unusable.",
+                detail: [
+                    "capabilities.assignment.autoAssign.skillGate.enabled: the skill gate needs mappings.skills, and this repository has not mapped a tier",
+                ],
+            },
+        ]);
+        expect(queries()).toEqual([]);
+
+        // A gate under a block that is off demands nothing.
+        const off = viewWith({ enabled: false, skillGate: { enabled: true, beginner: 2 } });
+        const release = await run(comment("unassign"), { holders: ["alice"] }, off);
+        expectRelease(release.intents);
+    });
+});
+
+/** The confirmation with nothing added, as `gated()` words it. */
+const CONFIRMED =
+    "✅ Hi @alice — you are assigned to this issue. Thank you for picking it up! If you need to step away, comment <command:unassign>.";
+
+/** The gate at 2, 3 and 3 with the progress line on. */
+const TELLING = { beginner: 2, intermediate: 3, advanced: 3, showProgress: true };
+
+describe("the progress line", () => {
+    it("says how far along the next tier is on an accepted claim", async () => {
+        const { intents, queries, asked } = await run(
+            claimAt("goodFirstIssue"),
+            {},
+            gated(TELLING),
+        );
+
+        expect(expectClaim(intents).body).toBe(
+            `${CONFIRMED} You have completed 0 of the 2 <skill:goodFirstIssue> issues that open the <skill:beginner> tier here.`,
+        );
+        // Asked last, after the cap, and of the claimer.
+        expect(queries()).toEqual([
+            "isAutomationActor",
+            "assigneesOf",
+            "openAssignments",
+            "completedAssignments",
+        ]);
+        expect(asked[3]?.input).toEqual({ login: "alice" });
+    });
+
+    it("says when this issue reaches the next tier's number", async () => {
+        const reaching = await run(
+            claimAt("goodFirstIssue"),
+            { completed: done(1, "goodFirstIssue") },
+            gated(TELLING),
+        );
+        expect(expectClaim(reaching.intents).body).toBe(
+            `${CONFIRMED} You have completed 1 of the 2 <skill:goodFirstIssue> issues that open the <skill:beginner> tier here; completing this one opens it.`,
+        );
+
+        // One short of reaching it: this issue makes two of three.
+        const view = gated({ beginner: 3, showProgress: true });
+        const short = await run(
+            claimAt("goodFirstIssue"),
+            { completed: done(1, "goodFirstIssue") },
+            view,
+        );
+        expect(expectClaim(short.intents).body).toBe(
+            `${CONFIRMED} You have completed 1 of the 3 <skill:goodFirstIssue> issues that open the <skill:beginner> tier here.`,
+        );
+
+        const single = await run(
+            claimAt("goodFirstIssue"),
+            {},
+            gated({ beginner: 1, showProgress: true }),
+        );
+        expect(expectClaim(single.intents).body).toBe(
+            `${CONFIRMED} You have completed 0 of the 1 <skill:goodFirstIssue> issue that opens the <skill:beginner> tier here; completing this one opens it.`,
+        );
+    });
+
+    it("says nothing when the next tier is already open", async () => {
+        for (const completed of [done(2, "goodFirstIssue"), done(1, "beginner")]) {
+            const { intents, queries } = await run(
+                claimAt("goodFirstIssue"),
+                { completed },
+                gated(TELLING),
+            );
+            expect(expectClaim(intents).body).toBe(CONFIRMED);
+            expect(queries()).toContain("completedAssignments");
+        }
+    });
+
+    it("asks nothing where no tier above asks for a number", async () => {
+        // No skill label; the tier above has no number; nothing mapped above.
+        const views = [
+            [claimAt(), gated(TELLING)],
+            [claimAt("goodFirstIssue"), gated({ intermediate: 3, showProgress: true })],
+            [claimAt("advanced"), gated({ beginner: 2, showProgress: true })],
+        ] as const;
+        for (const [record, view] of views) {
+            const { intents, queries } = await run(record, {}, view);
+            expect(expectClaim(intents).body).toBe(CONFIRMED);
+            expect(queries()).not.toContain("completedAssignments");
+        }
+    });
+
+    it("measures the nearest mapped tier above", async () => {
+        const { beginner: _unmapped, ...sparse } = TIERS;
+        const view = gated({ intermediate: 2, advanced: 3, showProgress: true }, sparse);
+
+        const { intents } = await run(claimAt("goodFirstIssue"), {}, view);
+        expect(expectClaim(intents).body).toBe(
+            `${CONFIRMED} You have completed 0 of the 2 <skill:goodFirstIssue> issues that open the <skill:intermediate> tier here.`,
+        );
+    });
+
+    it("reuses the gate's read at a gated tier", async () => {
+        const { intents, queries } = await run(
+            claimAt("beginner"),
+            { completed: done(2, "goodFirstIssue") },
+            gated(TELLING),
+        );
+
+        expect(expectClaim(intents).body).toBe(
+            `${CONFIRMED} You have completed 0 of the 3 <skill:beginner> issues that open the <skill:intermediate> tier here.`,
+        );
+        expect(queries()).toEqual([
+            "isAutomationActor",
+            "assigneesOf",
+            "completedAssignments",
+            "openAssignments",
+        ]);
+    });
+
+    it("keeps the claim when the count cannot be read", async () => {
+        const { intents, handle, queries } = await run(
+            claimAt("goodFirstIssue"),
+            { failing: "completedAssignments" },
+            gated(TELLING),
+        );
+
+        expect(expectClaim(intents).body).toBe(CONFIRMED);
+        expect(queries()).toContain("completedAssignments");
+        expect(handle.skipped).toBe(false);
+    });
+
+    it("never asks for a refused claim", async () => {
+        const { intents, queries } = await run(
+            claimAt("goodFirstIssue"),
+            { open: open(2) },
+            gated(TELLING),
+        );
+
+        expect(noticeOf(intents).body).toContain("this repository's limit is 2");
+        expect(queries()).not.toContain("completedAssignments");
+    });
+
+    it("says nothing while showProgress or the gate is off", async () => {
+        const gateOff = viewWith(
+            { skillGate: { enabled: false, beginner: 2, showProgress: true } },
+            { enabled: true },
+            { ...MAPPINGS, skills: TIERS },
+        );
+
+        // The flag's default is off; so is one stated off.
+        for (const view of [gated(), gated({ ...TELLING, showProgress: false }), gateOff]) {
+            const { intents, queries } = await run(claimAt("goodFirstIssue"), {}, view);
+            expect(expectClaim(intents).body).toBe(CONFIRMED);
+            expect(queries()).not.toContain("completedAssignments");
+        }
     });
 });

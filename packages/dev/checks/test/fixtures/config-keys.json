@@ -80,6 +80,13 @@
         "assignment.autoAssign.notClaimableWhen",
         "assignment.autoAssign.capIgnores",
         "assignment.autoAssign.maxOpen",
+        "assignment.autoAssign.skillGate",
+        "assignment.autoAssign.skillGate.enabled",
+        "assignment.autoAssign.skillGate.beginner",
+        "assignment.autoAssign.skillGate.intermediate",
+        "assignment.autoAssign.skillGate.advanced",
+        "assignment.autoAssign.skillGate.linkOpenIssues",
+        "assignment.autoAssign.skillGate.showProgress",
         "assignment.unassign",
         "assignment.unassign.enabled"
     ]
