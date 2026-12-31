@@ -78,7 +78,13 @@ describe("declared shape", () => {
             facts: ["issue"],
             needs: { issue: ["locked", "skills"], pullRequest: [] },
             resolvers: ["isAutomationActor"],
-            intents: ["applyMappedLabel", "postManagedComment", "lockIssue", "unlockIssue"],
+            intents: [
+                "applyMappedLabel",
+                "postManagedComment",
+                "lockIssue",
+                "unlockIssue",
+                "frameIssueBody",
+            ],
         });
     });
 
@@ -180,6 +186,7 @@ describe("configuration isolation (authoring.md §3.2)", () => {
             lockUntilTriaged: false,
             confirmUnlock: false,
             requirements: { skill: false },
+            issueHeaderAndFooter: { enabled: false },
         });
     });
 

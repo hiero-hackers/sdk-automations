@@ -8,7 +8,7 @@ A capability is one automation you switch on.
 <!-- generated: capabilities -->
 | Capability | What it does | Wakes on | Needs mapped | Settings keys | May write | Design |
 |---|---|---|---|---|---|---|
-| `triageQueue` | put a new issue in the triage queue: label it, welcome its author, hold it until triaged | the `issues` webhook | `labels.awaitingTriage` | `welcome`, `lockUntilTriaged`, `confirmUnlock`, `requirements` | the `awaitingTriage` label, at your spelling or the default; a comment it keeps up to date; a lock on an issue; an unlock | [design page](../packages/capabilities/src/triageQueue/design.md) |
+| `triageQueue` | put a new issue in the triage queue: label it, welcome its author, hold it until triaged | the `issues` webhook | `labels.awaitingTriage` | `welcome`, `lockUntilTriaged`, `confirmUnlock`, `requirements`, `issueHeaderAndFooter` | the `awaitingTriage` label, at your spelling or the default; a comment it keeps up to date; a lock on an issue; an unlock; a header and a footer in an issue's body | [design page](../packages/capabilities/src/triageQueue/design.md) |
 | `prDashboard` | one dashboard comment that tells a contributor what stops their pull request from being ready to review | the `pull_request` webhook, a schedule (hourly recheck of every open pull request) | nothing required | `checks`, `applyLabels`, `remindReviewers`, `authorRecord` | a comment it keeps up to date; the `needsRevision`, `needsReview` labels, at your spelling or the default | [design page](../packages/capabilities/src/prDashboard/design.md) |
 | `inactivity` | remind about stalled work, then release it | a schedule (hourly stale-assignment sweep) | nothing required | `exemptBlocked`, `exemptMaintainers`, `exemptBots`, `remindAfter`, `reap`, `issues`, `pullRequests` | a comment it keeps up to date; an assignment's release, after a warning; a pull request's closure, after a warning | [design page](../packages/capabilities/src/inactivity/design.md) |
 | `configReport` | one comment on a pull request that changes `sdk-automations.yml`, saying what the App would read from it | the `pull_request` webhook, a schedule (hourly recheck of every open pull request) | nothing required | none | a comment it keeps up to date | [design page](../packages/capabilities/src/configReport/design.md) |
@@ -28,6 +28,20 @@ lockUntilTriaged: false # default — Lock a new issue's conversation until some
 confirmUnlock: false # default — Post a comment when the ready label unlocks the issue; does nothing unless lockUntilTriaged is on
 requirements: # default — What a triaged issue carries, one opt-in item each, shown as a checklist in the welcome; the checklist never moves the issue
   skill: false # default — Exactly one mapped skill label, from mappings.skills; the repository creates those labels
+issueHeaderAndFooter: # off until enabled — Write a header above and a footer below the author's text, in the body of an issue that carries exactly one skill label; each key below is a tier from mappings.skills; one someone edited or removed is left as they left it; leave prerequisite numbers to assignment's skillGate, whose reply states them
+  enabled: true
+  goodFirstIssue: # default — This repository's own words for the issues that mappings.skills.goodFirstIssue labels, whatever that label is called; refused where the file does not map it
+    header: [] # none — Lines written above the author's text, replacing the built-in header; an @ in one notifies nobody
+    footer: [] # none — Lines written below the author's text, replacing the built-in footer; an @ in one notifies nobody
+  beginner: # default — This repository's own words for the issues that mappings.skills.beginner labels, whatever that label is called; refused where the file does not map it
+    header: [] # none — Lines written above the author's text, replacing the built-in header; an @ in one notifies nobody
+    footer: [] # none — Lines written below the author's text, replacing the built-in footer; an @ in one notifies nobody
+  intermediate: # default — This repository's own words for the issues that mappings.skills.intermediate labels, whatever that label is called; refused where the file does not map it
+    header: [] # none — Lines written above the author's text, replacing the built-in header; an @ in one notifies nobody
+    footer: [] # none — Lines written below the author's text, replacing the built-in footer; an @ in one notifies nobody
+  advanced: # default — This repository's own words for the issues that mappings.skills.advanced labels, whatever that label is called; refused where the file does not map it
+    header: [] # none — Lines written above the author's text, replacing the built-in header; an @ in one notifies nobody
+    footer: [] # none — Lines written below the author's text, replacing the built-in footer; an @ in one notifies nobody
 ```
 
 ### `prDashboard`

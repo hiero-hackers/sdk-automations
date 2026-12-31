@@ -397,14 +397,37 @@ export function logins(options: { readonly doc?: string } = {}): Field<readonly 
 /** One line of text: something written, and no line break. */
 export const LINE_PATTERN = /^[^\r\n]*\S[^\r\n]*$/;
 
-/** A list of one-line texts, each held trimmed. Never parsed, never followed. */
-export function texts(options: { readonly doc?: string } = {}): Field<readonly string[]> {
-    return listOf(
+/**
+ * A list of one-line texts, each held trimmed. Never parsed, never followed.
+ * `needsMapped` names the one mapping its lines are for: lines for a name the file does not map are a problem, not a silent miss.
+ */
+export function texts(
+    options: {
+        readonly doc?: string;
+        readonly needsMapped?: readonly [family: keyof SettingsView["mapped"], name: string];
+    } = {},
+): Field<readonly string[]> {
+    const lines = listOf(
         "texts",
         { one: "one line of text", many: "one-line texts" },
         (entry) => (typeof entry === "string" && LINE_PATTERN.test(entry) ? entry.trim() : null),
         options.doc,
     );
+    const { needsMapped } = options;
+    if (needsMapped === undefined) return lines;
+    const [family, name] = needsMapped;
+    return {
+        ...lines,
+        read(key, scope) {
+            const read = lines.read(key, scope);
+            if (!read.ok || read.value.length === 0) return read;
+            if (scope.view.mapped[family].includes(name)) return read;
+            return problem(
+                dot(scope.path, key),
+                `needs mappings.${family}.${name}, which the file does not map`,
+            );
+        },
+    };
 }
 
 /**
@@ -439,10 +462,11 @@ export function section<const F extends Spec>(
 /**
  * An enabled-block: consent is `enabled: true` and nothing else. Absent, or
  * anything but `true`, is parked — `{ enabled: false }`, no other field read.
+ * `needs` names a family that must map something before the block may be enabled.
  */
 export function block<const F extends Spec>(
     fields: F,
-    options: { readonly doc?: string } = {},
+    options: { readonly doc?: string; readonly needs?: keyof SettingsView["mapped"] } = {},
 ): Field<BlockOf<F>> {
     return {
         within: fields,
@@ -450,6 +474,7 @@ export function block<const F extends Spec>(
             kind: "block",
             doc: options.doc ?? null,
             absent: "parked",
+            ...(options.needs === undefined ? {} : { needs: options.needs }),
             fields: describeSpec(fields),
         }),
         read(key, scope) {
@@ -462,6 +487,13 @@ export function block<const F extends Spec>(
                 return problem(dot(path, "enabled"), "must be true or false");
             }
             if (raw.enabled !== true) return parked;
+            const family = options.needs;
+            if (family !== undefined && scope.view.mapped[family].length === 0) {
+                return problem(
+                    dot(path, "enabled"),
+                    `needs at least one entry under mappings.${family}`,
+                );
+            }
 
             // `enabled` is consent, not a field, so it joins the sweep's keys only.
             const unknown = strangers(raw, ["enabled", ...Object.keys(fields)], path);

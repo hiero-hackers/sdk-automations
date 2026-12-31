@@ -416,6 +416,8 @@ export interface FakeWorld {
     /** The two native pull-request modes an apply-time claim is judged against. */
     draft: boolean;
     locked: boolean;
+    /** The issue's body, which the item read carries: one refusal fails both. */
+    body: string;
     changesRequested: boolean;
     activityAt: Date | null;
 }
@@ -481,6 +483,7 @@ export function fakeGitHub(initial: Partial<FakeWorld> = {}): FakeGitHub {
         merged: initial.merged ?? false,
         draft: initial.draft ?? false,
         locked: initial.locked ?? false,
+        body: initial.body ?? "",
         changesRequested: initial.changesRequested ?? false,
         activityAt: initial.activityAt ?? null,
     };
@@ -659,6 +662,18 @@ export function fakeGitHub(initial: Partial<FakeWorld> = {}): FakeGitHub {
                     allowance,
                 ),
             ),
+        updateIssueBody: (_item, body, allowance) =>
+            Promise.resolve(
+                perform(
+                    "updateIssueBody",
+                    body,
+                    () => {
+                        world.body = body;
+                        return { outcome: "applied" };
+                    },
+                    allowance,
+                ),
+            ),
     };
 
     const presenceOf = (holds: boolean): Presence =>
@@ -689,6 +704,12 @@ export function fakeGitHub(initial: Partial<FakeWorld> = {}): FakeGitHub {
                       },
             );
         },
+        issueBody: () =>
+            Promise.resolve(
+                faults.itemReadFails
+                    ? { ok: false, detail: "GitHub refused the read" }
+                    : { ok: true, value: world.body },
+            ),
         changesRequested: () =>
             Promise.resolve(
                 faults.reviewReadFails

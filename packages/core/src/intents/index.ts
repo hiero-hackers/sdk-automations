@@ -5,4 +5,5 @@
  */
 export * from "./intent.ts";
 export * from "./managed.ts";
+export * from "./framed.ts";
 export { INTENT_OPERATIONS, OPERATIONS, type OperationModule } from "./operations/index.ts";

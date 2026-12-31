@@ -325,6 +325,12 @@ export interface IntentCatalogue {
     readonly closePullRequest: { readonly reason: string };
     readonly lockIssue: { readonly reason: string };
     readonly unlockIssue: { readonly reason: string };
+    /** One tier's two blocks as text; the platform owns their markers and their place. */
+    readonly frameIssueBody: {
+        readonly tier: Skill;
+        readonly header: string;
+        readonly footer: string;
+    };
 }
 
 export type IntentOperation = keyof IntentCatalogue & string;

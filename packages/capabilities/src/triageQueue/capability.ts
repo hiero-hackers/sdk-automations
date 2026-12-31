@@ -5,12 +5,14 @@
 
 import {
     declareCapability,
+    frameTextUsable,
     type Capability,
     type CapabilityView,
     type IntentFor,
     type PlatformHandle,
+    type Skill,
 } from "@hiero-hackers/automation-core/author";
-import { skillRow, unlocked, welcome, type ChecklistRow } from "./messages.ts";
+import { headerAndFooter, skillRow, unlocked, welcome, type ChecklistRow } from "./messages.ts";
 import { TRIAGE_QUEUE_SETTINGS } from "./settings.ts";
 
 export const triageQueueDeclaration = declareCapability({
@@ -21,7 +23,13 @@ export const triageQueueDeclaration = declareCapability({
     requiredMappings: { labels: ["awaitingTriage"] },
     labels: ["awaitingTriage"],
     resolvers: ["isAutomationActor"],
-    intents: ["applyMappedLabel", "postManagedComment", "lockIssue", "unlockIssue"],
+    intents: [
+        "applyMappedLabel",
+        "postManagedComment",
+        "lockIssue",
+        "unlockIssue",
+        "frameIssueBody",
+    ],
 });
 
 export type TriageQueueDeclaration = typeof triageQueueDeclaration;
@@ -145,6 +153,38 @@ function onTriaged(facts: Facts, config: View, platform: Platform): Intents {
     return intents;
 }
 
+/** The one tier a header and footer are written for: none while they are off, or the issue carries no tier or two. */
+function tierToFrame(facts: Facts, config: View): Skill | null {
+    if (!config.settings.issueHeaderAndFooter.enabled) return null;
+    const [tier, ...others] = facts.skills;
+    return tier === undefined || others.length > 0 ? null : tier;
+}
+
+/** That tier's header and footer. They claim no position: the tier is the whole reason, wherever the issue stands. */
+function frameIntent(tier: Skill | null, facts: Facts, config: View, platform: Platform): Intents {
+    const { issueHeaderAndFooter: own } = config.settings;
+    if (tier === null || !own.enabled) return [];
+
+    const canClaim = config.mapped.commands.includes("assign");
+    const words = headerAndFooter(tier, own[tier], facts.item.number, canClaim);
+    if (!frameTextUsable(words.header) || !frameTextUsable(words.footer)) {
+        return platform.skip(
+            "Skipped the header and footer: this repository's words for the tier cannot be written.",
+            `tier: ${tier}`,
+            "each holds at most 4000 characters and none of the App's markers",
+        );
+    }
+    return [
+        platform.intent({
+            operation: "frameIssueBody",
+            desired: { tier, ...words },
+            cause: "skillTierSet",
+            claims: { meaningsPresent: [], meaningsAbsent: [] },
+            explain: "Wrote the issue's header and footer for its skill tier.",
+        }),
+    ];
+}
+
 /** `ready` arrived, or the stale triage label left an issue already at `ready`. */
 function completesTriage(facts: Facts, arrival: LabelArrival): boolean {
     if (arrival.change === "added") return arrival.meaning === TRIAGED;
@@ -159,14 +199,16 @@ export const triageQueue: Capability<TriageQueueDeclaration> = {
     declaration: triageQueueDeclaration,
 
     // The author opened it; the actor labelled it. Either may be a machine, and only a person's
-    // issue is welcomed or released — but a checklist label may come from anyone.
+    // issue is welcomed, given a header and footer, or released — but a skill label may come from anyone.
     async evaluate(facts, config, platform) {
         const { arrival } = facts;
         if (arrival === null) return [];
         const machine = (login: string) => platform.ask("isAutomationActor", { login });
 
         if (arrival.kind === "opened") {
-            return (await machine(facts.author)) ? [] : onOpened(facts, config, platform);
+            if (await machine(facts.author)) return [];
+            const frame = frameIntent(tierToFrame(facts, config), facts, config, platform);
+            return [...onOpened(facts, config, platform), ...frame];
         }
         if (completesTriage(facts, arrival)) {
             const actor = facts.actor?.login ?? null;
@@ -175,7 +217,9 @@ export const triageQueue: Capability<TriageQueueDeclaration> = {
         }
         if (arrival.skill === null) return [];
         const update = onChecklistChanged(facts, config, platform);
-        if (update.length === 0) return [];
-        return (await machine(facts.author)) ? [] : update;
+        const tier = tierToFrame(facts, config);
+        if (update.length === 0 && tier === null) return [];
+        if (await machine(facts.author)) return [];
+        return [...update, ...frameIntent(tier, facts, config, platform)];
     },
 };

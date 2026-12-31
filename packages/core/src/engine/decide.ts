@@ -188,6 +188,11 @@ function addressed(intent: AnyIntent, config: RepositoryConfig): AnyIntent {
         const notice = { topic, body: spelt(body) };
         return { ...intent, grace, desired: { ...intent.desired, notice } };
     }
+    if (intent.operation === "frameIssueBody") {
+        const { header, footer } = intent.desired;
+        const desired = { ...intent.desired, header: spelt(header), footer: spelt(footer) };
+        return { ...intent, grace, desired };
+    }
     return { ...intent, grace };
 }
 

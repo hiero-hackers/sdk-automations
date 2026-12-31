@@ -11,6 +11,9 @@
                 "confirmUnlock": false,
                 "requirements": {
                     "skill": false
+                },
+                "issueHeaderAndFooter": {
+                    "enabled": false
                 }
             }
         }

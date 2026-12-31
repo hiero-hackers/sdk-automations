@@ -73,6 +73,7 @@ export {
     type Spec,
 } from "../config/spec.ts";
 export { LABEL_DEFAULTS } from "../config/label-defaults.ts";
+export { frameTextUsable } from "../intents/framed.ts";
 export { SKILL_TIERS } from "../config/schema.ts";
 export type { Command, MappableMeaning, RepositoryConfig, Skill } from "../config/schema.ts";
 export { effectiveMode, type EffectiveMode } from "../config/mode.ts";

@@ -1518,6 +1518,16 @@ describe("describeChange — the exact item and value, pinned (architecture.md �
                 }),
             ),
         ).toBe("unlock issue: the thread has cooled");
+        expect(
+            describeChange(
+                base({
+                    operation: "frameIssueBody",
+                    desired: { tier: "beginner", header: "> Beginner", footer: "## How" },
+                    cause: "c",
+                    explain: { summary: "s" },
+                }),
+            ),
+        ).toBe("write issue header and footer: beginner");
     });
 });
 
@@ -1598,6 +1608,45 @@ describe("a command named in a body is spelt as the repository maps it", () => {
         expect(await bodyOf("assign", { assign: "/assign" })).toBe(
             "Comment this repository's unassign command to step away, or `/assign` to return.",
         );
+    });
+
+    it("in an issue's header and footer", async () => {
+        const framer = declareCapability({ ...declaration, intents: ["frameIssueBody"] });
+        const config = configIn("active");
+        const decision = await decide(
+            { kind: "facts", facts: webhookIssue() },
+            {
+                ...config,
+                mappings: {
+                    ...config.mappings,
+                    commands: { assign: "/claim" },
+                    skills: { beginner: "difficulty: easy" },
+                },
+            },
+            [
+                {
+                    declaration: framer as never,
+                    async evaluate(facts: never): Promise<readonly AnyIntent[]> {
+                        const { repository, item, observedAt } = facts as IssueFacts;
+                        const make = intentFactory("triage", { repository, item, observedAt });
+                        const said = `Comment ${commandWord("assign")}.`;
+                        const header = `${skillWord("beginner")} — ${said}`;
+                        const desired = { tier: "beginner", header, footer: said } as const;
+                        return [make({ operation: "frameIssueBody", desired, ...SAID })];
+                    },
+                },
+            ],
+            externals,
+        );
+
+        expect(decision.approved.map((effect) => effect.intent.desired)).toEqual([
+            {
+                tier: "beginner",
+                header: "`difficulty: easy` — Comment `/claim`.",
+                footer: "Comment `/claim`.",
+            },
+        ]);
+        expect(decision.approved[0]!.managedComment).toBeNull();
     });
 
     it.each(["assign", "unassign", "postManagedComment"] as const)(

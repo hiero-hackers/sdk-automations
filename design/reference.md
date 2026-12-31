@@ -47,6 +47,7 @@ Every table is generated from the code by `pnpm contracts`.
 | `closePullRequest` | `reason` | `idempotent` | `clockTriggeredDestructive` | `pull_requests:write` |
 | `lockIssue` | `reason` | `idempotent` | `reversibleStateChange` | `issues:write` |
 | `unlockIssue` | `reason` | `idempotent` | `reversibleStateChange` | `issues:write` |
+| `frameIssueBody` | `tier`, `header`, `footer` | `idempotent` | `reversibleStateChange` | `issues:write` |
 
 ## 5. Meanings
 

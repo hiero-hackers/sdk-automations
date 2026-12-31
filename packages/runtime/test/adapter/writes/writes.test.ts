@@ -145,6 +145,15 @@ describe("the verbs name their endpoints", () => {
         expect(new Headers(scripted.calls[0]!.init.headers).get("content-length")).toBe("0");
     });
 
+    it("writes an issue's body whole, and names nothing else on the issue", async () => {
+        const { verbs, scripted } = harness([success("{}")]);
+
+        expect(await verbs.updateIssueBody(ITEM, "framed")).toEqual({ outcome: "applied" });
+        expect(scripted.calls[0]!.url).toBe(ISSUE);
+        expect(scripted.calls[0]!.init.method).toBe("PATCH");
+        expect(scripted.calls[0]!.init.body).toBe('{"body":"framed"}');
+    });
+
     it("unlocks an issue", async () => {
         const { verbs, scripted } = harness([new Response(null, { status: 204 })]);
 

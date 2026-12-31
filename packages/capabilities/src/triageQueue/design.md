@@ -33,6 +33,38 @@ On release, when the repository asked to confirm:
 
 > ✅ Hi @alice — this issue has been triaged and marked ready. The conversation is open again.
 
+With `issueHeaderAndFooter` on, an issue that carries exactly one skill label has the tier's
+header written above the author's text and its footer below. This is the issue body, not a comment.
+The built-in words on beginner issue 132, where the repository maps `assign` to `/assign` and the
+beginner tier to the label `difficulty: easy`:
+
+> > 🧑‍🎓 **Beginner issue** · `difficulty: easy` — a well-scoped task for a contributor ready to
+> > read the codebase and own a small change.
+>
+> The retry helper swallows timeouts. It should surface them to the caller.
+>
+> **How to work on this**
+>
+> 1. **Claim it:** comment `/assign` here and wait to be assigned before you open a pull request.
+> 2. **Get oriented:** read this repository's contributing guide before you start.
+> 3. **Research, then solve it:** read the code this issue names and its tests, and work out the
+>    approach yourself.
+> 4. **Open a pull request** whose description says `Closes #132`.
+>
+> **Stuck?** Comment here with what you have tried.
+
+"How to work on this" is a second-level heading in the body. The claim step is written only where
+the repository maps an assign command. Every header names the tier's label as the repository
+spells it (D273), shown below as *label*. The tiers differ in the rest of the header and in the
+footer's step before the pull request:
+
+| Tier | Header | Its own step |
+|---|---|---|
+| `goodFirstIssue` | 🐥 **Good first issue** · *label* — a small, well-contained change for a first-time contributor. You need no experience with this project. | **Solve it:** follow the steps in this issue, and keep the change inside what it asks for. |
+| `beginner` | 🧑‍🎓 **Beginner issue** · *label* — a well-scoped task for a contributor ready to read the codebase and own a small change. | **Research, then solve it:** read the code this issue names and its tests, and work out the approach yourself. |
+| `intermediate` | 🧑‍💻 **Intermediate issue** · *label* — a larger task that reaches more than one part of the project, with design decisions to own. | **Propose your approach** in a comment here before you write code. Early feedback saves rework. |
+| `advanced` | 🧑‍🔬 **Advanced issue** · *label* — architectural or core work for a contributor who knows this project well. The solution itself may need discovering. | **Propose your design** in a comment here before you build: the approach, the alternatives, and what it affects. |
+
 ## What the config looks like
 
 Label only — the default once triageQueue is enabled:
@@ -82,6 +114,53 @@ mappings:
     advanced: "skill: advanced"
 ```
 
+Header and footer — the built-in words for every mapped tier:
+
+```yaml
+capabilities:
+  triageQueue:
+    enabled: true
+    issueHeaderAndFooter:
+      enabled: true
+
+mappings:
+  skills:
+    beginner: "skill: beginner"
+    advanced: "skill: advanced"
+```
+
+One tier in the repository's own words; the others keep the built-in ones:
+
+```yaml
+capabilities:
+  triageQueue:
+    enabled: true
+    issueHeaderAndFooter:
+      enabled: true
+      beginner:
+        header:
+          - "> 🧑‍🎓 **Beginner issue** · about a day of work"
+        footer:
+          - "## How to work on this"
+          - "1. Comment `/assign` and wait to be assigned."
+          - "2. Read the [contributor guide](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md)."
+
+mappings:
+  skills:
+    beginner: "skill: beginner"
+```
+
+`issueHeaderAndFooter` on with nothing under `mappings.skills` is refused when the file is read.
+Its keys are the four tiers of `mappings.skills`, so a label is renamed there and nowhere else.
+Lines for a tier the file does not map are refused with the file. The built-in words state no
+prerequisite: `assignment`'s skill gate states its own in the reply to a claim, and a number
+written here would only drift from it.
+
+`header` and `footer` are lists of one-line texts, joined in the order written. A list replaces
+that tier's built-in one whole, and the key left out keeps its own. An `@` in a line names and
+notifies nobody. Each holds at most 4,000 characters and none of the App's markers: a tier whose
+lines break either rule is reported, and neither is written.
+
 `requirements` is one opt-in flag per thing a triaged issue carries; skill is the first, and each
 later item (type, area) is another flag and another row. A flag on with nothing mapped in its
 family is refused when the file is read. Any requirement posts the welcome, `welcome` or not,
@@ -122,10 +201,34 @@ at `ready`. The platform never repairs a two-position conflict (D35). It waits f
 remove the stale triage label, then unlocks from the clean position. A conflicted issue at open is
 skipped, as before.
 
+The header and footer are a third station on the same deliveries. On `issues.opened`, and when a
+skill label arrives or leaves, an issue that now carries exactly one mapped tier gets that tier's
+pair, wherever it stands on the workflow map: a re-level after `ready` is the common case. No tier,
+or two, asks for nothing, so a pair stays until one tier replaces it and a re-level by
+remove-then-add is one edit.
+
+The platform owns the markers and the place (D281). Each of the two sits between two HTML comment
+lines, `<!-- hiero-frame:header beginner -->` or `<!-- hiero-frame:footer beginner -->` and
+`<!-- hiero-frame:end -->`, which a rendered issue does not show. A header counts only as the
+body's first text and a footer only as its last: the same line anywhere else is the author's text.
+
+| The body, read just before the write | What is written |
+|---|---|
+| no header or footer | the header, the body as it stands, the footer |
+| this tier's, whatever their text | nothing: a maintainer who trimmed them, or a template that carries the markers, is not overruled |
+| another tier's | both replaced where they are |
+| one of the pair deleted | the one that is left replaced, the other written again |
+| markers that cannot be read, or a result past GitHub's 65,536 characters | nothing: `headerFooterRefused` |
+
+Everything outside the two is written back byte for byte. A pair someone deleted is not restored
+until the tier next moves. The body is its author's, who can type the same markers, so a marked
+header proves nothing: the label stays the authority and nothing decides from one. The App's own
+edit starts no run (D228), and an `edited` delivery carries no arrival.
+
 Never acts on: an unrelated removed label (nothing re-locks — the human's removal stands), an
 unmapped label, a lock a human placed on a repository that never asked to lock, a bot-opened issue,
 an automated workflow-state label, or a sweep. A mapped skill label may come from a person or an
-automation: it only rewrites the welcome, and only on a person's issue. A sweep record carries no
+automation: it only rewrites the welcome and the header and footer, and only on a person's issue. A sweep record carries no
 arrival, so triageQueue asks for nothing on it: a missed `opened` webhook is not repaired on the
 next sweep (D206).
 
@@ -170,14 +273,17 @@ flowchart LR
     A -->|"a skill label moved"| K{"a requirement, still awaiting triage, a person's issue?"}
     K -->|yes| W["rewrite the welcome"]
     K -->|no| N
+    A -->|"opened, or a skill label moved"| F{"issueHeaderAndFooter, exactly one tier, a person's issue?"}
+    F -->|yes| G["write the header and footer"]
+    F -->|no| N
 ```
 
 | Declaration | Value |
 |---|---|
 | `triggers` | `issues` |
 | `facts` / `needs` | `issue`, needing `locked` and `skills` — both on the payload |
-| `resolvers` | `isAutomationActor` — asked about the author on `opened` and on a checklist label, about the sender on `ready` |
-| `intents` | `applyMappedLabel` · `postManagedComment` · `lockIssue` · `unlockIssue` |
+| `resolvers` | `isAutomationActor` — asked about the author on `opened` and on a skill label, about the sender on `ready` |
+| `intents` | `applyMappedLabel` · `postManagedComment` · `lockIssue` · `unlockIssue` · `frameIssueBody` |
 | `requiredMappings` | `labels: awaitingTriage` |
 | Permissions | repository `issues:read`, `issues:write` |
 | Platform needs | none — the issue record carries `locked` and `arrival` (D206) |
@@ -187,6 +293,7 @@ flowchart LR
 | 1 | the label and the optional welcome | shipped |
 | 2 | lock on open, unlock on `ready`, optional confirmation | shipped — protocol 6.15 confirmed both endpoints; `locked` and `arrival` ride on the issue record |
 | 3a | the checklist in the welcome, rewritten as labels move; `requirements.skill` | shipped — live-verified both ways (8.6, 2026-10-15) |
+| 3c | a tier's header and footer in the issue body; `issueHeaderAndFooter` | built — protocol 6.18 measured the write; its rehearsal on a built engine has not run |
 | 3b | more rows — type, area — each a flag and a row; `blocked` and needs-more-information outcomes | a `types` mapping family · a `needsInfo` meaning · the unlock exempted from the blocked pause, a safety-rule change with its own row |
 | 4 | native items on the checklist: GitHub's issue type, and project fields such as priority | issue type and field values on the observation, a fact-shape change · the reads they need confirmed in the lab · the org-wide ceiling question the register parks (D57) |
 
@@ -205,6 +312,20 @@ flowchart LR
 | `ready` arrives before the lock landed | nothing: the confirmation announces an unlock, and there was none (9.9, 2026-10-17: a confirmation on a never-locked issue was noise) |
 | a skill label added or removed while awaiting triage, by anyone | the welcome is rewritten with the row's new state, in place (8.6, 2026-10-15) |
 | a skill label on a bot-opened issue, or off the gate, or without the requirement | nothing, and no question asked off the gate |
+| a skill label leaves the issue with exactly one tier, at any position | its header and footer are asked for: the tier, both texts, no claim on a position |
+| issue opened already carrying one tier | both written after the label, the welcome and the lock |
+| one of two tiers removed | the remaining tier's are written |
+| no tier, or two | nothing, and nobody asked |
+| the tier's header and footer already stand, edited by hand or written by a template | nothing sent |
+| another tier's stand | both replaced where they are, the author's text byte for byte |
+| a tier with its own `header` or `footer` | those lines, mentions broken; the other one built in |
+| the built-in header, the tier's label spelled the repository's way | the header names that label |
+| a tier's own lines where the file does not map the tier | refused with the file, at that tier's key |
+| a tier's lines hold one of the App's markers, or pass the limit | reported and neither written; the gate's own acts still go |
+| markers that cannot be read, or a result past GitHub's limit | `headerFooterRefused`, nothing written |
+| `issueHeaderAndFooter` on with no `mappings.skills` | refused with the file |
+| no assign command mapped | the footer has no claim step |
+| a conflicted issue at open, `issueHeaderAndFooter` on | both written: the tier is not a position |
 | `ready` added to a locked issue where `lockUntilTriaged` is off | nothing — the lock is a human's |
 | `ready` added by an automation | nothing |
 | A label other than `ready`, or an unrelated label removed | nothing, and the resolver is not asked |

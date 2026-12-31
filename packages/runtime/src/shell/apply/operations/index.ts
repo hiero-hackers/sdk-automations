@@ -10,6 +10,7 @@ import type { Call, Plan } from "../../effects.ts";
 import { applyMappedLabel } from "./applyMappedLabel.ts";
 import { assign } from "./assign.ts";
 import { closePullRequest } from "./closePullRequest.ts";
+import { frameIssueBody } from "./frameIssueBody.ts";
 import type {
     Confirmation,
     Hold,
@@ -35,6 +36,7 @@ const HANDLERS: { readonly [K in IntentOperation]: OperationHandler<K> } = {
     closePullRequest,
     lockIssue,
     unlockIssue,
+    frameIssueBody,
 };
 
 // ─── The operation a call belongs to ─────────────────────────────────

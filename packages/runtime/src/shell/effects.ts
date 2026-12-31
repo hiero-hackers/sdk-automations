@@ -6,6 +6,7 @@ import type {
     ManagedCommentKind,
     RecordOnlyCode,
     SafetyRefusalCode,
+    Skill,
 } from "@hiero-hackers/automation-core";
 
 // ─── The words an outcome is reported in ─────────────────────────────
@@ -34,6 +35,7 @@ export const EFFECT_CODES = [
     "writeUnsupported",
     "postconditionUnconfirmed",
     "commentBudget",
+    "headerFooterRefused",
 ] as const;
 
 export type EffectCode = (typeof EFFECT_CODES)[number];
@@ -74,7 +76,13 @@ export type Call =
     | { readonly verb: "releaseAssignment"; readonly login: string }
     | { readonly verb: "closePullRequest" }
     | { readonly verb: "lockIssue" }
-    | { readonly verb: "unlockIssue" };
+    | { readonly verb: "unlockIssue" }
+    | {
+          readonly verb: "frameIssueBody";
+          readonly tier: Skill;
+          readonly header: string;
+          readonly footer: string;
+      };
 
 // ─── The plan ────────────────────────────────────────────────────────
 

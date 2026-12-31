@@ -35,6 +35,7 @@ interface OperationVerbs {
     readonly closePullRequest: "closePullRequest";
     readonly lockIssue: "lockIssue";
     readonly unlockIssue: "unlockIssue";
+    readonly frameIssueBody: "frameIssueBody";
 }
 
 /** The `Call` members one operation's handler owns. */

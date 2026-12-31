@@ -302,6 +302,42 @@ describe("reading the item itself", () => {
     });
 });
 
+describe("reading an issue's body", () => {
+    it("reads the body at the issues endpoint, in one call", async () => {
+        const { readBack, scripted } = harness([listed('{"body":"one\\r\\ntwo"}')]);
+
+        expect(await readBack.issueBody(ITEM)).toEqual({ ok: true, value: "one\r\ntwo" });
+        expect(scripted.calls.map((call) => call.url)).toEqual([ISSUE]);
+    });
+
+    it("reads GitHub's null as an empty body (6.18)", async () => {
+        const { readBack } = harness([listed('{"body":null}')]);
+
+        expect(await readBack.issueBody(ITEM)).toEqual({ ok: true, value: "" });
+    });
+
+    it.each([
+        ["an answer with no body field", "{}"],
+        ["a body that is not text", '{"body":12}'],
+        ["an answer that is not an object", "null"],
+    ])("refuses %s rather than reading it as empty", async (_name, answer) => {
+        const { readBack } = harness([listed(answer)]);
+
+        expect(await readBack.issueBody(ITEM)).toEqual({
+            ok: false,
+            detail: "GitHub returned an unreadable issue body",
+        });
+    });
+
+    it("names GitHub's refusal", async () => {
+        const { readBack } = harness([failure(404, "Not Found")]);
+
+        const outcome = await readBack.issueBody(ITEM);
+
+        expect(outcome.ok ? "" : outcome.detail).toContain("notFoundOrNotInstalled");
+    });
+});
+
 describe("reading a pull request's review decision", () => {
     const PR = { kind: "pullRequest", number: 132 } as const;
     const PULL = "https://api.github.com/repos/hiero-hackers/sdk-automations/pulls/132";

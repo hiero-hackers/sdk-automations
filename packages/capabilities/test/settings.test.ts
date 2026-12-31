@@ -105,6 +105,7 @@ describe("the seeds' specs", () => {
             lockUntilTriaged: false,
             confirmUnlock: false,
             requirements: { skill: false },
+            issueHeaderAndFooter: { enabled: false },
         });
         expect(viewFor(inactivity.declaration, {}).settings).toEqual({
             exemptBlocked: true,
