@@ -39,9 +39,6 @@ updates:
       dev-tooling:
         applies-to: version-updates
         update-types: [minor, patch]
-      security:
-        applies-to: security-updates
-        patterns: ["*"]
     ignore:
       # Types track the lowest supported Node, which is 24; the two move together.
       - dependency-name: "@types/node"

@@ -151,7 +151,7 @@ jobs:
     timeout-minutes: 10
     # A new advisory reads as "main is red", not "this PR is bad";
     # `dependency-review` answers the PR question. `--prod` is what the Action
-    # ships; an advisory in tooling arrives as Dependabot's security pull request.
+    # ships; an advisory in tooling is closed by `audit-fix.yml`'s weekly pull request (D276).
     if: github.event_name == 'push'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

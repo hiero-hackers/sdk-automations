@@ -25,7 +25,8 @@ GitHub Action inside a consuming repository's own workflow. This document states
   code executes with a read-only token and no secrets.
 - `pnpm install --frozen-lockfile` keeps dependency resolution reproducible.
   `pnpm audit --prod --audit-level moderate` runs on every push to `main`, and
-  dependency review checks what each pull request adds.
+  dependency review checks what each pull request adds. A weekly job runs
+  `pnpm audit --fix update` and proposes the lockfile by pull request when that closes an advisory.
 - The test pipeline runs typecheck and tests on Node 24 and 26, plus line and mutation gates for the
   packages that declare them (`capabilities`, `core`, and `runtime` currently).
 - Contributions are signed off with `git commit -s`; maintainers enforce the

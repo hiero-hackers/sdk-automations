@@ -4,8 +4,8 @@
  * read-only outside an explicit allowlist, and no checkout persisting the
  * token. The whole directory is read, because this class regresses through a
  * NEW job that quietly omits the hardening rather than through a removal (D100).
- * The conformance workflow's credential boundary — its probe read-only, its
- * publisher secret-free — is held in the second describe below.
+ * Each workflow that proposes a file by pull request keeps its write boundary
+ * in the second describe below.
  */
 
 import { describe, expect, it } from "vitest";
@@ -36,6 +36,9 @@ const WRITE_ALLOWLIST = new Set([
     // job may carry those writes — the credentialed probe stays read-only (D158).
     ".github/workflows/conformance.yml:publish:contents",
     ".github/workflows/conformance.yml:publish:pull-requests",
+    // The weekly lockfile travels the same way (D276).
+    ".github/workflows/audit-fix.yml:publish:contents",
+    ".github/workflows/audit-fix.yml:publish:pull-requests",
     // The release image is pushed and attested by its publishing job; the
     // tag push that triggers it is read-only everywhere else.
     // The Action bundle is committed to `release/<tag>` through the contents API
@@ -357,10 +360,40 @@ describe("workflow hygiene stays a checked invariant", () => {
     });
 });
 
-describe("the conformance workflow keeps its credential boundary", () => {
-    const path = ".github/workflows/conformance.yml";
+/** A workflow that proposes one file by pull request, in the names its two jobs use. */
+interface Proposal {
+    readonly path: string;
+    /** The job that runs code and holds no write. */
+    readonly worker: string;
+    /** The worker step whose `changed` output gates the publisher. */
+    readonly verdict: string;
+    /** The one file that crosses to the publisher. */
+    readonly file: string;
+    /** The directory the publisher takes it into. */
+    readonly into: string;
+}
+
+const PROPOSALS: readonly Proposal[] = [
+    {
+        path: ".github/workflows/conformance.yml",
+        worker: "probe",
+        verdict: "stamp",
+        file: "packages/dev/lab/probe-results.json",
+        into: "stamp",
+    },
+    {
+        path: ".github/workflows/audit-fix.yml",
+        worker: "resolve",
+        verdict: "lock",
+        file: "pnpm-lock.yaml",
+        into: "lock",
+    },
+];
+
+describe.each(PROPOSALS)("$path keeps its write boundary", (proposal) => {
+    const { path } = proposal;
     const document = workflowDocument(workflowText(path));
-    const probe = document?.jobs?.["probe"];
+    const worker = document?.jobs?.[proposal.worker];
     const publish = document?.jobs?.["publish"];
 
     /** The job's steps as a mapping, dropping nulls the schema allows. */
@@ -384,10 +417,7 @@ describe("the conformance workflow keeps its credential boundary", () => {
             .join("\n");
     }
 
-    /**
-     * The jobs a `needs:` names, in both shapes the schema allows. The shape
-     * is not the claim — that the publisher names the probe is.
-     */
+    /** The jobs a `needs:` names, in both shapes the schema allows. */
     function needsOf(job: WorkflowJob | null | undefined): string[] {
         const held = job?.needs;
         return typeof held === "string"
@@ -407,90 +437,68 @@ describe("the conformance workflow keeps its credential boundary", () => {
               : [];
     }
 
-    it("splits the credentialed probe from the publisher", () => {
-        expect(stepsOf(probe).length, "a probe job with steps").toBeGreaterThan(0);
+    it("splits the job that runs code from the publisher", () => {
+        expect(stepsOf(worker).length, "a worker job with steps").toBeGreaterThan(0);
         expect(stepsOf(publish).length, "a publish job with steps").toBeGreaterThan(0);
     });
 
-    /**
-     * The probe holds the sandbox App's key, so it must hold no repository
-     * write: a compromised probe step must not be able to push to this
-     * repository with its own token.
-     */
-    it("keeps the probe job read-only", () => {
-        expect(writesIn(path, probe?.permissions)).toEqual([]);
+    /** The worker holds a sandbox key or installs newly resolved packages. A compromised step there must not be able to push. */
+    it("keeps the worker job read-only", () => {
+        expect(writesIn(path, worker?.permissions)).toEqual([]);
     });
 
-    /** Exact: the publisher may carry the two writes the stamp needs and no third. */
-    it("gives the publisher exactly the two writes the stamp needs", () => {
+    /** Exact: the publisher may carry the two writes a proposal needs and no third. */
+    it("gives the publisher exactly the two writes a proposal needs", () => {
         expect(publish?.permissions).toEqual({
             contents: "write",
             "pull-requests": "write",
         });
     });
 
-    /**
-     * The publisher holds the repository's write token, so it must hold no
-     * secret of the sandbox App — neither in its own mapping nor in a
-     * workflow-level `env:`, which every job inherits. Parsed, so a comment
-     * naming secrets cannot false-positive, and every legal reference — a
-     * step's `env:`, an action's `with:`, a reusable call's `secrets:` —
-     * survives as a string inside the serialized mapping.
-     */
+    /** Parsed, so a comment cannot match. A workflow-level `env:` counts, because every job inherits it. */
     it("keeps every secret out of the publisher", () => {
         expect(JSON.stringify(publish) ?? "").not.toContain("secrets.");
         expect(JSON.stringify(document?.env ?? {})).not.toContain("secrets.");
     });
 
-    /**
-     * The one privileged workflow: no `pull_request` in any form may reach
-     * it, or fork code runs one step away from the write token. The other
-     * workflows' triggers are not this test's claim.
-     */
+    /** The write token never shares a runner with code the worker fetched. */
+    it("checks out and installs nothing in the publisher", () => {
+        expect(actionSteps(publish, "actions/checkout")).toEqual([]);
+        expect(actionSteps(publish, "pnpm/action-setup")).toEqual([]);
+        expect(scriptOf(publish)).not.toMatch(/(?:^|\s)(?:pnpm|npm|npx|node)\s/);
+    });
+
+    /** No `pull_request` in any form may reach it, or fork code runs one step away from the write token. */
     it("triggers only by schedule or manual dispatch", () => {
         expect(new Set(triggersOf())).toEqual(new Set(["workflow_dispatch", "schedule"]));
     });
 
-    /**
-     * A `needs:` gate skips a job whose need failed, and a credential-less
-     * probe writes no stamp so its output stays false — so both a failed
-     * probe and an uncredentialed one stop here, before any branch is
-     * moved. The `if` is exact on purpose: `always()` or a looser condition
-     * is precisely the regression this exists to refuse.
-     */
-    it("publishes only after the probe's own verdict", () => {
-        expect(needsOf(publish)).toContain("probe");
-        expect(publish?.if).toBe("needs.probe.outputs.changed == 'true'");
+    /** Exact on purpose: `always()` or a looser condition would publish after a failed worker. */
+    it("publishes only after the worker's own verdict", () => {
+        expect(worker?.outputs?.["changed"]).toBe(
+            `\${{ steps.${proposal.verdict}.outputs.changed }}`,
+        );
+        expect(needsOf(publish)).toContain(proposal.worker);
+        expect(publish?.if).toBe(`needs.${proposal.worker}.outputs.changed == 'true'`);
     });
 
-    /**
-     * Only the expected result file may cross the boundary: ONE artifact,
-     * one file, taken only when the stamp moved. A second upload — of the
-     * evidence log, or of RUNNER_TEMP, where the key lives — is exactly the
-     * shape this exists to refuse, so the counts are asserted rather than
-     * assumed, and the download path is pinned to the directory the
-     * publishing script reads from. The App's key stays on the probe's
-     * runner.
-     */
-    it("crosses only the results file between the jobs", () => {
-        const uploads = actionSteps(probe, "actions/upload-artifact");
+    /** One artifact, one file, taken only on a change. A second upload could carry a key or a log. */
+    it("crosses only the one file between the jobs", () => {
+        const uploads = actionSteps(worker, "actions/upload-artifact");
         const downloads = actionSteps(publish, "actions/download-artifact");
         expect(uploads).toHaveLength(1);
         expect(downloads).toHaveLength(1);
         const [upload] = uploads;
         const [download] = downloads;
-        expect(upload?.if).toBe("steps.stamp.outputs.changed == 'true'");
-        expect(upload?.with?.["path"]).toBe("packages/dev/lab/probe-results.json");
+        expect(upload?.if).toBe(`steps.${proposal.verdict}.outputs.changed == 'true'`);
+        expect(upload?.with?.["path"]).toBe(proposal.file);
         expect(download?.with?.["name"]).toBe(upload?.with?.["name"]);
-        expect(download?.with?.["path"]).toBe("stamp");
-        expect(scriptOf(publish)).toContain("stamp/probe-results.json");
+        expect(download?.with?.["path"]).toBe(proposal.into);
+        const name = proposal.file.split("/").at(-1) ?? "";
+        expect(scriptOf(publish)).toContain(`${proposal.into}/${name}`);
     });
 
-    /**
-     * The publishing path itself: the stamp branch moves to main, the commit
-     * travels by the contents API with the DCO sign-off GitHub signs for,
-     * and a person is still offered the pull request to review.
-     */
+    /** The branch moves to main, the contents API signs a signed-off commit, and a person reviews the pull request. */
     it("keeps the publishing path", () => {
         const script = scriptOf(publish);
         expect(script).toContain("git/refs");
