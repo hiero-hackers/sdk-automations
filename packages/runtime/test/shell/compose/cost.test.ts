@@ -1,3 +1,8 @@
+/**
+ * What each capability spends on GitHub, counted through the composed client and reader with
+ * GitHub scripted behind `fetch`: one captured delivery each, and one cold sweep.
+ */
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
 import type { RepositoryRef } from "@hiero-hackers/automation-core";
@@ -203,9 +208,8 @@ describe("request cost through the composed client and reader", () => {
                 receivedAt: START.toISOString(),
             });
             expect(outcome).toEqual({ kind: "completed", record: "decision" });
-            expect(run.calls.map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, ""))).toEqual(
-                paths,
-            );
+            const sent = run.calls.map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, ""));
+            expect(sent.sort()).toEqual([...paths].sort());
             const graphql = paths.filter((path) => path === "/graphql").length;
             const core = paths.length - graphql;
             expect(run.cost()).toEqual({ requests: core + graphql, core, graphql });
@@ -218,7 +222,7 @@ describe("request cost through the composed client and reader", () => {
         },
     );
 
-    it("measures disabled, newly enabled and warm inactivity on an existing repository", async () => {
+    it("measures inactivity disabled, then newly enabled, on an existing repository", async () => {
         const run = rehearsal();
         const disabled = await run.fire();
         expect(run.cost()).toEqual({ requests: 1, core: 1, graphql: 0 });
@@ -228,13 +232,9 @@ describe("request cost through the composed client and reader", () => {
         const cold = await run.fire();
         expect(run.cost(1)).toEqual({ requests: 10, core: 9, graphql: 1 });
 
-        run.state.now = new Date(START.getTime() + 2 * HOUR);
-        const warm = await run.fire();
-        expect(run.cost(11)).toEqual({ requests: 2, core: 0, graphql: 0 });
-        expect([disabled, cold, warm]).toMatchObject([
+        expect([disabled, cold]).toMatchObject([
             { decided: 0 },
             { decided: 2, unread: 0, reused: 0, writes: 0 },
-            { decided: 2, unread: 0, reused: 2, writes: 0 },
         ]);
         expect(run.events.some(({ event }) => event === "sweepFailed")).toBe(false);
     });

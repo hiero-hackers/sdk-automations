@@ -6,7 +6,7 @@ that composes them. It may import core and the capabilities the shell composes, 
 Inside it, the store and the adapter reach core alone, and only the shell's composition root may name
 the adapter — so no credential exists anywhere else.
 
-The tree, and the three layering locks that hold those directions in place, are
+The tree, and the layering locks that hold those directions in place, are
 [`design/architecture.md`](../../design/architecture.md) §1. It runs as the Action:
 [`docs/installing.md`](../../docs/installing.md).
 

@@ -21,8 +21,6 @@ export interface HydrateOptions {
     readonly reader: ReadBack;
     readonly repository: RepositoryRef;
     readonly item: ItemRef;
-    /** The configuration revision the rows carry. */
-    readonly revision: string;
 }
 
 /** An ISO instant GitHub dated, or `null` where it did not. */
@@ -42,7 +40,7 @@ function warnedInstantOf(comment: CommentFact): string | null {
 
 /** Record every warning the item's comments carry; answers how many rows were offered. */
 export async function hydrateWarnings(options: HydrateOptions): Promise<number> {
-    const { ledger, reader, repository, item, revision } = options;
+    const { ledger, reader, repository, item } = options;
     const read = await reader.comments(item);
     if (!read.ok) return 0;
     let offered = 0;
@@ -73,7 +71,6 @@ export async function hydrateWarnings(options: HydrateOptions): Promise<number> 
             seq: 0,
             kind: "warned",
             at: warnedAt,
-            revision,
             capability: record.capability,
             repository,
             item,

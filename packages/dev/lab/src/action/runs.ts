@@ -4,6 +4,7 @@
  * settlement and the parser are pure; the reader at the end is the live half.
  */
 
+import { parseRowLine } from "@hiero-hackers/automation-core";
 import { fetchText, field, Halt, type Answer, type Call } from "../github.ts";
 import type { LogRow } from "./judge.ts";
 
@@ -58,9 +59,6 @@ export function settlementOf(runs: readonly WorkflowRun[], quietForMs: number): 
 
 // ─── What a job log says ─────────────────────────────────────────────
 
-/** What the Action prints before each decision row's compact JSON. */
-export const ROW_MARKER = "sdk-automations.row ";
-
 /** A log's rows, the lines that claimed to be rows and were not, and the engine commit it names. */
 export interface ParsedLog {
     readonly rows: readonly LogRow[];
@@ -73,29 +71,6 @@ const PREFIX = /^(?:[^\t]*\t[^\t]*\t)?﻿?\d{4}-\d{2}-\d{2}T[\d:.]+Z /;
 
 const ENGINE_COMMIT = /^engine commit: ([0-9a-f]{40})$/;
 
-function rowOf(json: string): LogRow | null {
-    let parsed: unknown;
-    try {
-        parsed = JSON.parse(json);
-    } catch {
-        return null;
-    }
-    const kind = field(field(parsed, "item"), "kind");
-    const number = field(field(parsed, "item"), "number");
-    const capability = field(parsed, "capability");
-    const verdict = field(parsed, "verdict");
-    const code = field(parsed, "code");
-    const detail = field(parsed, "detail");
-    const shaped =
-        (kind === "issue" || kind === "pullRequest") &&
-        typeof number === "number" &&
-        typeof capability === "string" &&
-        typeof verdict === "string" &&
-        (code === null || typeof code === "string") &&
-        (detail === null || typeof detail === "string");
-    return shaped ? { item: { kind, number }, capability, verdict, code, detail } : null;
-}
-
 /** The rows and the engine commit in one job's log, whatever columns prefix its lines. */
 export function parseLog(text: string): ParsedLog {
     const rows: LogRow[] = [];
@@ -103,13 +78,10 @@ export function parseLog(text: string): ParsedLog {
     let engineCommit: string | null = null;
     for (const line of text.split(/\r?\n/)) {
         const body = line.replace(PREFIX, "");
-        if (body.startsWith(ROW_MARKER)) {
-            const row = rowOf(body.slice(ROW_MARKER.length));
-            if (row === null) malformed.push(body);
-            else rows.push(row);
-        } else {
-            engineCommit ??= ENGINE_COMMIT.exec(body)?.[1] ?? null;
-        }
+        const row = parseRowLine(body);
+        if (row === "malformed") malformed.push(body);
+        else if (row !== null) rows.push(row);
+        else engineCommit ??= ENGINE_COMMIT.exec(body)?.[1] ?? null;
     }
     return { rows, malformed, engineCommit };
 }

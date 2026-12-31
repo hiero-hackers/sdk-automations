@@ -7,11 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { writeFileSync } from "node:fs";
 import { configFor, useTempDir } from "@hiero-hackers/automation-testkit";
 import { keepCursor, readCursor } from "../../../src/shell/compose/action/cursor.ts";
-import {
-    parseActionEnvironment,
-    type ActionRun,
-} from "../../../src/shell/compose/action/inputs.ts";
 import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
+import { runFor } from "./runner.ts";
 import { scriptedGitHub } from "./scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
@@ -20,18 +17,6 @@ const temp = useTempDir("action-cursor-");
 afterEach(() => {
     vi.unstubAllGlobals();
 });
-
-function scheduledRun(): ActionRun {
-    const parsed = parseActionEnvironment({
-        GITHUB_REPOSITORY: "scrubbed-1/scrubbed-2",
-        GITHUB_EVENT_NAME: "schedule",
-        GITHUB_EVENT_PATH: "/tmp/event.json",
-        INPUT_TOKEN: "runner-token",
-        GITHUB_RUN_ID: "42",
-    });
-    if (!parsed.ok) throw new Error(parsed.errors.join("; "));
-    return parsed.run;
-}
 
 /** GitHub reporting a core limit of four, which the file, the list and item 12's two reads spend. */
 function limitedToFirstItem(): void {
@@ -49,7 +34,7 @@ async function sweepOnce(resumeAfter: number | null, stopShort = false): Promise
     scriptedGitHub({ now: () => START, config: () => configFor("inactivity") });
     if (stopShort) limitedToFirstItem();
     const store = runStore();
-    return await runAction(scheduledRun(), {
+    return await runAction(runFor({ event: "schedule" }), {
         payload: Buffer.from("{}"),
         store,
         clock: () => START,

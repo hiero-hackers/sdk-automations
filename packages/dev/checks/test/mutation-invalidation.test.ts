@@ -147,7 +147,7 @@ describe("mutation invalidation policy guarantees safe incremental reuse", () =>
             "design/architecture.md",
             "design/threat-model.md",
             "docs/installing.md",
-            "packages/dev/lab/protocols/6.4-adapter.md",
+            "packages/dev/lab/protocols/7.1-capture.md",
             "packages/dev/checks/README.md",
         ];
         expect(shouldForceMutation("core", docChanges, workspaceDeps)).toEqual({ force: false });

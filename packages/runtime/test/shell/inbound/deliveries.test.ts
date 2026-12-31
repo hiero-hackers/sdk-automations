@@ -22,7 +22,6 @@ import {
     toEngine,
     type Allowance,
     type ConfigSource,
-    type Effect,
     type EngineCapability,
     type RepositoryRef,
 } from "@hiero-hackers/automation-core";
@@ -33,6 +32,7 @@ import { createDeliveries, type Delivery } from "../../../src/shell/inbound/deli
 import { createItemDecider } from "../../../src/shell/decide/item.ts";
 import type { Applier } from "../../../src/shell/apply/apply.ts";
 import type { ExternalsForDelivery } from "../../../src/shell/decide/externals.ts";
+import { recordingApplier } from "../recording-applier.ts";
 import { stubbedExternals } from "../stubbed-externals.ts";
 import type { Log, ShellEvent } from "../../../src/shell/log.ts";
 import { spending, type Spending } from "../spending.ts";
@@ -400,22 +400,6 @@ describe("a read this lane's allowance refused", () => {
 describe("the two answers the box gives this lane", () => {
     const ACTIVE_CONFIG = CONFIG_TEXT.replace("mode: dry-run", "mode: active");
 
-    /** An applier that reports one outcome per approved effect. */
-    const applying: Applier = {
-        applyAll: (effects: readonly Effect[]) =>
-            Promise.resolve(
-                effects.map((effect) => ({
-                    effectId: effect.intent.idempotencyKey,
-                    capability: effect.intent.capability,
-                    operation: effect.intent.operation,
-                    item: effect.intent.item,
-                    outcome: "applied" as const,
-                    code: null,
-                    detail: null,
-                })),
-            ),
-    };
-
     function withConfig(text: string, applier?: Applier) {
         return laneWith({
             capabilities: [toEngine(triageQueue)],
@@ -440,7 +424,7 @@ describe("the two answers the box gives this lane", () => {
 
     /** A record kind is not added: what the applier made of the effects is a row. */
     it("stays a decision, and the applier's outcome is a row of its own", async () => {
-        await withConfig(ACTIVE_CONFIG, applying).decide(DELIVERY);
+        await withConfig(ACTIVE_CONFIG, recordingApplier().applier).decide(DELIVERY);
 
         expect(completions()).toEqual([{ deliveryId: GUID, kind: "decision" }]);
         expect(store.ledger.decisionsOn(REPOSITORY, ITEM)).toContainEqual(

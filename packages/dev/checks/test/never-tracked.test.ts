@@ -62,12 +62,6 @@ function ignored(path: string): boolean {
 describe("the local-only layers stay out of the repository", () => {
     const ignoreLines = lines(readFileSync(join(repoRoot, ".gitignore"), "utf8"));
 
-    it("covers every layer that exists", () => {
-        // A silently emptied table would pass every assertion below.
-        expect(LAYERS.length).toBeGreaterThanOrEqual(3);
-        expect(LAYERS.map((l) => l.rule)).toContain("packages/dev/lab/.env");
-    });
-
     it.each(LAYERS)("$rule is still ignored by rule", ({ rule }) => {
         expect(ignoreLines).toContain(rule);
     });

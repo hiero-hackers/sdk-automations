@@ -16,7 +16,6 @@ export interface Fact {
     readonly seq: number;
     readonly kind: FactKind;
     readonly at: string;
-    readonly revision: string;
     readonly capability: string;
     readonly repository: RepositoryRef;
     readonly item: ItemRef;

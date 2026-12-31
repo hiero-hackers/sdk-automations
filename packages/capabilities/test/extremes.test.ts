@@ -118,6 +118,16 @@ interface ConfigResultOf {
 const said = ({ errors }: ConfigResultOf): string[] =>
     errors.map((error) => `${String(error.path)} :: ${error.message}`);
 
+/** The two clocks a block that states neither resolves to, in hours; `settings.test.ts` pins their values. */
+const DEFAULT = readBlock({}).settings as unknown as {
+    readonly remindAfter: number;
+    readonly reap: { readonly after: number };
+};
+
+/** A reminder thirty days past the default release, in hours and as a file writes it. */
+const PAST_RELEASE = DEFAULT.reap.after + 30 * 24;
+const PAST_RELEASE_WRITTEN = `${String(PAST_RELEASE / 24)}d`;
+
 describe("the ladder at its limits", () => {
     /**
      * Both floors are judged on the level that CONSENTS, so every row that
@@ -184,30 +194,33 @@ describe("the ladder at its limits", () => {
     /**
      * The consequence of both floors living on the level that consents: a
      * reminder LONGER than the release clock the root offers is a file about
-     * reminders. Nothing here consents to reap, so the `60d` default is a
+     * reminders. Nothing here consents to reap, so the default release is a
      * number waiting for a taker rather than a promise to break, and the file
-     * means "remind at 30d, release never" — which is a thing to want.
+     * means "remind then, release never" — which is a thing to want.
      */
     it("a reminder past the default release parses while nothing consents to reap", () => {
-        const read = readBlock({ remindAfter: "90d" });
+        const read = readBlock({ remindAfter: PAST_RELEASE_WRITTEN });
         expect(said(read)).toEqual([]);
-        expect(read.settings).toMatchObject({ remindAfter: 90 * 24, reap: { after: 60 * 24 } });
+        expect(read.settings).toMatchObject({
+            remindAfter: PAST_RELEASE,
+            reap: { after: DEFAULT.reap.after },
+        });
     });
 
     /**
-     * The same file the moment a ladder says yes to that same default. `60d`
-     * is now a clock something will act on, and it would release nine days
+     * The same file the moment a ladder says yes to that same default. It
+     * is now a clock something will act on, and it would release thirty days
      * before the reminder it is meant to follow — so it is refused at the
      * LADDER's path, where the consent is, and not at the root that merely
      * offered the number.
      */
     it("the same default is refused the moment a ladder consents to it", () => {
         const read = readBlock({
-            remindAfter: "90d",
+            remindAfter: PAST_RELEASE_WRITTEN,
             issues: { enabled: true, reap: { enabled: true } },
         });
         expect(said(read)).toEqual([
-            `${ISSUES_REAP} :: ${ISSUES_REAP}: must be at least 1h above remindAfter (90d)`,
+            `${ISSUES_REAP} :: ${ISSUES_REAP}: must be at least 1h above remindAfter (${PAST_RELEASE_WRITTEN})`,
         ]);
         expect(read.errors.map((error) => error.code)).toEqual(["settingInvalid"]);
     });
@@ -404,8 +417,8 @@ describe("what a maintainer who wants no close can write", () => {
         expect(read.settings).toMatchObject({
             issues: {
                 enabled: true,
-                remindAfter: 30 * 24,
-                reap: { enabled: true, after: 60 * 24 },
+                remindAfter: DEFAULT.remindAfter,
+                reap: { enabled: true, after: DEFAULT.reap.after },
             },
         });
     });

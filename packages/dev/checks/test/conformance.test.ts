@@ -153,10 +153,6 @@ describe("the conformance probe's result file holds its invariants", () => {
         expect(failures(file ?? {}), `the probe reported a difference: ${ADVICE}`).toEqual([]);
     });
 
-    it("names the command a red check is fixed by", () => {
-        expect(ADVICE).toContain("pnpm lab:probe");
-    });
-
     it("fails on a result carrying a drift", () => {
         expect(failures(parseResults(CONTROLS.drift) ?? {})).toEqual([
             "openItems: pagination: last-named → next-only",

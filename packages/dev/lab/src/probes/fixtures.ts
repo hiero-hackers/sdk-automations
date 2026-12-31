@@ -14,7 +14,7 @@ export interface Fixture {
     readonly draft?: boolean;
 }
 
-/** Protocol 6.9's states, as `packages/dev/lab/protocols/6.9-sweep-and-check-reads.md` names them. */
+/** Protocol 6.9's states, as `packages/dev/lab/protocols/closed/6.9-sweep-and-check-reads.md` names them. */
 export const FIXTURES = {
     PR_DRAFT: { kind: "pullRequest", number: 186, state: "open", draft: true },
     PR_READY: { kind: "pullRequest", number: 180, state: "open", draft: false },

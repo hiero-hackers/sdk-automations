@@ -71,9 +71,8 @@ Each keeps the rules its shape carries, read off the imports (D212):
 
 | Lock | The rule it states | Enforced by |
 |---|---|---|
-| shell | `observe/standing.ts` alone names the fold's five states, and `decide/item.ts` alone calls the applier | `packages/dev/checks/test/shell-layering.test.ts` |
-| core | `intents/` never names `capability/`, so the check that an intent names the capability that returned it lives in `packages/core/src/engine/invoke.ts`, where intents are collected; nothing below the engine names `engine/` or `report/` | `packages/dev/checks/test/core-layering.test.ts` |
-| adapter | the client names neither the reads nor the writes, which is why the admission gate reads the confirmed shapes from `packages/runtime/src/adapter/client/endpoints.ts` and never from the writes; nothing inside names the barrel | `packages/dev/checks/test/adapter-layering.test.ts` |
+| core | `intents/` never names `capability/`, so the check that an intent names the capability that returned it lives in `packages/core/src/engine/invoke.ts`, where intents are collected; nothing below the engine names `engine/` or `report/` | `core-intents-name-no-capability`, `core-engine-named-by-engine-only` and `core-report-named-by-engine-only` in `.dependency-cruiser.cjs`, run by `packages/dev/checks/test/architecture.test.ts` |
+| adapter | the client names neither the reads nor the writes, which is why the admission gate reads the confirmed shapes from `packages/runtime/src/adapter/client/endpoints.ts` and never from the writes; nothing inside names the barrel | `adapter-client-names-no-reads-or-writes` and `adapter-names-no-own-barrel` in `.dependency-cruiser.cjs`, run by `packages/dev/checks/test/architecture.test.ts` |
 
 ## 2. One item is the unit of decision
 

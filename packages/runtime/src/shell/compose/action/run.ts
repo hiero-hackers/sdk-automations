@@ -130,7 +130,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
             : createApplier({ ledger: store.ledger, ...seams.writePath, clock });
     const recorded = recordedWarningsIn(store.ledger);
     /** One item's box. Its warning seam is asked only for a destructive act: the comments are read once, then the store answers. */
-    const boxFor = (item: ItemRef | null, revision: string): DecideItem => {
+    const boxFor = (item: ItemRef | null): DecideItem => {
         let read: Promise<number> | undefined;
         const warningFor = async (effectId: string): Promise<DestructiveWarning | null> => {
             if (item !== null) {
@@ -139,7 +139,6 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
                     reader: seams.reader,
                     repository: run.repository,
                     item,
-                    revision,
                 });
                 await read;
             }
@@ -164,7 +163,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         // The file and every stated `active` together, so no block outlives the lowered file.
         const lowered = !run.armWrites && anyCapabilityActive(config);
         if (lowered) modeLowered = true;
-        const decided = await boxFor(item, config.revision)(
+        const decided = await boxFor(item)(
             input,
             lowered ? loweredTo(config, "dry-run") : config,
             at,

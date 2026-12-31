@@ -14,13 +14,11 @@ import {
     type WorldComment,
     type WorldSeed,
 } from "@hiero-hackers/automation-testkit";
-import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.ts";
 import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
+import { sweeping } from "./hourly-sweeps.ts";
 import { pausedClock } from "./paused-clock.ts";
+import { runFor } from "./runner.ts";
 import { scriptedGitHub, UPDATED } from "./scripted-github.ts";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const REPOSITORY = "scrubbed-1/scrubbed-2";
 
 /** Reminders on issues and pull requests at thirty days; nothing is released. */
 const INACTIVITY = `schemaVersion: 2
@@ -50,20 +48,6 @@ mappings:
 
 const only = (name: string) => CAPABILITIES.filter((c) => c.declaration.name === name);
 
-function armedRun(eventName: string) {
-    const parsed = parseActionEnvironment({
-        GITHUB_REPOSITORY: REPOSITORY,
-        GITHUB_EVENT_NAME: eventName,
-        GITHUB_EVENT_PATH: "/tmp/event.json",
-        INPUT_TOKEN: "runner-token",
-        "INPUT_ARM-WRITES": "true",
-        GITHUB_RUN_ID: "42",
-        GITHUB_RUN_ATTEMPT: "1",
-    });
-    if (!parsed.ok) throw new Error(parsed.errors.join("; "));
-    return parsed.run;
-}
-
 /** Issue 12, assigned to its author when the route table's items were last updated. */
 const assigned = (more: Partial<WorldSeed> = {}): WorldSeed => ({
     number: 12,
@@ -81,34 +65,23 @@ const said = (id: number, body: string, login = "bob"): WorldComment => ({
     updated_at: UPDATED,
 });
 
-/** A world and the hourly inactivity sweep over it, run on whichever day after the assignment. */
-function sweeping(seeds: readonly WorldSeed[], script: Partial<GitHubScript> = {}) {
-    let at = new Date(UPDATED);
-    const { clock, restart } = pausedClock(() => at);
-    const world = createWorld({ now: clock, items: seeds });
-    const github = scriptedGitHub({ now: clock, config: () => INACTIVITY, world, ...script });
-
-    const sweepOn = async (day: number): Promise<RunOutcome> => {
-        at = new Date(new Date(UPDATED).getTime() + day * DAY_MS);
-        restart();
-        const store = runStore();
-        return await runAction(armedRun("schedule"), {
-            payload: Buffer.from("{}"),
-            store,
-            clock,
-            log: () => undefined,
-            capabilities: only("inactivity"),
-        });
-    };
+/** The hourly inactivity sweep over these items, and how many comments it has posted. */
+function inactivityOver(seeds: readonly WorldSeed[], script: Partial<GitHubScript> = {}) {
+    const sweeps = sweeping({
+        config: INACTIVITY,
+        seeds,
+        capabilities: only("inactivity"),
+        script,
+    });
     const posts = (): number =>
-        github.calls.filter(({ method, path }) => method === "POST" && path.endsWith("/comments"))
+        sweeps.calls.filter(({ method, path }) => method === "POST" && path.endsWith("/comments"))
             .length;
-    return { world, calls: github.calls, sweepOn, posts };
+    return { ...sweeps, posts };
 }
 
 /** The reminder issue 12 earns on day 40, as the sweep writes it into an empty thread. */
 async function reminderBody(): Promise<string> {
-    const { world, sweepOn } = sweeping([assigned()]);
+    const { world, sweepOn } = inactivityOver([assigned()]);
     await sweepOn(40);
     vi.unstubAllGlobals();
     return world.items.get(12)?.comments[0]?.body ?? "";
@@ -125,7 +98,7 @@ afterEach(() => {
 
 describe("a deleted account", () => {
     it("reminds on an issue whose author and commenter GitHub shows as its ghost", async () => {
-        const { world, sweepOn } = sweeping([
+        const { world, sweepOn } = inactivityOver([
             assigned({ author: "ghost", comments: [said(1, "any news?", "ghost")] }),
         ]);
 
@@ -145,7 +118,7 @@ describe("a deleted account", () => {
                 commits: [{ commit: { committer: { date: UPDATED } } }],
             },
         };
-        const { sweepOn } = sweeping([reviewed]);
+        const { sweepOn } = inactivityOver([reviewed]);
 
         expect(unreadIn(await sweepOn(40))).toBe(0);
     });
@@ -153,7 +126,7 @@ describe("a deleted account", () => {
 
 describe("a write GitHub will not take", () => {
     it("refuses a comment on a locked conversation and finishes the run", async () => {
-        const { world, sweepOn } = sweeping([assigned({ locked: true })]);
+        const { world, sweepOn } = inactivityOver([assigned({ locked: true })]);
 
         const outcome = await sweepOn(40);
 
@@ -163,7 +136,7 @@ describe("a write GitHub will not take", () => {
     });
 
     it("skips an issue transferred after the list named it", async () => {
-        const { world, sweepOn, posts } = sweeping([assigned()]);
+        const { world, sweepOn, posts } = inactivityOver([assigned()]);
         const scripted = globalThis.fetch;
         // The timeline is the first read of the item itself, after the open-item list.
         vi.stubGlobal("fetch", (input: string | URL, init: RequestInit) => {
@@ -179,7 +152,7 @@ describe("a write GitHub will not take", () => {
     });
 
     it("refuses its comment on an issue transferred just before the write", async () => {
-        const { world, sweepOn } = sweeping([assigned()]);
+        const { world, sweepOn } = inactivityOver([assigned()]);
         const scripted = globalThis.fetch;
         vi.stubGlobal("fetch", (input: string | URL, init: RequestInit) => {
             if (init.method === "POST") world.transfer(12);
@@ -199,7 +172,9 @@ describe("the comment thread it writes into", () => {
         const marker = (await reminderBody()).split("\n\n")[0] ?? "";
         const thread = Array.from({ length: 210 }, (_, at) => said(at + 1, "bump"));
         const stale = said(211, `${marker}\n\nolder words`, "github-actions[bot]");
-        const { world, sweepOn, posts } = sweeping([assigned({ comments: [...thread, stale] })]);
+        const { world, sweepOn, posts } = inactivityOver([
+            assigned({ comments: [...thread, stale] }),
+        ]);
 
         await sweepOn(40);
 
@@ -212,7 +187,7 @@ describe("the comment thread it writes into", () => {
 
     it("posts its own warning beside a human comment that copies its marker", async () => {
         const copied = said(1, await reminderBody());
-        const { world, sweepOn } = sweeping([assigned({ comments: [copied] })]);
+        const { world, sweepOn } = inactivityOver([assigned({ comments: [copied] })]);
 
         await sweepOn(40);
 
@@ -225,7 +200,7 @@ describe("the comment thread it writes into", () => {
 describe("a reply that never arrives", () => {
     it("does not post again after the gateway lost the reply to a comment that landed", async () => {
         let losing = true;
-        const { world, sweepOn, posts } = sweeping([assigned()], {
+        const { world, sweepOn, posts } = inactivityOver([assigned()], {
             losesWriteReply: () => losing,
         });
 
@@ -239,9 +214,12 @@ describe("a reply that never arrives", () => {
 
     it("finishes a sweep a secondary limit stops, and the next one posts the rest once each", async () => {
         let limited = false;
-        const { world, calls, sweepOn, posts } = sweeping([assigned(), assigned({ number: 13 })], {
-            secondaryLimited: () => limited,
-        });
+        const { world, calls, sweepOn, posts } = inactivityOver(
+            [assigned(), assigned({ number: 13 })],
+            {
+                secondaryLimited: () => limited,
+            },
+        );
         const scripted = globalThis.fetch;
         vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit) => {
             const reply = await scripted(input, init);
@@ -274,7 +252,7 @@ describe("a label name GitHub holds its own way", () => {
         });
         scriptedGitHub({ now: clock, config: () => triageMappedTo(label), world });
         const store = runStore();
-        const outcome = await runAction(armedRun("issues"), {
+        const outcome = await runAction(runFor({ event: "issues", armed: true }), {
             payload: delivery.bytes(),
             store,
             clock,

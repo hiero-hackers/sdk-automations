@@ -6,8 +6,8 @@
 
 import type { RepositoryConfig } from "@hiero-hackers/automation-core";
 import { describe, expect, it } from "vitest";
-import { renderManagedBody, type Call } from "../../src/shell/effects.ts";
-import { operationOf, planFor } from "../../src/shell/apply/operations/index.ts";
+import { renderManagedBody } from "../../src/shell/effects.ts";
+import { planFor } from "../../src/shell/apply/operations/index.ts";
 import {
     commentEffect,
     configFor,
@@ -92,7 +92,7 @@ describe("planning a label move", () => {
         });
     });
 
-    it("is one call when the item held no position to displace", () => {
+    it("defines and adds, removing nothing, when the item held no position to displace", () => {
         const plan = planFor(labelEffect({ meaning: "ready" }), config);
 
         expect(plan).toEqual({
@@ -101,7 +101,7 @@ describe("planning a label move", () => {
         });
     });
 
-    it("is one call when the claimed position is the one being moved to", () => {
+    it("defines and adds, removing nothing, when the claimed position is the one moved to", () => {
         const plan = planFor(labelEffect({ meaning: "ready", displacing: "ready" }), config);
 
         expect(plan).toEqual({
@@ -225,7 +225,7 @@ describe("planning the assignee pair", () => {
 });
 
 describe("planning the clock's two acts", () => {
-    /** Both plan mechanically; both are refused at the send, not here. */
+    /** The act with no grace, so no notice: the harness's own release and close carry one. */
     const asOperation = (operation: string, desired: unknown) => {
         const effect = labelEffect();
         return {
@@ -250,33 +250,12 @@ describe("planning the clock's two acts", () => {
         });
     });
 
-    /**
-     * The two moderation verbs plan the same way and are refused at the send,
-     * because `PUT`/`DELETE /issues/{n}/lock` are not rows of the endpoint
-     * matrix. Two operations rather than one with a flag: a row should name
-     * the direction it went.
-     */
+    /** Two operations rather than one with a flag: a row should name the direction it went. */
     it.each([["lockIssue"], ["unlockIssue"]])("plans a %s as one call", (operation) => {
         expect(planFor(asOperation(operation, {}), config)).toEqual({
             ok: true,
             calls: [{ verb: operation }],
         });
-    });
-});
-
-describe("the operation a call belongs to", () => {
-    it.each([
-        [{ verb: "postComment", kind: "summary", body: "b" }, "postManagedComment"],
-        [{ verb: "addLabel", label: "l" }, "applyMappedLabel"],
-        [{ verb: "removeLabel", label: "l" }, "applyMappedLabel"],
-        [{ verb: "assign", login: "sophie" }, "assign"],
-        [{ verb: "unassign", login: "sophie" }, "unassign"],
-        [{ verb: "releaseAssignment", login: "sophie" }, "releaseAssignment"],
-        [{ verb: "closePullRequest" }, "closePullRequest"],
-        [{ verb: "lockIssue" }, "lockIssue"],
-        [{ verb: "unlockIssue" }, "unlockIssue"],
-    ] as [Call, string][])("reads %o as %s", (call, operation) => {
-        expect(operationOf(call)).toBe(operation);
     });
 });
 
@@ -310,12 +289,5 @@ describe("planning a graced act", () => {
             code: "identityMissing",
             detail: "the approved act carries no managed-comment identity to post its outcome notice under",
         });
-    });
-
-    it("plans the notice as an ordinary comment call", () => {
-        const plan = planFor(releaseEffect(), config);
-        const notice = plan.ok ? plan.calls[1]! : null;
-
-        expect(operationOf(notice!)).toBe("postManagedComment");
     });
 });

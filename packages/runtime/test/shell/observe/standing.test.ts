@@ -12,7 +12,6 @@ const fact = (over: Partial<Fact> = {}): Fact => ({
     seq: 1,
     kind: "sent",
     at: AT,
-    revision: "revision-1",
     capability: "triageQueue",
     repository: { owner: "o", repo: "r" },
     item: { kind: "issue", number: 40 },

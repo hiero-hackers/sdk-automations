@@ -4,14 +4,11 @@
  * live verdicts are tested.
  */
 
-import type { ItemRef } from "@hiero-hackers/automation-core";
+import type { ItemRef, RowLine } from "@hiero-hackers/automation-core";
 import type { Row } from "./cases.ts";
 
 /** One decision row as the Action printed it to the log. */
-export interface LogRow extends Row {
-    readonly item: ItemRef;
-    readonly detail: string | null;
-}
+export type LogRow = RowLine;
 
 /** One event on an item's timeline, as GitHub lists it. */
 export interface TimelineEvent {

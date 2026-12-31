@@ -3,9 +3,9 @@
  * rows all point at something that exists. A reference that points at nothing
  * breaks nothing and warns nobody, so only a test can see the rot.
  *
- * The corpus is every document EXCEPT the register (`referenceDocuments`): a
- * row is never edited and names the tree as it was on the day it was taken.
- * One invariant per file (D89).
+ * The corpus is every document EXCEPT history (`referenceDocuments`): a
+ * register row and a closed protocol are never edited and name the tree as it
+ * was on the day they were taken. One invariant per file (D89).
  *
  * A document path is checked in one more corpus: `src/` and `test/`. Moving a
  * design page into its folder left an operator-facing error string and a
@@ -16,7 +16,15 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REGISTER, referenceDocuments, repoRoot, sourceFiles } from "./repository.ts";
+import {
+    CLOSED_PROTOCOLS,
+    isHistory,
+    REGISTER,
+    referenceDocuments,
+    repoRoot,
+    repositoryFiles,
+    sourceFiles,
+} from "./repository.ts";
 
 describe("documents cite files that exist", () => {
     const docs = referenceDocuments();
@@ -32,35 +40,42 @@ describe("documents cite files that exist", () => {
     // path; `docs/examples/…` still matches here.
     const DOC_PATH = /\b((?:design|docs|packages)\/[A-Za-z0-9._/-]+\.(?:md|yml))\b/g;
 
+    const onDisk = (path: string): boolean => existsSync(join(repoRoot, path));
+
+    /** The paths a pattern finds in a text that the tree does not hold; the tree is the disk unless one is given. */
+    const danglingIn = (text: string, pattern: RegExp, held = onDisk): string[] =>
+        [...text.matchAll(pattern)].map((match) => match[1]!).filter((cited) => !held(cited));
+
     it("finds documents and citations to check", () => {
         expect(docs.length).toBeGreaterThan(5);
         const total = docs.reduce((n, d) => n + [...d.text.matchAll(PATH)].length, 0);
         expect(total).toBeGreaterThan(20);
     });
 
+    it("reads every document but the register and the closed protocols", () => {
+        const read = new Set(docs.map(({ doc }) => doc));
+        const markdown = repositoryFiles().filter((path) => path.endsWith(".md"));
+        const left = markdown.filter((path) => !read.has(path));
+
+        expect(left).toContain(REGISTER);
+        expect(left.filter((path) => path.startsWith(CLOSED_PROTOCOLS)).length).toBeGreaterThan(0);
+        expect(left.filter((path) => !isHistory(path))).toEqual([]);
+        expect(isHistory("packages/dev/lab/protocols/9.1-action-conformance.md")).toBe(false);
+        expect(isHistory(`${CLOSED_PROTOCOLS.slice(0, -1)}-later.md`)).toBe(false);
+        expect(isHistory(`packages/${REGISTER}`)).toBe(false);
+    });
+
     it("every cited source path resolves to a real file", () => {
-        const dangling: string[] = [];
-        for (const { doc, text } of docs) {
-            for (const match of text.matchAll(PATH)) {
-                const cited = match[1]!;
-                if (!existsSync(join(repoRoot, cited))) {
-                    dangling.push(`${doc} -> ${cited}`);
-                }
-            }
-        }
+        const dangling = docs.flatMap(({ doc, text }) =>
+            danglingIn(text, PATH).map((cited) => `${doc} -> ${cited}`),
+        );
         expect(dangling).toEqual([]);
     });
 
     it("every cited document path resolves to a real file", () => {
-        const dangling: string[] = [];
-        for (const { doc, text } of docs) {
-            for (const match of text.matchAll(DOC_PATH)) {
-                const cited = match[1]!;
-                if (!existsSync(join(repoRoot, cited))) {
-                    dangling.push(`${doc} -> ${cited}`);
-                }
-            }
-        }
+        const dangling = docs.flatMap(({ doc, text }) =>
+            danglingIn(text, DOC_PATH).map((cited) => `${doc} -> ${cited}`),
+        );
         expect([...new Set(dangling)]).toEqual([]);
     });
 
@@ -78,14 +93,12 @@ describe("documents cite files that exist", () => {
     }));
 
     it("every document path named in source resolves to a real file", () => {
-        const cited = sources.flatMap(({ file, text }) =>
-            [...text.matchAll(DOC_PATH)].map((match) => ({ file, path: match[1]! })),
-        );
+        const cited = sources.flatMap(({ text }) => [...text.matchAll(DOC_PATH)]);
         // A corpus that matched nothing would pass this check forever.
         expect(cited.length).toBeGreaterThan(20);
-        const dangling = cited
-            .filter(({ path }) => !existsSync(join(repoRoot, path)))
-            .map(({ file, path }) => `${file} -> ${path}`);
+        const dangling = sources.flatMap(({ file, text }) =>
+            danglingIn(text, DOC_PATH).map((path) => `${file} -> ${path}`),
+        );
         expect([...new Set(dangling)]).toEqual([]);
     });
 
@@ -104,10 +117,15 @@ describe("documents cite files that exist", () => {
             "packages/core/src/nonexistent.ts",
         ]);
         expect([...fake.matchAll(DOC_PATH)].map((m) => m[1])).toEqual([goneDesign]);
-        expect(existsSync(join(repoRoot, "packages/core/src/nonexistent.ts"))).toBe(false);
-        expect(existsSync(join(repoRoot, goneDesign))).toBe(false);
-        expect(existsSync(join(repoRoot, "packages/core/src/index.ts"))).toBe(true);
-        expect(existsSync(join(repoRoot, "design/findings/services.md"))).toBe(true);
+        expect(danglingIn(fake, PATH)).toEqual(["packages/core/src/nonexistent.ts"]);
+        expect(danglingIn(fake, DOC_PATH)).toEqual([goneDesign]);
+
+        // The other direction on a tree built here, so no real page has to stay.
+        const keptDesign = ["design", "kept.md"].join("/");
+        const tree = new Set(["packages/core/src/index.ts", keptDesign]);
+        const kept = `see \`packages/core/src/index.ts\`, \`${keptDesign}\` and \`${goneDesign}\``;
+        expect(danglingIn(kept, PATH, (path) => tree.has(path))).toEqual([]);
+        expect(danglingIn(kept, DOC_PATH, (path) => tree.has(path))).toEqual([goneDesign]);
 
         // The diary's pair, as source rather than prose: an operator-facing
         // string and a `describe` title, both naming a page that is not there.
@@ -117,7 +135,7 @@ describe("documents cite files that exist", () => {
         ].join("\n");
         const named = [...module.matchAll(DOC_PATH)].map((m) => m[1]!);
         expect(named).toEqual([goneDoc, goneDesign]);
-        expect(named.filter((path) => existsSync(join(repoRoot, path)))).toEqual([]);
+        expect(danglingIn(module, DOC_PATH)).toEqual([goneDoc, goneDesign]);
     });
 
     it("still matches a package's old home after a move", () => {

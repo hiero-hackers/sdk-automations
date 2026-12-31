@@ -255,8 +255,10 @@ describe("docs/capabilities.md", () => {
     it("reaches the bottom of the deepest spec, with the value each key resolves to", () => {
         const [tree] = renderSettingsTrees();
         const markdown = tree?.markdown ?? "";
+        const release = /^  after: (\S+) # default —/m.exec(markdown)?.[1];
+        expect(release).toBeDefined();
         expect(markdown).toContain("    needsRevision: # off until enabled —");
-        expect(markdown).toContain("        after: 60d # inherited from the level above —");
+        expect(markdown).toContain(`        after: ${release!} # inherited from the level above —`);
         expect(markdown).not.toMatch(/: # inherited/);
     });
 

@@ -1,10 +1,10 @@
 /**
- * The workspace dependency graph follows the layer policy. The graph is
- * written down twice: manifests are read here, source imports by
- * dependency-cruiser against `.dependency-cruiser.cjs`, for which this file is
- * the enforcement gate. A forbidden edge breaks no build and a rule that
- * stopped firing looks identical to a clean tree, so the real tree and a
- * fixture tree of deliberate violations are both cruised.
+ * The workspace dependency graph follows the layer policy, between packages
+ * and inside core and the adapter (D212). Manifests are read here, source
+ * imports by dependency-cruiser against `.dependency-cruiser.cjs`, for which
+ * this file is the enforcement gate. A rule that stopped firing looks identical
+ * to a clean tree, so the real tree and a fixture tree of deliberate violations
+ * are both cruised.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -389,6 +389,15 @@ const cruiseRoots = workspacePackages()
 
 const FIXTURES = "test/fixtures/architecture";
 
+/** The rules that hold inside one package: the directions core's and the adapter's directories keep. */
+const DIRECTORY_RULES = new Set([
+    "adapter-client-names-no-reads-or-writes",
+    "adapter-names-no-own-barrel",
+    "core-engine-named-by-engine-only",
+    "core-intents-name-no-capability",
+    "core-report-named-by-engine-only",
+]);
+
 describe("source imports follow the layer policy, checked by dependency-cruiser", () => {
     // Cruising every workspace root outlasts the 5s default while the other
     // packages' suites run in parallel under `pnpm -r test`.
@@ -410,11 +419,16 @@ describe("source imports follow the layer policy, checked by dependency-cruiser"
             ),
         );
         expect([...fired].sort()).toEqual([
+            "adapter-client-names-no-reads-or-writes",
             "adapter-imported-at-shell-main-only",
             "adapter-imports-core-only",
+            "adapter-names-no-own-barrel",
             "capabilities-enter-by-the-author-door",
             "core-and-capabilities-stay-pure",
+            "core-engine-named-by-engine-only",
             "core-imports-no-internal-package",
+            "core-intents-name-no-capability",
+            "core-report-named-by-engine-only",
             "harness-is-test-only",
             "no-circular",
             "no-import-past-the-barrel",
@@ -446,6 +460,31 @@ describe("source imports follow the layer policy, checked by dependency-cruiser"
                 "adapter-imported-at-shell-main-only: packages/runtime/test/shell/inbound/uses-adapter.ts -> packages/runtime/test/adapter/harness.ts",
             ].sort(),
         );
+    });
+
+    /**
+     * The exact list is both controls at once. Each planted climb is present, a
+     * type-only one and a deeper one included; what the engine, the root barrel,
+     * the report's own files and a directory's siblings name is absent.
+     */
+    it("reports each climb inside core and the adapter, and nothing they may name", async () => {
+        const fixtureRoot = join(repoRoot, "packages/dev/checks", FIXTURES);
+        const violations = await cruiseViolations(["packages"], fixtureRoot);
+        const core = "packages/core/src";
+        const adapter = "packages/runtime/src/adapter";
+        expect(
+            violations.filter((message) => DIRECTORY_RULES.has(message.split(":")[0]!)).sort(),
+        ).toEqual([
+            `adapter-client-names-no-reads-or-writes: ${adapter}/client/names-reads-as-type.ts -> ${adapter}/reads/facts.ts`,
+            `adapter-client-names-no-reads-or-writes: ${adapter}/client/names-writes.ts -> ${adapter}/writes/requests.ts`,
+            `adapter-names-no-own-barrel: ${adapter}/client/scratch/names-barrel.ts -> ${adapter}/index.ts`,
+            `adapter-names-no-own-barrel: ${adapter}/reads/names-barrel-as-type.ts -> ${adapter}/index.ts`,
+            `core-engine-named-by-engine-only: ${core}/capability/names-engine.ts -> ${core}/engine/decide.ts`,
+            `core-engine-named-by-engine-only: ${core}/report/names-engine.ts -> ${core}/engine/invoke.ts`,
+            `core-intents-name-no-capability: ${core}/intents/names-capability-as-type.ts -> ${core}/capability/declaration.ts`,
+            `core-intents-name-no-capability: ${core}/intents/operations/names-capability.ts -> ${core}/capability/declaration.ts`,
+            `core-report-named-by-engine-only: ${core}/intents/names-report.ts -> ${core}/report/finding.ts`,
+        ]);
     });
 
     it("keeps the fixture tree out of the real cruise", async () => {

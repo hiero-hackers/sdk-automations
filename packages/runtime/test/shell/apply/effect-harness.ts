@@ -65,7 +65,7 @@ export const MERGE_LABEL = "status: ready to merge";
  * so a `disabled` document that also turned the capability off would refuse
  * under `capabilityDisabled` and never exercise the mode rule at all.
  */
-export function configFor(mode: RepositoryMode = "active", revision = "rev-1"): RepositoryConfig {
+export function configFor(mode: RepositoryMode = "active"): RepositoryConfig {
     const result = parseConfigDocument(
         `schemaVersion: 2
 mode: ${mode}
@@ -80,7 +80,7 @@ mappings:
     needsReview: "${REVIEW_LABEL}"
     readyToMerge: "${MERGE_LABEL}"
 `,
-        { revision, knownCapabilities: [triageQueueDeclaration] },
+        { revision: "rev-1", knownCapabilities: [triageQueueDeclaration] },
     );
     expect(result.ok, "the harness configuration parses").toBe(true);
     if (!result.ok) throw new Error("unreachable: asserted above");
@@ -244,7 +244,7 @@ export const ACT_EFFECT_ID = deriveIdempotencyKey({
 });
 
 /** The graced act itself: two calls, the release and then its notice. */
-export function releaseEffect(): Effect {
+export function releaseEffect(activityAt: Date | null = null): Effect {
     const intent: Intent<"releaseAssignment"> = {
         capability: "triageQueue",
         repository: REPOSITORY,
@@ -255,7 +255,7 @@ export function releaseEffect(): Effect {
         cause: CAUSE,
         explanation: EXPLANATION,
         idempotencyKey: ACT_EFFECT_ID,
-        grace: GRACE,
+        grace: { ...GRACE, activityAt },
     };
     return {
         intent,
@@ -441,6 +441,8 @@ export interface Faults {
     assigneeReadFails: boolean;
     /** Every presence question answers this instead of consulting the world. */
     presence: Presence | null;
+    /** Every presence question answers `unknown` once a write is sent: the read-back alone. */
+    presenceUnknownAfterSend: boolean;
 }
 
 export interface FakeGitHub {
@@ -495,6 +497,7 @@ export function fakeGitHub(initial: Partial<FakeWorld> = {}): FakeGitHub {
         commentReadFails: false,
         assigneeReadFails: false,
         presence: null,
+        presenceUnknownAfterSend: false,
     };
     let nextCommentId = 1;
 
@@ -513,6 +516,7 @@ export function fakeGitHub(initial: Partial<FakeWorld> = {}): FakeGitHub {
         }
         if (faults.crashOn === verb) throw new Error(`crash after ${verb}`);
         if (faults.itemReadFailsAfterSend) faults.itemReadFails = true;
+        if (faults.presenceUnknownAfterSend) faults.presence = "unknown";
         return answer;
     };
 

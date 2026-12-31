@@ -7,18 +7,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
 import {
-    CONFIGS,
     capture,
     createWorld,
     type World,
     type WorldSeed,
 } from "@hiero-hackers/automation-testkit";
-import {
-    parseActionEnvironment,
-    type ActionRun,
-} from "../../../src/shell/compose/action/inputs.ts";
 import { runAction, runStore } from "../../../src/shell/compose/action/run.ts";
+import { configOf } from "./block-modes.ts";
+import { DAY_MS, sweeping } from "./hourly-sweeps.ts";
 import { pausedClock } from "./paused-clock.ts";
+import { runFor } from "./runner.ts";
 import { scriptedGitHub, UPDATED } from "./scripted-github.ts";
 
 const START = new Date("2026-09-15T10:00:00.000Z");
@@ -94,8 +92,6 @@ function delivered(
     };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 const SCENARIOS: readonly Scenario[] = [
     delivered("triageQueue", "issues.opened.json", { intents: 2, changes: 2 }),
     delivered("prDashboard", "pull_request.opened.json", { intents: 1, changes: 1 }),
@@ -123,37 +119,6 @@ const SCENARIOS: readonly Scenario[] = [
         changes: 1,
     },
 ];
-
-/** One capability's block alone, stating `block` as its own mode, or inheriting when null. */
-const configOf = (capability: string, file: Mode, block: Mode | null): string => `schemaVersion: 2
-mode: ${file}
-capabilities:
-${(CONFIGS[capability] ?? "").replace(
-    /^( {2}\w+:\n)/,
-    block === null ? "$1" : `$1    mode: ${block}\n`,
-)}mappings:
-  labels:
-    awaitingTriage: "status: triage"
-  commands:
-    assign: /assign
-    unassign: /unassign
-    working: /working
-`;
-
-function runFor(event: string, armed: boolean, repository: string): ActionRun {
-    const parsed = parseActionEnvironment({
-        GITHUB_REPOSITORY: repository,
-        GITHUB_EVENT_NAME: event,
-        GITHUB_EVENT_PATH: "/tmp/event.json",
-        INPUT_TOKEN: "runner-token",
-        "INPUT_ARM-WRITES": armed ? "true" : "false",
-        GITHUB_RUN_ID: "42",
-        GITHUB_RUN_ATTEMPT: "1",
-        GITHUB_SERVER_URL: "https://github.com",
-    });
-    if (!parsed.ok) throw new Error(parsed.errors.join("; "));
-    return parsed.run;
-}
 
 interface Cell {
     readonly lowered: boolean;
@@ -191,11 +156,12 @@ async function cell(
     const world = createWorld({ now: clock, items: scenario.seeds });
     scriptedGitHub({
         now: clock,
-        config: () => configOf(scenario.capability, file, block),
+        config: () => configOf(file, { [scenario.capability]: block }),
         world,
     });
     const store = runStore();
-    const outcome = await runAction(runFor(scenario.event, armed, scenario.repository), {
+    const run = runFor({ event: scenario.event, armed, repository: scenario.repository });
+    const outcome = await runAction(run, {
         payload: scenario.payload(),
         store,
         clock,
@@ -223,20 +189,6 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe("the truth table", () => {
-    it("lets a block lower the file's mode, and rejects one that raises it", () => {
-        expect(statedMode("active", "dry-run")).toBe("dry-run");
-        expect(statedMode("dry-run", "active")).toBe("rejected");
-        expect(statedMode("observe", null)).toBe("observe");
-    });
-
-    it("decides an unarmed active capability as dry-run and nothing else", () => {
-        expect(decidedMode("active", null, false)).toBe("dry-run");
-        expect(decidedMode("active", null, true)).toBe("active");
-        expect(decidedMode("observe", null, true)).toBe("observe");
-    });
-});
-
 describe.each(SCENARIOS.map((scenario) => [scenario.capability, scenario] as const))(
     "%s writes exactly when its mode says so",
     (_name, scenario) => {
@@ -256,12 +208,15 @@ describe.each(SCENARIOS.map((scenario) => [scenario.capability, scenario] as con
 );
 
 describe("inactivity warns, waits out the grace, then releases, one sweep at a time", () => {
-    /** The issue ladder with its release consented: remind at 30 days, release at 60. */
+    /** The issue ladder with its release consented, on clocks the file states: remind at 30 days, release at 60. */
     const REAPING = `schemaVersion: 2
 mode: active
 capabilities:
   inactivity:
     enabled: true
+    remindAfter: 30d
+    reap:
+      after: 60d
     issues:
       enabled: true
       reap:
@@ -273,11 +228,10 @@ mappings:
     const inactivity = CAPABILITIES.filter((c) => c.declaration.name === "inactivity");
 
     it("releases only after the warning it posted has stood for the whole grace", async () => {
-        let at = START;
-        const { clock, restart } = pausedClock(() => at);
-        const world = createWorld({
-            now: clock,
-            items: [
+        const sweeps = sweeping({
+            config: REAPING,
+            capabilities: inactivity,
+            seeds: [
                 { number: 12, author: "ada", assignees: ["ada"], assignedAt: UPDATED },
                 {
                     number: 34,
@@ -288,22 +242,9 @@ mappings:
                 },
             ],
         });
-        scriptedGitHub({ now: clock, config: () => REAPING, world });
-        const issue = world.items.get(12);
-
-        /** One hourly sweep at `day` days after the assignment, the way the Action runs it. */
+        const issue = sweeps.world.items.get(12);
         const sweepOn = async (day: number): Promise<void> => {
-            at = new Date(new Date(UPDATED).getTime() + day * DAY_MS);
-            restart();
-            const store = runStore();
-            const outcome = await runAction(runFor("schedule", true, "scrubbed-1/scrubbed-2"), {
-                payload: Buffer.from("{}"),
-                store,
-                clock,
-                log: () => undefined,
-                capabilities: inactivity,
-            });
-            expect(outcome.exitCode).toBe(0);
+            expect((await sweeps.sweepOn(day)).exitCode).toBe(0);
         };
 
         await sweepOn(29);
@@ -327,7 +268,7 @@ mappings:
     });
 });
 
-describe("prDashboard rechecks on a later sweep, under one store", () => {
+describe("prDashboard rechecks on a later sweep", () => {
     const CHECKING = `schemaVersion: 2
 mode: active
 since: 2026-09-01
@@ -340,14 +281,13 @@ capabilities:
 `;
     const prDashboard = CAPABILITIES.filter((c) => c.declaration.name === "prDashboard");
 
-    /** Each sweep is its own effect (D65): the touch dates coverage and is not in the key (D255). */
     it("rewrites the merge row when the base moves between two sweeps", async () => {
-        let at = START;
-        const { clock, restart } = pausedClock(() => at);
         const shown: Record<string, unknown> = { mergeable: true };
-        const world = createWorld({
-            now: clock,
-            items: [
+        const sweeps = sweeping({
+            config: CHECKING,
+            capabilities: prDashboard,
+            from: START,
+            seeds: [
                 {
                     number: 34,
                     pullRequest: true,
@@ -368,21 +308,10 @@ capabilities:
                 },
             ],
         });
-        scriptedGitHub({ now: clock, config: () => CHECKING, world });
-        const comments = world.items.get(34)?.comments ?? [];
-        const store = runStore();
-
+        const comments = sweeps.world.items.get(34)?.comments ?? [];
         const sweepAfter = async (hours: number): Promise<void> => {
-            at = new Date(START.getTime() + hours * 60 * 60 * 1000);
-            restart();
-            const outcome = await runAction(runFor("schedule", true, "scrubbed-1/scrubbed-2"), {
-                payload: Buffer.from("{}"),
-                store,
-                clock,
-                log: () => undefined,
-                capabilities: prDashboard,
-            });
-            expect(outcome.exitCode).toBe(0);
+            const at = new Date(START.getTime() + hours * 60 * 60 * 1000);
+            expect((await sweeps.sweepAt(at)).exitCode).toBe(0);
         };
 
         await sweepAfter(0);

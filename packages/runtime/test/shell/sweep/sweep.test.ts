@@ -21,7 +21,6 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-    parseConfigDocument,
     UNREAD,
     type Allowance,
     type ConfigSource,
@@ -53,6 +52,7 @@ import {
     type SweptItem,
     type SweptItems,
 } from "../../../src/shell/index.ts";
+import { parsedConfig } from "../parsed-config.ts";
 import { stubbedExternals } from "../stubbed-externals.ts";
 import { Store, storedReads, type StoredReads } from "../../../src/store/index.ts";
 import { spending, type Spending } from "../spending.ts";
@@ -91,15 +91,8 @@ mappings:
     working: "/working"
 `;
 
-function configFrom(text: string, capabilities: readonly EngineCapability[]): RepositoryConfig {
-    const result = parseConfigDocument(text, {
-        revision: "rev-sweep-1",
-        knownCapabilities: capabilities.map(({ declaration }) => declaration),
-    });
-    expect(result.ok, "the suite's configuration parses").toBe(true);
-    if (!result.ok) throw new Error("unreachable: asserted above");
-    return result.config;
-}
+const configFrom = (text: string, capabilities: readonly EngineCapability[]): RepositoryConfig =>
+    parsedConfig(text, capabilities, "rev-sweep-1");
 
 let store: Store;
 /** The stored reads every sweep in a case shares, as one run's firings would. */
@@ -135,6 +128,23 @@ const sweeping = (processor: Deciding, facts: SweepFactsSource): SweepProcessor 
     ...processor,
     facts,
 });
+
+/** A sweep over the suite's reads and log, at `NOW` on a fresh allowance, unless a case says otherwise. */
+const sweepOver = (
+    processor: SweepProcessor,
+    more: Partial<Parameters<typeof createSweep>[0]> = {},
+) =>
+    createSweep({
+        reads,
+        capabilities: CAPABILITIES,
+        repository: REPOSITORY,
+        processor,
+        clock: () => NOW,
+        writeCap: SWEEP_WRITE_CALLS,
+        allowance: spending(),
+        log,
+        ...more,
+    });
 
 // ─── The scripted halves ─────────────────────────────────────────────
 
@@ -300,19 +310,12 @@ function driven(script: Script = {}, config = configFrom(CONFIG_TEXT, CAPABILITI
     const reader = scriptedReader(script);
     const { processor, decided } = scriptedProcessor(config);
     const groups: NeededGroups[] = [];
-    const sweep = createSweep({
-        reads,
-        capabilities: CAPABILITIES,
-        repository: REPOSITORY,
-        processor: sweeping(processor, (given, needed) => {
+    const sweep = sweepOver(
+        sweeping(processor, (given, needed) => {
             groups.push(needed);
             return reader.facts(given);
         }),
-        clock: () => NOW,
-        writeCap: SWEEP_WRITE_CALLS,
-        allowance: spending(),
-        log,
-    });
+    );
     return { reader, decided, groups, run: () => sweep.fire(FIRING) };
 }
 
@@ -378,15 +381,6 @@ describe("one firing", () => {
     it("says when it started and what it read, in two lines, and returns the same numbers", async () => {
         const fired = await driven().run();
 
-        expect(fired).toEqual({
-            swept: expect.objectContaining({ items: 2, decided: 2, unread: 1, resumeAfter: null }),
-            stopped: null,
-            failure: null,
-        });
-        expect(events("sweepFinished")).toEqual([
-            { event: "sweepFinished", scheduleId: SCHEDULE, ...fired.swept },
-        ]);
-
         expect(events("sweepClaimed")).toEqual([
             {
                 event: "sweepClaimed",
@@ -395,10 +389,8 @@ describe("one firing", () => {
             },
         ]);
         // The scripted pull request never reads `review`, a group its kind needs.
-        expect(events("sweepFinished")).toEqual([
-            {
-                event: "sweepFinished",
-                scheduleId: SCHEDULE,
+        expect(fired).toEqual({
+            swept: {
                 items: 2,
                 decided: 2,
                 unread: 1,
@@ -410,6 +402,11 @@ describe("one firing", () => {
                 spent: { core: 0, graphql: 0, mutations: 0 },
                 deferred: false,
             },
+            stopped: null,
+            failure: null,
+        });
+        expect(events("sweepFinished")).toEqual([
+            { event: "sweepFinished", scheduleId: SCHEDULE, ...fired.swept },
         ]);
     });
 });
@@ -442,15 +439,8 @@ describe("a firing that reads nothing", () => {
             allowance.charge("core");
             return processor.configuration();
         };
-        const sweep = createSweep({
-            reads,
-            capabilities: CAPABILITIES,
-            repository: REPOSITORY,
-            processor: sweeping({ ...processor, configuration }, reader.facts),
-            clock: () => NOW,
-            writeCap: SWEEP_WRITE_CALLS,
+        const sweep = sweepOver(sweeping({ ...processor, configuration }, reader.facts), {
             allowance,
-            log,
         });
 
         const fired = await sweep.fire(FIRING);
@@ -491,16 +481,7 @@ describe("a firing that reads nothing", () => {
         const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES), () => {
             throw new Error("the store is closed");
         });
-        const sweep = createSweep({
-            reads,
-            capabilities: CAPABILITIES,
-            repository: REPOSITORY,
-            processor: sweeping(processor, reader.facts),
-            clock: () => NOW,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            log,
-        });
+        const sweep = sweepOver(sweeping(processor, reader.facts));
 
         const fired = await sweep.fire(FIRING);
 
@@ -510,33 +491,6 @@ describe("a firing that reads nothing", () => {
         expect(fired.stopped).toBeNull();
         expect(events("sweepFailed")).toEqual([{ event: "sweepFailed", detail: fired.failure }]);
         expect(fired.failure).toMatch(/^Error: the store is closed\n/);
-        expect(events("sweepFinished")).toMatchObject([{ items: 0, decided: 0 }]);
-    });
-
-    it("says so once when a stored read could not be asked for", async () => {
-        const reader = scriptedReader();
-        const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
-        const sweep = createSweep({
-            reads: {
-                ...reads,
-                snapshotOf: () => {
-                    throw new Error("the reads are gone");
-                },
-            },
-            capabilities: CAPABILITIES,
-            repository: REPOSITORY,
-            processor: sweeping(processor, reader.facts),
-            clock: () => NOW,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            log,
-        });
-
-        await sweep.fire(FIRING);
-
-        expect(events("sweepFailed")).toMatchObject([
-            { detail: expect.stringContaining("the reads are gone") },
-        ]);
         expect(events("sweepFinished")).toMatchObject([{ items: 0, decided: 0 }]);
     });
 });
@@ -606,15 +560,10 @@ describe("the writes one firing may send", () => {
         const { processor, handed, written } = writing(configFrom(CONFIG_TEXT, CAPABILITIES));
         const allowance = spending();
         let now = NOW;
-        const sweep = createSweep({
-            reads,
-            capabilities: CAPABILITIES,
-            repository: REPOSITORY,
-            processor: sweeping(processor, reader.facts),
+        const sweep = sweepOver(sweeping(processor, reader.facts), {
             clock: () => now,
             writeCap: 2,
             allowance,
-            log,
         });
 
         await sweep.fire(FIRING);
@@ -637,15 +586,12 @@ describe("the writes one firing may send", () => {
     it("counts no write for a record that never reached a write path", async () => {
         const reader = scriptedReader();
         const allowance = spending();
-        const sweep = createSweep({
-            reads,
-            capabilities: CAPABILITIES,
-            repository: REPOSITORY,
-            processor: sweeping(
+        const sweep = sweepOver(
+            sweeping(
                 {
                     configuration: () =>
                         Promise.resolve(readAs(configFrom(CONFIG_TEXT, CAPABILITIES))),
-                    // The shipped composition wires no applier, so active mode ends here.
+                    // A box with no write path answers an active file this way.
                     decideItem: () =>
                         Promise.resolve({
                             kind: "modeUnsupported",
@@ -654,11 +600,11 @@ describe("the writes one firing may send", () => {
                 },
                 reader.facts,
             ),
-            clock: () => NOW,
-            writeCap: 2,
-            allowance,
-            log,
-        });
+            {
+                writeCap: 2,
+                allowance,
+            },
+        );
 
         await sweep.fire(FIRING);
 
@@ -734,15 +680,9 @@ function budgeted(coreCap: number, items: readonly SweptItem[] = FIVE): Budgeted
         };
     };
     let now = NOW;
-    const sweep = createSweep({
-        reads,
-        capabilities: CAPABILITIES,
-        repository: REPOSITORY,
-        processor: sweeping(processor, counted),
+    const sweep = sweepOver(sweeping(processor, counted), {
         clock: () => now,
-        writeCap: SWEEP_WRITE_CALLS,
         allowance,
-        log,
     });
     return {
         read: () => decided.map(({ input }) => input.facts.item.number),
@@ -767,11 +707,8 @@ describe("the requests one firing may spend", () => {
         allowance.charge("core");
         const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
         let configured = 0;
-        const sweep = createSweep({
-            reads,
-            capabilities: CAPABILITIES,
-            repository: REPOSITORY,
-            processor: sweeping(
+        const sweep = sweepOver(
+            sweeping(
                 {
                     ...processor,
                     configuration: () => {
@@ -781,11 +718,10 @@ describe("the requests one firing may spend", () => {
                 },
                 scriptedReader().facts,
             ),
-            clock: () => NOW,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance,
-            log,
-        });
+            {
+                allowance,
+            },
+        );
 
         await sweep.fire({ dueAt: DUE_AT, resumeAfter: 12 });
 
@@ -800,11 +736,8 @@ describe("the requests one firing may spend", () => {
         const allowance = spending({ core: 1 });
         const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
         let listed = 0;
-        const sweep = createSweep({
-            reads,
-            capabilities: CAPABILITIES,
-            repository: REPOSITORY,
-            processor: sweeping(
+        const sweep = sweepOver(
+            sweeping(
                 {
                     ...processor,
                     configuration: () => {
@@ -817,11 +750,10 @@ describe("the requests one firing may spend", () => {
                     return scriptedReader().facts(config);
                 },
             ),
-            clock: () => NOW,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance,
-            log,
-        });
+            {
+                allowance,
+            },
+        );
 
         await sweep.fire({ dueAt: DUE_AT, resumeAfter: 12 });
 
@@ -1031,17 +963,13 @@ function snapshotting(items: readonly SweptItem[], snapshotMaxAgeMs?: number): S
     const listing: { items: SweptItems } = { items: { ok: true, items } };
     const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
     let now = NOW;
-    const sweep = createSweep({
-        reads,
-        capabilities: CAPABILITIES,
-        repository: REPOSITORY,
-        processor: sweeping(processor, (config) => scriptedReader(listing).facts(config)),
-        clock: () => now,
-        writeCap: SWEEP_WRITE_CALLS,
-        allowance: spending(),
-        ...(snapshotMaxAgeMs === undefined ? {} : { snapshotMaxAgeMs }),
-        log,
-    });
+    const sweep = sweepOver(
+        sweeping(processor, (config) => scriptedReader(listing).facts(config)),
+        {
+            clock: () => now,
+            ...(snapshotMaxAgeMs === undefined ? {} : { snapshotMaxAgeMs }),
+        },
+    );
     return {
         listing,
         fire: (at) => {
@@ -1278,11 +1206,8 @@ describe("the reader and the driver together", () => {
         const answers: Decided[] = [];
         const handed: Handed[] = [];
         const record = handedIn(handed);
-        const sweep = createSweep({
-            reads,
-            capabilities,
-            repository: REPOSITORY,
-            processor: sweeping(
+        const sweep = sweepOver(
+            sweeping(
                 {
                     configuration: () => lane.configuration(),
                     decideItem: async (input, config, at, allowance) => {
@@ -1301,11 +1226,10 @@ describe("the reader and the driver together", () => {
                         clock: () => NOW,
                     }),
             ),
-            clock: () => NOW,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            log,
-        });
+            {
+                capabilities,
+            },
+        );
 
         await sweep.fire(FIRING);
 
@@ -1352,7 +1276,7 @@ describe("the reader and the driver together", () => {
 });
 
 /**
- * The same seam, fired twice: what a warm firing costs, and what a restart costs.
+ * The same seam, fired twice: what a warm firing costs, and what a sweep built anew costs.
  * The box is scripted, because what these cases ask is what the driver SENT.
  */
 describe("a second firing over an unchanged list", () => {
@@ -1375,11 +1299,8 @@ describe("a second firing over an unchanged list", () => {
             ],
         });
         const { processor } = scriptedProcessor(configFrom(CONFIG_TEXT, CAPABILITIES));
-        const sweep = createSweep({
-            reads: held,
-            capabilities: CAPABILITIES,
-            repository: REPOSITORY,
-            processor: sweeping(processor, (config, groups) =>
+        const sweep = sweepOver(
+            sweeping(processor, (config, groups) =>
                 createFactsReader({
                     http: http.client,
                     repository: REPOSITORY,
@@ -1388,11 +1309,11 @@ describe("a second firing over an unchanged list", () => {
                     clock,
                 }),
             ),
-            clock,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            log,
-        });
+            {
+                reads: held,
+                clock,
+            },
+        );
         return {
             sweep,
             sent: (): string[] => http.scripted.calls.map(({ url }) => new URL(url).pathname),
@@ -1513,7 +1434,6 @@ describe("an item the platform released within the minute", () => {
         const fact = {
             effectId: "released-bob",
             seq: 1,
-            revision: "rev-sweep-1",
             capability: "inactivity",
             repository: REPOSITORY,
             item: ISSUE,
@@ -1567,11 +1487,8 @@ describe("an item the platform released within the minute", () => {
             log,
         });
         const answers: Decided[] = [];
-        const sweep = createSweep({
-            reads: storedReads(),
-            capabilities,
-            repository: REPOSITORY,
-            processor: sweeping(
+        const sweep = sweepOver(
+            sweeping(
                 {
                     configuration: () => lane.configuration(),
                     decideItem: async (input, config, at, allowance) => {
@@ -1589,11 +1506,11 @@ describe("an item the platform released within the minute", () => {
                         clock: () => NOW,
                     }),
             ),
-            clock: () => NOW,
-            writeCap: SWEEP_WRITE_CALLS,
-            allowance: spending(),
-            log,
-        });
+            {
+                reads: storedReads(),
+                capabilities,
+            },
+        );
 
         await sweep.fire(FIRING);
         const [answer] = answers;

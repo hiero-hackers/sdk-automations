@@ -8,35 +8,9 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAPABILITIES } from "@hiero-hackers/automation-capabilities";
-import {
-    createWorld,
-    history,
-    seedsOf,
-    type History,
-    type World,
-} from "@hiero-hackers/automation-testkit";
-import {
-    parseActionEnvironment,
-    type ActionRun,
-} from "../../../src/shell/compose/action/inputs.ts";
-import { runAction, runStore } from "../../../src/shell/compose/action/run.ts";
-import { pausedClock } from "./paused-clock.ts";
-import { scriptedGitHub } from "./scripted-github.ts";
-
-function sweepRun(repository: string): ActionRun {
-    const parsed = parseActionEnvironment({
-        GITHUB_REPOSITORY: repository,
-        GITHUB_EVENT_NAME: "schedule",
-        GITHUB_EVENT_PATH: "/tmp/event.json",
-        INPUT_TOKEN: "runner-token",
-        "INPUT_ARM-WRITES": "true",
-        GITHUB_RUN_ID: "42",
-        GITHUB_RUN_ATTEMPT: "1",
-        GITHUB_SERVER_URL: "https://github.com",
-    });
-    if (!parsed.ok) throw new Error(parsed.errors.join("; "));
-    return parsed.run;
-}
+import { history, seedsOf, type History, type World } from "@hiero-hackers/automation-testkit";
+import { parsedConfig } from "../parsed-config.ts";
+import { sweeping } from "./hourly-sweeps.ts";
 
 /** What one item shows: enough to tell any write the sweep made. */
 interface Shown {
@@ -92,33 +66,28 @@ function changes(before: Map<number, Shown>, after: Map<number, Shown>): string[
     return lines.sort();
 }
 
-/** The recorded repository as a world, and one hourly sweep run against it at `at`. */
-function replay(recorded: History) {
-    let at = new Date(recorded.at);
-    const { clock, restart } = pausedClock(() => at);
-    const world = createWorld({
-        now: clock,
-        items: seedsOf(recorded),
-        repository: recorded.repository.full_name,
-    });
-    scriptedGitHub({ now: clock, config: () => recorded.config, world });
+const HOUR_MS = 3_600_000;
 
+/** The hours of silence before the file's reminder, as the shipped spec resolves a file that states none. */
+function remindAfterHours(config: string): number {
+    const { settings } = parsedConfig(config, CAPABILITIES, "replay").capabilities["inactivity"]!;
+    return (settings as { readonly remindAfter: number }).remindAfter;
+}
+
+/** The recorded repository as a world, and what one hourly sweep at `instant` changes in it. */
+function replay(recorded: History) {
+    const { world, sweepAt } = sweeping({
+        config: recorded.config,
+        seeds: seedsOf(recorded),
+        repository: recorded.repository.full_name,
+        from: new Date(recorded.at),
+    });
     const sweep = async (instant: string): Promise<string[]> => {
-        at = new Date(instant);
-        restart();
         const before = shownBy(world);
-        const store = runStore();
-        const outcome = await runAction(sweepRun(recorded.repository.full_name), {
-            payload: Buffer.from("{}"),
-            store,
-            clock,
-            log: () => undefined,
-            capabilities: CAPABILITIES,
-        });
-        expect(outcome.exitCode).toBe(0);
+        expect((await sweepAt(new Date(instant))).exitCode).toBe(0);
         return changes(before, shownBy(world));
     };
-    return { world, sweep };
+    return { sweep };
 }
 
 afterEach(() => {
@@ -148,24 +117,25 @@ describe("Analytics' history, replayed", () => {
     /**
      * The same first sweep under `since: 2026-11-05`. #640 was opened that day, so it is covered.
      * #391, #543 and #549 were opened and last pushed to before it. An idle clock older than it
-     * starts at it, so the issue ladder's thirty days run from that day (D255).
+     * starts at it, so the reminder's wait runs from that day (D255).
      */
     it("leaves alone what nobody touched since the file's since, and starts the idle clocks there", async () => {
         const recorded = history("analytics-2026-11-05T2120Z");
-        const { sweep } = replay({
-            ...recorded,
-            config: `since: 2026-11-05\n${recorded.config}`,
-        });
+        const config = `since: 2026-11-05\n${recorded.config}`;
+        const { sweep } = replay({ ...recorded, config });
+        // The sweep runs at 21:37 past the hour, so this is the first one after the wait ends.
+        const due = Date.parse("2026-11-05T00:21:37Z") + remindAfterHours(config) * HOUR_MS;
+        const at = (instant: number): string => new Date(instant).toISOString();
 
         expect(await sweep("2026-11-05T21:21:37Z")).toEqual([
             "#640 +status: needs revision",
             "#640 comment prDashboard",
         ]);
         expect(await sweep("2026-11-05T22:22:06Z")).toEqual([]);
-        expect(await sweep("2026-12-04T23:21:37Z")).toEqual([]);
+        expect(await sweep(at(due - HOUR_MS))).toEqual([]);
         // Nothing in this world moves after the recording, so every clock older than `since` comes
         // due in the one hour.
-        expect(await sweep("2026-12-05T00:21:37Z")).toEqual([
+        expect(await sweep(at(due))).toEqual([
             "#310 comment inactivity",
             "#360 comment inactivity",
             "#363 comment inactivity",

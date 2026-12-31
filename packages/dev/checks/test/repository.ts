@@ -56,15 +56,6 @@ function gitListed(...flags: readonly string[]): string[] {
 }
 
 /**
- * What the index records. The one corpus for a check ABOUT tracking — the
- * never-tracked invariant asks what git holds, and a working-tree file it has
- * not been told about is exactly the case it must not count.
- */
-export function trackedFiles(): string[] {
-    return gitListed();
-}
-
-/**
  * What `git add -A` would record: tracked files still on disk, plus untracked
  * files the ignore rules admit. The corpus for every check about the
  * repository's CONTENT.
@@ -103,26 +94,24 @@ export interface Document {
     readonly text: string;
 }
 
-/** Every markdown file the repository holds, read. The corpus for any check about prose. */
-export function markdownDocuments(): Document[] {
-    return repositoryFiles()
-        .filter((path) => path.endsWith(".md"))
-        .map((path) => ({ doc: path, text: readFileSync(join(repoRoot, path), "utf8") }));
-}
-
 /**
  * The register: every row ever written. The D-id check resolves against it,
  * and no reference check reads it.
  */
 export const REGISTER = "design/decisions.md";
 
-/**
- * The corpus for the reference checks — every markdown document except the
- * register. A row is never edited, so it names the tree as it WAS: files that
- * have since moved, been renamed or been deleted.
- */
+/** The lab's closed protocols: records of runs nothing repeats, moved here and never edited (D269). */
+export const CLOSED_PROTOCOLS = "packages/dev/lab/protocols/closed/";
+
+/** History names the tree as it WAS: files that have since moved, been renamed or been deleted. */
+export const isHistory = (path: string): boolean =>
+    path === REGISTER || path.startsWith(CLOSED_PROTOCOLS);
+
+/** The corpus for the reference checks: every markdown document that is not history. */
 export function referenceDocuments(): Document[] {
-    return markdownDocuments().filter(({ doc }) => doc !== REGISTER);
+    return repositoryFiles()
+        .filter((path) => path.endsWith(".md") && !isHistory(path))
+        .map((path) => ({ doc: path, text: readFileSync(join(repoRoot, path), "utf8") }));
 }
 
 /**

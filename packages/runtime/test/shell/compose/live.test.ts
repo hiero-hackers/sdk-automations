@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 /** A GitHub that answers every read, counting what reached it. */
-function scriptedGitHub(): {
+function countingGitHub(): {
     readonly reads: () => number;
     readonly seen: readonly { readonly url: string; readonly authorization: string | null }[];
 } {
@@ -78,7 +78,7 @@ async function loadOver(source: { load: () => Promise<unknown> }, times: number)
 
 describe("the one allowance a run holds", () => {
     it("is the whole of each pool, as GitHub's own headers size it", async () => {
-        const github = scriptedGitHub();
+        const github = countingGitHub();
         const built = live();
 
         await loadOver(built.seams.configSource, 3);
@@ -92,7 +92,7 @@ describe("the one allowance a run holds", () => {
     });
 
     it("refuses the reads past GitHub's limit before they leave", async () => {
-        const github = scriptedGitHub();
+        const github = countingGitHub();
         const built = live();
 
         // All ten of GitHub's ten are the run's; the eleventh and twelfth never leave.
@@ -118,7 +118,7 @@ describe("one repository's seams", () => {
     });
 
     it("read with the token the run was handed", async () => {
-        const github = scriptedGitHub();
+        const github = countingGitHub();
 
         await live().seams.configSource.load();
 
