@@ -1,6 +1,8 @@
 # notifications — ping the right people when a configured label arrives
 
-Not built: phase 2. `sections` left the settings toolkit unused; this design brings it back.
+Archived (D282): no repository has asked for it. Hiero's priority is a native field, not a label,
+and whether the Action's token notifies a team is unanswered (lab protocol 6.11). Reopen if a
+repository asks and 6.11 says a team is notified.
 
 ## What the output looks like
 

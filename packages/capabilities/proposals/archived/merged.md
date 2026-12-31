@@ -1,6 +1,8 @@
 # merged — when a pull request merges, thank the author and point at what comes next
 
-Not built: phases 1, 2. `count` and `principal` left the settings toolkit unused; this design brings them back.
+Archived (D282): a merged pull request is closed, and a closed item accepts no write (D275).
+`assignment` carries the rest: the link to open issues (D274), progress to the next tier (D275) and
+the welcome (D277). Reopen if a thank-you is worth a write to a closed item.
 
 ## What the output looks like
 

@@ -1,6 +1,8 @@
 # why — when someone asks, say what the platform did to this item and why
 
-Not built: phases 1, 2. The `command` fact group left the catalogue with nothing reading it; phase 1 restores it.
+Archived (D282): the answer reads the platform's record of past decisions, and a run's store is
+dropped when the run ends (D259, D263); the job summary is the explanation (D264). Reopen if a
+ledger is carried between runs.
 
 ## What the output looks like
 

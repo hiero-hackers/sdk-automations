@@ -1,6 +1,8 @@
 # advancement — notice when a contributor clears the countable floor for a role
 
-Not built: phases 1, 2, 3. `oneOf` left the settings toolkit unused; this design brings it back.
+Archived (D282): a title or a threshold reads as a promise of promotion (D279). `prDashboard`'s
+`authorRecord` states the counts and notifies nobody (D279, D280). Reopen if maintainers ask to be
+told when a floor is cleared.
 
 ## What the output looks like
 

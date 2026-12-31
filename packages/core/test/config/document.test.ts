@@ -231,7 +231,7 @@ describe("a rejection with a path carries the line that path sits on", () => {
 
     /**
      * The same claim at the size a maintainer reaches by reading the design
-     * pages: five unbuilt blocks pasted from `packages/capabilities/proposals/`,
+     * pages: five unbuilt blocks pasted from `packages/capabilities/proposals/archived/`,
      * and five lines back — one per block, in the order the file writes them,
      * each at its own key's line however deep the block under it goes.
      */

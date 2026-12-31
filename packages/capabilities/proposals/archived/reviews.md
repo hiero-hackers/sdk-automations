@@ -1,6 +1,8 @@
 # reviews — when a pull request has waited on its reviewers, say so
 
-Not built: phase 1. `prDashboard`'s `remindReviewers` took the reminder to listed people (D278); what is here beyond it is teams, priority and type clocks, the review decision and the community stage.
+Archived (D282): `prDashboard`'s `remindReviewers` is the reminder (D278), and the review decision
+is its phase 6. Teams, priority and type clocks and the community stage wait on lab protocol 6.11.
+Reopen as phases of `prDashboard`, once 6.11 has run.
 
 ## What the output looks like
 
