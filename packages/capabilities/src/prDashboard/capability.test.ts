@@ -1485,6 +1485,11 @@ const completed = (...issues: (readonly string[])[]) =>
 
 const THREE_AND_ONE = completed(["intermediate"], ["beginner"], ["beginner"], ["beginner"]);
 
+/** The record with its pull request counts switched on, beside the link check. */
+const COUNTING = { enabled: true, pullRequests: true } as const;
+const counting = view({ checks: LINKS, authorRecord: COUNTING });
+const COUNTS = { merged: 12, reviewed: 9 };
+
 const paragraphsOf = (body: string | null): readonly string[] => body?.split("\n\n") ?? [];
 
 /** The dashboard's record paragraph for these completions, or `null` where it has none. */
@@ -1582,7 +1587,7 @@ describe("the author's record", () => {
             {
                 capability: "prDashboard",
                 summary:
-                    "Left the author's record off the dashboard: their completed issues could not be read.",
+                    "Left the completed issues off the author's record: they could not be read.",
                 detail: ["resolver reason: rateLimited", RATE_LIMITED.detail],
             },
         ]);
@@ -1607,7 +1612,8 @@ describe("the author's record", () => {
     });
 
     it("asks nothing for it where no dashboard is posted: a bot, no check enabled, no check that could run", async () => {
-        const done = { completedAssignments: THREE_AND_ONE };
+        const done = { completedAssignments: THREE_AND_ONE, contributionCounts: COUNTS };
+        const record = ["completedAssignments", "contributionCounts"];
         const queriesOf = async (
             config: ReturnType<typeof view>,
             scripted: Partial<Record<ResolverName, unknown>>,
@@ -1617,28 +1623,196 @@ describe("the author's record", () => {
             return { intents, queries: asked.map(({ query }) => query) };
         };
 
-        const bot = await queriesOf(recording, { ...CLEAN, ...done, isAutomationActor: true });
+        const bot = await queriesOf(counting, { ...CLEAN, ...done, isAutomationActor: true });
         expect(bot).toEqual({ intents: [], queries: ["isAutomationActor"] });
 
-        const unchecked = await queriesOf(view({ authorRecord: on }), { ...CLEAN, ...done });
+        const unchecked = await queriesOf(view({ authorRecord: COUNTING }), { ...CLEAN, ...done });
         expect(unchecked).toEqual({ intents: [], queries: [] });
 
-        const reminderOnly = await queriesOf(view({ remindReviewers: WEEKLY, authorRecord: on }), {
-            ...quietFor(7),
-            ...done,
-        });
+        const reminderOnly = await queriesOf(
+            view({ remindReviewers: WEEKLY, authorRecord: COUNTING }),
+            { ...quietFor(7), ...done },
+        );
         expect(reminderOnly.intents).toHaveLength(1);
-        expect(reminderOnly.queries).not.toContain("completedAssignments");
+        expect(reminderOnly.queries.filter((query) => record.includes(query))).toEqual([]);
 
-        const skipped = await queriesOf(recording, done);
+        const skipped = await queriesOf(counting, done);
         expect(skipped.intents).toEqual([]);
-        expect(skipped.queries).not.toContain("completedAssignments");
+        expect(skipped.queries.filter((query) => record.includes(query))).toEqual([]);
     });
 
-    it("reads the block as on or parked, and refuses a key inside it", () => {
-        expect(view({ authorRecord: on }).settings.authorRecord).toEqual({ enabled: true });
-        expect(() => view({ authorRecord: { enabled: true, comments: true } })).toThrow(
-            /"comments" is not one of enabled/,
+    it("reads the block as on or parked, its one flag off until asked for", () => {
+        expect(view({ authorRecord: on }).settings.authorRecord).toEqual({
+            enabled: true,
+            pullRequests: false,
+        });
+        expect(counting.settings.authorRecord).toEqual({ enabled: true, pullRequests: true });
+        expect(() => view({ authorRecord: { enabled: true, pullRequests: "yes" } })).toThrow(
+            /pullRequests.*must be true or false/,
         );
+        expect(() => view({ authorRecord: { enabled: true, comments: true } })).toThrow(
+            /"comments" is not one of enabled, pullRequests/,
+        );
+    });
+
+    describe("with pullRequests on", () => {
+        const TITLE = "📊 **Your contributions here**";
+        const COMPLETED = "- 4 issues completed: 3 at <skill:beginner>, 1 at <skill:intermediate>";
+        const UNREAD = ["resolver reason: rateLimited", RATE_LIMITED.detail];
+
+        /** The record's lines for these answers, the operator's lines beside them. */
+        const recordOf = async (scripted: Partial<Record<ResolverName, unknown>>) => {
+            const { body, handle } = await evaluate(counting, answers({ ...CLEAN, ...scripted }));
+            const record = paragraphsOf(body).find((paragraph) => paragraph.startsWith("📊"));
+            return {
+                lines: record?.split("\n") ?? null,
+                told: handle.explanations.map(({ summary }) => summary),
+            };
+        };
+
+        it("adds the pull requests merged and reviewed, after the completed issues", async () => {
+            const asked: { query: string; input: unknown }[] = [];
+            const { body, handle } = await evaluate(
+                counting,
+                answers(
+                    { ...CLEAN, completedAssignments: THREE_AND_ONE, contributionCounts: COUNTS },
+                    asked,
+                ),
+            );
+
+            expect(paragraphsOf(body).at(-1)).toBe(
+                [
+                    TITLE,
+                    COMPLETED,
+                    "- 12 pull requests merged",
+                    "- 9 pull requests by others reviewed",
+                ].join("\n"),
+            );
+            expect(asked.filter(({ query }) => query === "contributionCounts")).toEqual([
+                { query: "contributionCounts", input: { login: "opener" } },
+            ]);
+            expect(handle.explanations).toEqual([]);
+        });
+
+        it("prints a count of one in the singular", async () => {
+            const { lines } = await recordOf({
+                completedAssignments: [],
+                contributionCounts: { merged: 1, reviewed: 1 },
+            });
+
+            expect(lines).toEqual([
+                TITLE,
+                "- 1 pull request merged",
+                "- 1 pull request by others reviewed",
+            ]);
+        });
+
+        it("leaves out a count of zero, each on its own", async () => {
+            const done = { completedAssignments: THREE_AND_ONE };
+            const unreviewed = await recordOf({
+                ...done,
+                contributionCounts: { merged: 12, reviewed: 0 },
+            });
+            const unmerged = await recordOf({
+                ...done,
+                contributionCounts: { merged: 0, reviewed: 9 },
+            });
+
+            expect(unreviewed.lines).toEqual([TITLE, COMPLETED, "- 12 pull requests merged"]);
+            expect(unmerged.lines).toEqual([
+                TITLE,
+                COMPLETED,
+                "- 9 pull requests by others reviewed",
+            ]);
+        });
+
+        it("opens at the pull requests where no issue was completed", async () => {
+            const { lines, told } = await recordOf({
+                completedAssignments: [],
+                contributionCounts: COUNTS,
+            });
+
+            expect(lines).toEqual([
+                TITLE,
+                "- 12 pull requests merged",
+                "- 9 pull requests by others reviewed",
+            ]);
+            expect(told).toEqual([]);
+        });
+
+        it("leaves the paragraph out when all three counts are zero", async () => {
+            const { lines, told } = await recordOf({
+                completedAssignments: [],
+                contributionCounts: { merged: 0, reviewed: 0 },
+            });
+
+            expect(lines).toBeNull();
+            expect(told).toEqual([]);
+        });
+
+        it("keeps the completed issues when the pull request counts cannot be read, telling the operator", async () => {
+            const { body, handle } = await evaluate(
+                counting,
+                answers({ ...CLEAN, completedAssignments: THREE_AND_ONE }),
+            );
+
+            expect(paragraphsOf(body).at(-1)).toBe(`${TITLE}\n${COMPLETED}`);
+            expect(handle.explanations).toEqual([
+                {
+                    capability: "prDashboard",
+                    summary:
+                        "Left the pull request counts off the author's record: they could not be read.",
+                    detail: UNREAD,
+                },
+            ]);
+        });
+
+        it("keeps the pull request counts when the completed issues cannot be read, telling the operator", async () => {
+            const { lines, told } = await recordOf({ contributionCounts: COUNTS });
+
+            expect(lines).toEqual([
+                TITLE,
+                "- 12 pull requests merged",
+                "- 9 pull requests by others reviewed",
+            ]);
+            expect(told).toEqual([
+                "Left the completed issues off the author's record: they could not be read.",
+            ]);
+        });
+
+        it("posts the dashboard without the paragraph when neither can be read, telling the operator of each", async () => {
+            const without = await evaluate(linksOnly, answers(CLEAN));
+            const unread = await evaluate(counting, answers(CLEAN));
+
+            expect(unread.body).toBe(without.body);
+            expect(unread.handle.explanations.map(({ summary }) => summary)).toEqual([
+                "Left the completed issues off the author's record: they could not be read.",
+                "Left the pull request counts off the author's record: they could not be read.",
+            ]);
+        });
+
+        it("asks nothing for the counts while pullRequests is off or absent", async () => {
+            const off = [
+                recording,
+                view({ checks: LINKS, authorRecord: { enabled: true, pullRequests: false } }),
+            ];
+            for (const config of off) {
+                const asked: { query: string; input: unknown }[] = [];
+                const { body } = await evaluate(
+                    config,
+                    answers(
+                        {
+                            ...CLEAN,
+                            completedAssignments: THREE_AND_ONE,
+                            contributionCounts: COUNTS,
+                        },
+                        asked,
+                    ),
+                );
+
+                expect(asked.map(({ query }) => query)).not.toContain("contributionCounts");
+                expect(paragraphsOf(body).at(-1)).toBe(`${TITLE}\n${COMPLETED}`);
+            }
+        });
     });
 });

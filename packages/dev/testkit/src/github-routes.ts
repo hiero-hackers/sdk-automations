@@ -68,6 +68,19 @@ const items = [12, 34].map((number) => ({
     ...(number === 34 ? { pull_request: { url: "https://api.github.com/pulls/34" } } : {}),
 }));
 
+/** What `/issues?state=closed` answers: the one issue ada completed. */
+const CLOSED = [
+    {
+        number: 9,
+        state: "closed",
+        state_reason: "completed",
+        updated_at: UPDATED,
+        labels: [],
+        user: { login: "ada" },
+        assignees: [{ login: "ada" }],
+    },
+];
+
 const ROUTES: Record<string, unknown> = {
     "": { full_name: "scrubbed-1/scrubbed-2", default_branch: "main", private: false },
     "/issues": items,
@@ -321,6 +334,8 @@ export function githubScript(script: GitHubScript) {
         }
         const text = script.config();
         const config = route === "/contents/sdk-automations.yml";
+        const closedList =
+            route === "/issues" && new URLSearchParams(request.query).get("state") === "closed";
         if (config && script.noConfig?.() === true) {
             calls.push({ method: request.method, path, status: 404, pool, window });
             return {
@@ -336,7 +351,9 @@ export function githubScript(script: GitHubScript) {
                   sha: "a".repeat(40),
                   content: Buffer.from(text).toString("base64"),
               }
-            : (ROUTES[route] ?? (/^\/issues\/\d+\/timeline$/.test(route) ? [] : undefined));
+            : closedList
+              ? CLOSED
+              : (ROUTES[route] ?? (/^\/issues\/\d+\/timeline$/.test(route) ? [] : undefined));
         const etag = `"${config ? createHash("sha1").update(text).digest("hex") : "unchanged"}"`;
         const status = request.ifNoneMatch === etag ? 304 : 200;
         calls.push({ method: request.method, path, status, pool, window });

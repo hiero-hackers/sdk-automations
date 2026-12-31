@@ -326,6 +326,11 @@
                                         "enabled": {
                                             "const": true,
                                             "description": "Run this block."
+                                        },
+                                        "pullRequests": {
+                                            "type": "boolean",
+                                            "description": "Also count the pull requests the author has had merged here, and other people's they have reviewed.",
+                                            "default": false
                                         }
                                     },
                                     "required": [

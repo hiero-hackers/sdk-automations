@@ -5,6 +5,7 @@ import {
     mentions,
     skillWord,
     type Completions,
+    type ContributionCounts,
 } from "@hiero-hackers/automation-core/author";
 import { type CheckName, type Row } from "./checks.ts";
 import { type Review, type Verdict } from "./verdict.ts";
@@ -117,7 +118,16 @@ function reviewRows(review: Review): string[] {
     }
 }
 
+/** What the dashboard says of its author's work here; a half that is off or unread is `null`. */
+export interface AuthorRecord {
+    readonly completed: Completions | null;
+    readonly pullRequests: ContributionCounts | null;
+}
+
 const RECORD_TITLE = "📊 **Your contributions here**";
+
+const pullRequests = (count: number): string =>
+    `${String(count)} ${count === 1 ? "pull request" : "pull requests"}`;
 
 /** The completed issues in one line: the total, then each tier easiest first, the unlabelled last. */
 function completedLine({ total, tiers, unlabelled }: Completions): string {
@@ -131,8 +141,13 @@ function completedLine({ total, tiers, unlabelled }: Completions): string {
 }
 
 /** The author's record, one bullet per count above zero; with none there is no paragraph (D279). */
-function recordRows(completed: Completions | null): string[] {
-    const bullets = completed === null || completed.total === 0 ? [] : [completedLine(completed)];
+function recordRows({ completed, pullRequests: counts }: AuthorRecord): string[] {
+    const bullets: string[] = [];
+    if (completed !== null && completed.total > 0) bullets.push(completedLine(completed));
+    if (counts !== null && counts.merged > 0) bullets.push(`${pullRequests(counts.merged)} merged`);
+    if (counts !== null && counts.reviewed > 0) {
+        bullets.push(`${pullRequests(counts.reviewed)} by others reviewed`);
+    }
     if (bullets.length === 0) return [];
     return [[RECORD_TITLE, ...bullets.map((bullet) => `- ${bullet}`)].join("\n")];
 }
@@ -140,7 +155,7 @@ function recordRows(completed: Completions | null): string[] {
 /**
  * The whole dashboard: a greeting, the headline, one paragraph per enabled check, the review row,
  * the author's record. `remindEvery` is the reviewers' reminder clock in hours, `null` while that
- * block is off; `completed` is `null` while the record is off or unread.
+ * block is off.
  */
 export function dashboard(
     author: string,
@@ -148,7 +163,7 @@ export function dashboard(
     verdict: Verdict,
     review: Review,
     remindEvery: number | null,
-    completed: Completions | null,
+    record: AuthorRecord,
 ): string {
     const paragraphs = rows.map(
         (row) => `${MARK[row.outcome]} **${TITLE[row.check]}** — ${sentence(row)}`,
@@ -158,7 +173,7 @@ export function dashboard(
         headline(verdict, rows, remindEvery),
         ...paragraphs,
         ...reviewRows(review),
-        ...recordRows(completed),
+        ...recordRows(record),
     ].join("\n\n");
 }
 

@@ -58,6 +58,7 @@ remindReviewers: # off until enabled — Remind reviewers, in a new comment, abo
   notify: [] # none — The people each reminder names; with none listed it names nobody
 authorRecord: # off until enabled — Tell the author, on the dashboard, how many issues they have completed here
   enabled: true
+  pullRequests: false # default — Also count the pull requests the author has had merged here, and other people's they have reviewed
 ```
 
 ### `inactivity`

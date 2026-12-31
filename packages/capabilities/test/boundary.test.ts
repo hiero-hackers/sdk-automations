@@ -36,7 +36,7 @@ const DECLARATIONS = ALL.map((c) => c.declaration);
  * `declarations` block below.
  */
 describe("declared shape", () => {
-    it("prDashboard declares an event and a schedule trigger, eight resolvers, a comment and a label", () => {
+    it("prDashboard declares an event and a schedule trigger, nine resolvers, a comment and a label", () => {
         expect(prDashboard.declaration).toEqual({
             name: "prDashboard",
             triggers: [
@@ -57,6 +57,7 @@ describe("declared shape", () => {
                 "changesRequested",
                 "reviewActivity",
                 "completedAssignments",
+                "contributionCounts",
             ],
             intents: ["postManagedComment", "applyMappedLabel"],
         });

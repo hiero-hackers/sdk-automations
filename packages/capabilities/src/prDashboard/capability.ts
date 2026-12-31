@@ -15,7 +15,6 @@ import {
     tallyCompletions,
     type Capability,
     type CapabilityView,
-    type Completions,
     type IntentFor,
 } from "@hiero-hackers/automation-core/author";
 import { determined } from "./checks.ts";
@@ -24,7 +23,7 @@ import {
     type Platform,
     type PrDashboardDeclaration,
 } from "./declaration.ts";
-import { dashboard, reviewReminder } from "./messages.ts";
+import { dashboard, reviewReminder, type AuthorRecord } from "./messages.ts";
 import { windowAt } from "./reminder.ts";
 import { anyEnabled, rowsFor, type Commits } from "./rows.ts";
 import {
@@ -186,22 +185,39 @@ async function reminderFor(
     });
 }
 
-/** What the author has completed here; `null` while the record is off, or nobody could count (D279). */
-async function completedBy(
-    author: string,
-    view: View,
+const NO_RECORD: AuthorRecord = { completed: null, pullRequests: null };
+
+/** A count the record goes without: one nobody could read is never a zero (D51). */
+function leftOut(
     platform: Platform,
-): Promise<Completions | null> {
-    if (!view.settings.authorRecord.enabled) return null;
-    const closed = await platform.resolve("completedAssignments", { login: author });
-    if (closed.ok) return tallyCompletions(closed.value);
+    what: string,
+    answer: { reason: string; detail: string },
+): null {
     platform.explain({
         capability: prDashboardDeclaration.name,
-        summary:
-            "Left the author's record off the dashboard: their completed issues could not be read.",
-        detail: [`resolver reason: ${closed.reason}`, closed.detail],
+        summary: `Left ${what} off the author's record: they could not be read.`,
+        detail: [`resolver reason: ${answer.reason}`, answer.detail],
     });
     return null;
+}
+
+/** What the author has done here: the completed issues and, with `pullRequests` on, the two counts (D279, D280). */
+async function recordOf(author: string, view: View, platform: Platform): Promise<AuthorRecord> {
+    const { authorRecord } = view.settings;
+    if (!authorRecord.enabled) return NO_RECORD;
+    const closed = await platform.resolve("completedAssignments", { login: author });
+    const completed = closed.ok
+        ? tallyCompletions(closed.value)
+        : leftOut(platform, "the completed issues", closed);
+    if (!authorRecord.pullRequests) return { completed, pullRequests: null };
+
+    const counts = await platform.resolve("contributionCounts", { login: author });
+    return {
+        completed,
+        pullRequests: counts.ok
+            ? counts.value
+            : leftOut(platform, "the pull request counts", counts),
+    };
 }
 
 export const prDashboard: Capability<PrDashboardDeclaration> = {
@@ -230,12 +246,12 @@ export const prDashboard: Capability<PrDashboardDeclaration> = {
 
         const touchedAt = touchOf(facts, commits, platform);
         const remindEvery = remindReviewers.enabled ? remindReviewers.remindEvery : null;
-        const completed = await completedBy(facts.author, config, platform);
+        const record = await recordOf(facts.author, config, platform);
         const report = platform.intent({
             operation: "postManagedComment",
             desired: {
                 kind: "summary",
-                body: dashboard(facts.author, rows, verdict, review, remindEvery, completed),
+                body: dashboard(facts.author, rows, verdict, review, remindEvery, record),
             },
             cause: "pullRequestChecked",
             touchedAt,

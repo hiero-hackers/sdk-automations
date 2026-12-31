@@ -313,6 +313,45 @@ describe("request cost through the composed client and reader", () => {
         expect(run.built.allowance.spent().core).toBe(run.cost().core);
     });
 
+    /** The record's two reads: the author's closed list on core, and one search request on GraphQL. */
+    it("charges the author's record one list read and one GraphQL point a pull request", async () => {
+        const run = rehearsal();
+        const record = "    authorRecord:\n      enabled: true\n      pullRequests: true\n";
+        run.state.deliveryCapabilities = `  prDashboard:\n    enabled: true\n${DASHBOARD_CHECKS}${record}`;
+
+        const outcome = await run.deliveries.decide({
+            deliveryId: "00000000-0000-4000-8000-000000000003",
+            eventName: "pull_request",
+            payload: openedByAda(),
+            receivedAt: START.toISOString(),
+        });
+
+        expect(outcome).toEqual({ kind: "completed", record: "decision" });
+        const sent = run.calls.map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, ""));
+        expect(sent.sort()).toEqual(
+            [
+                "/contents/sdk-automations.yml",
+                "/pulls/38/commits",
+                "/pulls/38",
+                "/graphql",
+                "/issues/37",
+                "/pulls/38/reviews",
+                "/issues/38/timeline",
+                "/issues",
+                "/graphql",
+            ].sort(),
+        );
+        expect(run.cost()).toEqual({ requests: 9, core: 7, graphql: 2 });
+        expect(run.built.allowance.spent()).toEqual({ core: 7, graphql: 2, mutations: 0 });
+        const decided = run.store.ledger.decisionsOn(FIXTURE_REPOSITORY, {
+            kind: "pullRequest",
+            number: 38,
+        });
+        // Both counts were read: an unread one is a line of its own in the record.
+        expect(decided.filter(({ detail }) => detail?.includes("author's record"))).toEqual([]);
+        expect(decided.some(({ code }) => code === "wouldApply")).toBe(true);
+    });
+
     it("stops a sweep at the first secondary limit and reads again after it", async () => {
         // The HTTP client keeps the wall clock, so the hold's end is moved on that clock too.
         vi.useFakeTimers({ toFake: ["Date"], now: START });
