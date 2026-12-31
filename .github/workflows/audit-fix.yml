@@ -1,0 +1,96 @@
+name: audit fix
+
+# Re-resolves the lockfile weekly and proposes it when that closes an advisory (D276).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"
+
+# The resolve job installs newly resolved packages and holds no write. The publish
+# job holds the write token and installs nothing. Only the lockfile crosses.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: audit fix resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.lock.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Exits non-zero when an advisory remains, which is for a person to read.
+      - run: pnpm audit --fix update
+      # Any other changed file would leave the lockfile out of step with its manifests.
+      - name: read whether the lockfile changed
+        id: lock
+        run: |
+          CHANGED=$(git status --porcelain --untracked-files=no)
+          case "${CHANGED}" in
+            "") echo "changed=false" >> "${GITHUB_OUTPUT}" ;;
+            " M pnpm-lock.yaml") echo "changed=true" >> "${GITHUB_OUTPUT}" ;;
+            *)
+              echo "${CHANGED}"
+              exit 1
+              ;;
+          esac
+      - name: keep the lockfile for the publisher
+        if: steps.lock.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lockfile
+          path: pnpm-lock.yaml
+
+  publish:
+    name: audit fix publish
+    needs: resolve
+    if: needs.resolve.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: take the lockfile back
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lockfile
+          path: lock
+      # The contents API signs the commit, which main requires. The lockfile is longer
+      # than one argument may be, so the request body travels as a file.
+      - name: propose the lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FILE: pnpm-lock.yaml
+          BRANCH: deps/audit-fix
+        run: |
+          REPO="repos/${GITHUB_REPOSITORY}"
+          TITLE="chore(deps): audit fix $(date -u +%Y-%m-%d)"
+          MESSAGE=$(printf '%s\n\nSigned-off-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>' "${TITLE}")
+          MAIN=$(gh api "${REPO}/git/ref/heads/main" --jq .object.sha)
+          gh api -X PATCH "${REPO}/git/refs/heads/${BRANCH}" -f sha="${MAIN}" -F force=true >/dev/null \
+            || gh api -X POST "${REPO}/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="${MAIN}" >/dev/null
+          BLOB=$(gh api "${REPO}/contents/${FILE}?ref=${BRANCH}" --jq .sha)
+          jq -n --arg branch "${BRANCH}" --arg sha "${BLOB}" --arg message "${MESSAGE}" \
+            --rawfile lock lock/pnpm-lock.yaml \
+            '{branch: $branch, sha: $sha, message: $message, content: ($lock | @base64)}' \
+            > "${RUNNER_TEMP}/put.json"
+          gh api -X PUT "${REPO}/contents/${FILE}" --input "${RUNNER_TEMP}/put.json" >/dev/null
+          if [ -z "$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --base main --head "${BRANCH}" --title "${TITLE}" \
+              --body "Weekly audit: a re-resolved lockfile closes at least one advisory."
+          fi
