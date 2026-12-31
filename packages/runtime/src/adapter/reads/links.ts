@@ -1,7 +1,7 @@
 /**
  * Which issues a pull request closes, read one pull request at a time or a hundred
  * to a POST. Same-repository references only: an invisible cross-repository target
- * comes back as a clean empty connection (`design/findings/endpoint-permission-matrix.md`).
+ * comes back as a clean empty connection (`packages/dev/lab/endpoint-permission-matrix.md`).
  * The join to a sweep's own items is `facts.ts`; the arm a capability asks through
  * is `resolvers.ts`.
  */

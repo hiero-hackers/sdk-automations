@@ -1,7 +1,5 @@
 # Decision and Evidence Register
 
-> History. Rows here are never edited; the binding subset is in [`design/constraints.md`](../constraints.md).
-
 > This register separates principles that current evidence supports from hypotheses that still need
 > maintainer review or sandbox experiments. A document does not become approved merely because it appears in
 > this repository or in pull request 23.

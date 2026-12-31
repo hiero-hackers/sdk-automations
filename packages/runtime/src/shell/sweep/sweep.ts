@@ -1,6 +1,6 @@
 /**
  * The sweep driver: one firing becomes one fact record per open item, and each
- * becomes one decision (sweep.md §2). This lane exists because nobody told us.
+ * becomes one decision (architecture.md §3). This lane exists because nobody told us.
  */
 
 import {

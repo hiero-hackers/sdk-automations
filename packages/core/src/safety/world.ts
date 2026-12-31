@@ -17,7 +17,7 @@ export type PullRequestMode = (typeof PULL_REQUEST_MODES)[number];
  */
 export type ObservedModes = { readonly [M in PullRequestMode]?: boolean };
 
-/** What a capability claims about the world (`design/contracts/safety.md`). */
+/** What a capability claims about the world (`design/architecture.md` §5). */
 export interface ClaimedFacts {
     readonly meaningsPresent: readonly MappableMeaning[];
     readonly meaningsAbsent: readonly MappableMeaning[];

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/readme-wordmark.png" alt="SDK AUTOMATIONS" width="100%">
+  <img src="docs/readme-wordmark.png" alt="SDK AUTOMATIONS" width="100%">
 </p>
 <p align="center"><b>Repository-owned configuration. Recorded, explainable decisions. No server to host.</b></p>
 <p align="center"><a href="https://github.com/hiero-hackers/sdk-automations/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hiero-hackers/sdk-automations/actions/workflows/ci.yml/badge.svg"></a> <a href="https://github.com/hiero-hackers/sdk-automations/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/hiero-hackers/sdk-automations/actions/workflows/codeql.yml/badge.svg"></a> <a href="https://scorecard.dev/viewer/?uri=github.com/hiero-hackers/sdk-automations"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/hiero-hackers/sdk-automations/badge"></a> <a href="https://github.com/hiero-hackers/sdk-automations/releases"><img alt="Release" src="https://img.shields.io/github/v/release/hiero-hackers/sdk-automations?include_prereleases&sort=semver"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache%202.0-blue.svg"></a> <a href="https://discord.com/invite/hyperledger"><img alt="Discord" src="https://img.shields.io/badge/Discord-Hiero%20on%20LFDT-5865F2?logo=discord&logoColor=white"></a></p>
@@ -9,7 +9,7 @@ A GitHub Action that does the contributor-facing work Hiero SDK repositories rep
 reviewed `sdk-automations.yml` on the default branch. It writes nothing until a maintainer arms it,
 and records every decision with its reason. Pre-1.0, piloting on [hiero-hackers/analytics](https://github.com/hiero-hackers/analytics).
 
-<p align="center"><img src="design/readme-dashboard.png" alt="A prDashboard comment on a pull request: merge conflicts pass, the issue link check fails" width="760"></p>
+<p align="center"><img src="docs/readme-dashboard.png" alt="A prDashboard comment on a pull request: merge conflicts pass, the issue link check fails" width="760"></p>
 
 ## Capabilities
 

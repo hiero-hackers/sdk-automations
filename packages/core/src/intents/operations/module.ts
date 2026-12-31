@@ -1,4 +1,4 @@
-/** The contract one operation's module fills — write-operations.md §2. */
+/** The contract one operation's module fills. */
 
 import type { IntentCatalogue, IntentOperation, OperationFacts } from "../../catalogue.js";
 

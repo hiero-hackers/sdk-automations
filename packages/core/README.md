@@ -10,8 +10,8 @@ installation's grants, human edit ordering, and the warning already recorded for
 a report and the approved intents. Core decides; it never acts.
 
 The tree — what each directory owns, and the lock that holds core's directions — is
-[`design/architecture.md`](../../design/architecture.md) §1; the words it is written in, and the
-route through the whole platform, are [`design/trace.md`](../../design/trace.md). Each directory's
+[`design/architecture.md`](../../design/architecture.md) §1; the route through the whole platform is
+§4 of the same page, and the words it is written in are §9. Each directory's
 `index.ts` header is its own documentation. Read [`test/slice.test.ts`](test/slice.test.ts) first:
 one real captured delivery, payload to report, runnable in seconds.
 

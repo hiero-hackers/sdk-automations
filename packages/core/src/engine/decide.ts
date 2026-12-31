@@ -67,13 +67,13 @@ export interface Externals {
     readonly installationGrants: readonly PermissionGrant[];
     /** When this decision began, carried by approved effects into their apply-time gate. */
     readonly evaluatedAt?: Date;
-    /** Ordering evidence per item; `"unknown"` is a safe conflict (safety.md §3). */
+    /** Ordering evidence per item; `"unknown"` is a safe conflict (architecture.md §5). */
     readonly latestHumanChangeAt: (
         item: ItemRef,
     ) => HumanChangeOrdering | Promise<HumanChangeOrdering>;
     /** Resolver answers, when the shell has them. Absent means unavailable. */
     readonly resolve?: ResolverSource;
-    /** The warning recorded for one effect, or `null`; absent is "none" (grace.md §2). */
+    /** The warning recorded for one effect, or `null`; absent is "none" (architecture.md §5). */
     readonly warningFor?: (
         effectId: string,
     ) => DestructiveWarning | null | Promise<DestructiveWarning | null>;
@@ -81,7 +81,7 @@ export interface Externals {
 
 /**
  * One thing to decide about: a raw delivery, or a fact record the caller
- * already holds. One record is one item (contracts/facts.md §4).
+ * already holds. One record is one item (architecture.md §2).
  */
 export type DecideInput =
     | {
@@ -95,7 +95,7 @@ export type DecideInput =
 
 /**
  * A warning authored but not yet posted, and the act it will authorize.
- * `effectId` is the ACT's, not the warning comment's (grace.md §3).
+ * `effectId` is the ACT's, not the warning comment's (architecture.md §5).
  */
 export interface WarningToRecord extends PendingWarning {
     readonly effectId: string;
@@ -104,7 +104,7 @@ export interface WarningToRecord extends PendingWarning {
 export interface Effect {
     readonly intent: AnyIntent;
     readonly managedComment: ManagedComment | null;
-    /** The warning this comment records when it lands, or `null` (grace.md §3). */
+    /** The warning this comment records when it lands, or `null` (architecture.md §5). */
     readonly records: WarningToRecord | null;
 }
 
@@ -121,7 +121,7 @@ export interface Decision {
 
 /**
  * The refusal for an intent that names somebody else's item: one record is one
- * item (facts.md §4), so no other item's world is here to judge it against.
+ * item (architecture.md §2), so no other item's world is here to judge it against.
  */
 const NOT_THIS_RECORD: SafetyVerdict = {
     outcome: "refuse",
@@ -239,7 +239,7 @@ function managedCommentFor(
 
 /**
  * The warning comment the platform posts on an act's first sight, authored here
- * because no capability may request one (grace.md §2).
+ * because no capability may request one (architecture.md §5).
  */
 function warningEffectFor(act: AnyIntent, grace: DestructiveGrace): Intent<"postManagedComment"> {
     return {
@@ -314,7 +314,7 @@ function outcomeOf(
 
 /**
  * One intent through every gate — screen, own item, derived world, verdict. A
- * graced act is never approved on its first sight (grace.md §2).
+ * graced act is never approved on its first sight (architecture.md §5).
  */
 async function gateIntent(
     value: unknown,
@@ -610,7 +610,7 @@ export async function decide(
             }
 
             for (const intent of evaluated.intents) {
-                // The record IS one item: its projection is the only world (facts.md §4).
+                // The record IS one item: its projection is the only world (architecture.md §2).
                 const gated = await gateIntent(intent, declaration, facts, config, externals);
                 findings.push(...gated.findings);
                 if (gated.approved !== null) approved.push(gated.approved);

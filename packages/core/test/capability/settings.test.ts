@@ -1,5 +1,5 @@
 /**
- * The settings toolkit — `design/guides/capability-kits.md` §3.
+ * The settings toolkit — `packages/capabilities/authoring.md` §2.
  *
  * Two halves, in the order a reader meets them. The constructors first, each
  * against the rule its row of §3's table states, and then against what it says

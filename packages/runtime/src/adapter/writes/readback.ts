@@ -1,6 +1,6 @@
 /**
  * What GitHub says the item looks like now, and when "absent" may be believed.
- * A write is a promise; a read-back is the proof (`design/guides/write-operations.md`).
+ * A write is a promise; a read-back is the proof (`design/architecture.md` §5).
  * Presence is answered on FIRST sight; absence only after a second read a full gap
  * later, because a wrong "absent" duplicates a comment (D46). REST only — GraphQL
  * and search reads were never measured, and search indexing is known to lag.

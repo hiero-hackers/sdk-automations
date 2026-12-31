@@ -9,9 +9,9 @@
  * it proves the tables are COHERENT, never that they are COMPLETE. A
  * missing edge is consistently missing and passes every assertion below —
  * which is how D48's `readyToMerge → needsRevision` gap survived the first
- * implementation. Completeness comes from the audit and from maintainers;
- * `doc-drift.test.ts` at least stops the tables and the diagrams from
- * disagreeing about it.
+ * implementation. Completeness comes from the audit and from maintainers:
+ * the diagrams in `design/reference.md` §6 are drawn from these tables, so
+ * they show a gap and cannot catch one.
  */
 
 import { describe, it, expect } from "vitest";
@@ -21,7 +21,6 @@ import {
     PR_CAUSES,
     PR_MEANINGS,
     CLOSURE_CAUSES,
-    PROFILE_EDGES,
     canTransitionIssue,
     canTransitionPr,
     applyIssueTransition,
@@ -44,7 +43,7 @@ import { MAPPABLE_MEANINGS } from "../../src/config/index.js";
 const ALL_ISSUE_CAUSES: readonly IssueCause[] = ISSUE_CAUSES;
 const ALL_PR_CAUSES: readonly PrCause[] = PR_CAUSES;
 
-describe("issue flow (taxonomy.md §4)", () => {
+describe("issue flow (reference.md §6)", () => {
     const positions: (IssueMeaning | null)[] = [null, ...ISSUE_MEANINGS];
 
     it("allows exactly the documented edges and nothing else", () => {
@@ -91,7 +90,7 @@ describe("issue flow (taxonomy.md §4)", () => {
     });
 });
 
-describe("pull request flow (taxonomy.md §5)", () => {
+describe("pull request flow (reference.md §6)", () => {
     const positions: (PrMeaning | null)[] = [null, ...PR_MEANINGS];
 
     it("allows exactly the documented edges and nothing else", () => {
@@ -293,7 +292,7 @@ describe("work-item invariants (test-architecture: invariants layer)", () => {
         expect(state.meaning).toBe("inProgress");
     });
 
-    it("a blocked item refuses every capability transition (contracts/safety.md)", () => {
+    it("a blocked item refuses every capability transition (architecture.md §5)", () => {
         for (const to of [...ISSUE_MEANINGS, null]) {
             for (const cause of ALL_ISSUE_CAUSES) {
                 const { state, verdict } = applyIssueTransition(at("ready", { blocked: true }), {
@@ -417,33 +416,6 @@ describe("work-item invariants (test-architecture: invariants layer)", () => {
         for (const { verdict } of refusals) {
             expect(verdict.allowed).toBe(false);
             if (!verdict.allowed) expect(verdict.reason.length).toBeGreaterThan(0);
-        }
-    });
-});
-
-describe("the profile tables are exported for the drift check", () => {
-    it("PROFILE_EDGES mirrors the private tables, one entry per edge", () => {
-        expect(PROFILE_EDGES.issue).toHaveLength(7);
-        expect(PROFILE_EDGES.pullRequest).toHaveLength(10);
-    });
-
-    /**
-     * And carries the from/to PAIR — the only thing `doc-drift.test.ts`
-     * reads out of it, from another package this suite never runs. Counting
-     * entries says nothing about their contents: a projection that dropped
-     * every field, or produced nothing at all, is exactly seven and ten
-     * entries long.
-     *
-     * Stated as literals rather than as `ISSUE_EDGES.map(...)`, because a
-     * projection compared against its own construction proves nothing (§9).
-     */
-    it("PROFILE_EDGES carries the pair itself, and only the pair", () => {
-        expect(PROFILE_EDGES.issue[0]).toEqual({ from: null, to: "awaitingTriage" });
-        expect(PROFILE_EDGES.issue.at(-1)).toEqual({ from: "inProgress", to: null });
-        expect(PROFILE_EDGES.pullRequest[0]).toEqual({ from: null, to: "needsReview" });
-        expect(PROFILE_EDGES.pullRequest.at(-1)).toEqual({ from: "readyToMerge", to: null });
-        for (const edges of [PROFILE_EDGES.issue, PROFILE_EDGES.pullRequest]) {
-            for (const edge of edges) expect(Object.keys(edge).sort()).toEqual(["from", "to"]);
         }
     });
 });

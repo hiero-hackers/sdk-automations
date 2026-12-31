@@ -36,7 +36,7 @@ export interface ManagedIdentity {
 
 /**
  * The act a warning comment authorises, as its marker carries it: a composition with no
- * store between runs reads the warning back from the comment GitHub holds (grace.md §3).
+ * store between runs reads the warning back from the comment GitHub holds (architecture.md §5).
  */
 export interface WarningRecord {
     readonly effectId: string;
@@ -141,7 +141,7 @@ export function managedCommentOf(
 
 // ─── Reading untrusted bytes ─────────────────────────────────────────
 
-/** Why a comment body carries no readable identity (`design/contracts/catalogue.md`). */
+/** Why a comment body carries no readable identity (D125). */
 export const MANAGED_MARKER_REJECTIONS = [
     "noMarker",
     "oversized",

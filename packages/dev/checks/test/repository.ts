@@ -110,29 +110,19 @@ export function markdownDocuments(): Document[] {
         .map((path) => ({ doc: path, text: readFileSync(join(repoRoot, path), "utf8") }));
 }
 
-/** Every row ever written, and the file the D-id check resolves against. */
-export const REGISTER_HISTORY = "design/history/decisions.md";
-
 /**
- * The register: the binding subset and the history it is copied from. No
- * reference check reads either.
+ * The register: every row ever written. The D-id check resolves against it,
+ * and no reference check reads it.
  */
-export const REGISTER = ["design/constraints.md", "design/history/"];
+export const REGISTER = "design/decisions.md";
 
 /**
  * The corpus for the reference checks — every markdown document except the
- * register's two files.
- *
- * A row is written on the day it is taken and is never edited afterwards, so
- * it names the tree as it WAS: files that have since moved, been renamed or
- * been deleted. That holds for a row copied into the constraints page exactly
- * as it holds for one left in history, so both leave this corpus rather than
- * carving themselves out of it row by row.
+ * register. A row is never edited, so it names the tree as it WAS: files that
+ * have since moved, been renamed or been deleted.
  */
 export function referenceDocuments(): Document[] {
-    return markdownDocuments().filter(
-        ({ doc }) => !REGISTER.some((entry) => doc === entry || doc.startsWith(entry)),
-    );
+    return markdownDocuments().filter(({ doc }) => doc !== REGISTER);
 }
 
 /**

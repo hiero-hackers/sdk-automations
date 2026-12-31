@@ -1,6 +1,6 @@
 /**
  * The second gate: what `decide()` does with an intent that carries grace
- * (`design/guides/grace.md` §2).
+ * (`design/architecture.md` §5).
  *
  * The fixture is a capability with ONE graced act, so every row below is the
  * same intent meeting a different recorded warning. That is the whole of what
@@ -57,7 +57,7 @@ const declaration = declareCapability({
 const GRACE: DestructiveGrace = {
     hours: 7 * 24,
     // Whose clock this is: an issue with two stale assignees earns two
-    // warnings and two notices, told apart by nothing else (grace.md §3).
+    // warnings and two notices, told apart by nothing else (architecture.md §5).
     topic: "alice",
     warning: { body: "This assignment will be released on **2026-09-16**." },
     notice: { body: "This assignment was released." },
@@ -215,7 +215,7 @@ describe("with no warning recorded", () => {
         });
     });
 
-    /** The marker carries the act's authority, so a run with no store reads it back (grace.md §3). */
+    /** The marker carries the act's authority, so a run with no store reads it back (architecture.md §5). */
     it("writes the act's record into the warning's own marker", async () => {
         const intent = act();
 

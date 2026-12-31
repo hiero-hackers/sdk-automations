@@ -14,7 +14,7 @@ import type { RepositoryConfig } from "../config/index.js";
 import type { WriteRequest } from "../safety/index.js";
 import { finding, type Finding, type Subject } from "../report/index.js";
 
-/** The exact item and value an adapter may change (write-operations.md §7). */
+/** The exact item and value an adapter may change (architecture.md §5). */
 export function describeChange(intent: AnyIntent): string {
     const module = OPERATIONS[intent.operation] as OperationModule<IntentOperation>;
     return module.describeChange(intent);

@@ -1,6 +1,6 @@
 /**
  * Observed labels to workflow position — the projection human sovereignty
- * implies (`design/contracts/safety.md` §3).
+ * implies (`design/architecture.md` §5).
  *
  * More than one own-flow position is a conflict, never a repair: a conflicted
  * item has no `WorkItemState`, so it can never reach `applyTransition`.

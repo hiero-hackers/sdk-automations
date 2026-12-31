@@ -6,7 +6,7 @@ export const releaseAssignment: OperationHandler<"releaseAssignment"> = {
     verbs: ["releaseAssignment"],
     traits: { recordsWarning: false, activityRead: true },
 
-    /** Two calls, because a release is graced: the release, then its notice (grace.md §3). */
+    /** Two calls, because a release is graced: the release, then its notice (architecture.md §5). */
     plan: (effect) =>
         planWithNotice(
             effect,

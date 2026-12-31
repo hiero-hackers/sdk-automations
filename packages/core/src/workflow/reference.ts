@@ -45,7 +45,7 @@ function walk<M, C extends TransitionCause>(
             verdict: {
                 allowed: false,
                 code: "itemBlocked",
-                reason: "item is blocked — capability writes are paused (contracts/safety.md §3)",
+                reason: "item is blocked — capability writes are paused (design/architecture.md §5)",
             },
         };
     }

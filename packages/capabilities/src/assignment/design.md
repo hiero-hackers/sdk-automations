@@ -60,7 +60,7 @@ Released, someone else still assigned or `autoAssign` off:
 
 A sentence names a command with `commandWord()` and the platform spells it as this repository
 maps it (D254): mapped to `/release`, the first example reads "comment `/release`". The view still
-carries mapped names only (contract.md §2). A meaning is named, never its label.
+carries mapped names only (`packages/capabilities/authoring.md` §3.2). A meaning is named, never its label.
 
 ## What the config looks like
 

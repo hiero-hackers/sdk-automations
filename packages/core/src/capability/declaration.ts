@@ -22,7 +22,7 @@ import type { Spec } from "../config/spec.js";
 import { producerReads, producersReading, producesKind } from "./producers.js";
 
 /**
- * contract.md §1 triggers: what a capability wants to be woken for. An event
+ * Triggers: what a capability wants to be woken for. An event
  * IS a webhook producer, so a typo is a compile error and a need is answerable
  * at boot (`producers.ts`).
  */
@@ -38,7 +38,7 @@ export interface DeclaredMappings {
 }
 
 /**
- * A capability's self-description — contract.md §1. `settings` and
+ * A capability's self-description. `settings` and
  * `requiredMappings` are empty rather than absent when neither is wanted (D84).
  */
 export interface CapabilityDeclaration {
@@ -281,7 +281,7 @@ function checkAgainstCatalogue(declaration: CapabilityDeclaration): readonly str
             errors.push(`${at}: fact kind "${fact}" is not in the fact catalogue`);
         }
     }
-    // facts.md §3: a need is satisfiable only on a declared kind that carries the group.
+    // A need is satisfiable only on a declared kind that carries the group.
     for (const [kind, groups] of Object.entries(declaration.needs)) {
         if (groups.length === 0) continue;
         const known = isFactKind(kind);
@@ -359,7 +359,7 @@ export function validateCapabilityDeclarations(
     for (const name of duplicates(declarations.map((declaration) => declaration.name))) {
         errors.push(`duplicate capability name "${name}"`);
     }
-    // One automatic writer per position (taxonomy.md §2.2).
+    // One automatic writer per position (architecture.md §8).
     for (const meaning of duplicates(declarations.flatMap(({ labels }) => [...new Set(labels)]))) {
         errors.push(`label meaning "${meaning}" is set by more than one capability`);
     }

@@ -2,7 +2,7 @@
  * The adapter's answers to the questions core lets a capability ask: one arm per
  * name in core's `RESOLVER_NAMES`, and nothing else. Every answer is VERIFIED on
  * this side — whatever fails a check becomes a typed failure, never a shorter list
- * (`design/contracts/catalogue.md`, "unknown is not an answer"). A read the endpoint
+ * (`design/architecture.md` §2, "unknown is not an answer"). A read the endpoint
  * matrix has not confirmed is implemented here and answered `unavailable`, never sent.
  */
 
@@ -44,7 +44,7 @@ export interface ResolverSourceOptions {
     readonly repository: RepositoryRef;
     /** What these reads are charged to; unset spends from no lane (D192). */
     readonly allowance?: Allowance;
-    /** The label mapping `openAssignments` projects each assignment's labels through (contract.md §2). */
+    /** The label mapping `openAssignments` projects each assignment's labels through (authoring.md §3.2). */
     readonly config: RepositoryConfig;
     /** The declarations the shell ships; the adapter may not import them itself. */
     readonly knownCapabilities: readonly AdmittedCapability[];

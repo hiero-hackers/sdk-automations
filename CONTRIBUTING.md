@@ -14,7 +14,7 @@ Node 24 or newer. No tokens or credentials are needed: every test runs offline.
 | `pnpm --filter @hiero-hackers/automation-core test` | one package's tests |
 | `pnpm lint` | ESLint |
 | `pnpm format` | Prettier; CI fails on `pnpm format:check` |
-| `pnpm contracts` | regenerates the generated tables in `design/contracts/` and `docs/capabilities.md`; run it when a drift check fails |
+| `pnpm contracts` | regenerates `design/reference.md` and the generated tables in `docs/capabilities.md`; run it when a drift check fails |
 | `pnpm smoke:action` | builds the Action's bundle and runs it against a fake GitHub |
 
 ## Sign your commits (DCO)
@@ -50,7 +50,7 @@ Every issue carries exactly one difficulty label. Start at `good first issue`:
 ## Ground rules for changes
 
 - **One fact, one place.** If a value, list or rule already exists, derive it
-  ([`design/constraints.md`](design/constraints.md), D76 and D77).
+  ([`design/decisions.md`](design/decisions.md), D76 and D77).
 - **Every check gets a negative control.** Each invariant in
   [`packages/dev/checks/`](packages/dev/checks/) carries a case that proves the check can fail.
 - **Never weaken a gate to make it pass.** The mutation threshold in
@@ -83,10 +83,12 @@ Every issue carries exactly one difficulty label. Start at `good first issue`:
 
 ## Where the "why" lives
 
-- [`design/trace.md`](design/trace.md): one label from the event to the API call. Start here.
-- [`design/architecture.md`](design/architecture.md): the system as diagrams.
-- [`design/constraints.md`](design/constraints.md): the binding rules, with every row ever written
-  in [`design/history/decisions.md`](design/history/decisions.md).
+- [`design/architecture.md`](design/architecture.md): how it works, from the event to the API call. Start here.
+- [`design/goals.md`](design/goals.md): why it exists, and what it will not do.
+- [`design/threat-model.md`](design/threat-model.md): what can go wrong, and what stops it.
+- [`design/reference.md`](design/reference.md): the closed vocabularies, generated from the code.
+- [`design/decisions.md`](design/decisions.md): the decision register.
+- [`packages/capabilities/authoring.md`](packages/capabilities/authoring.md): writing a capability.
 - [`docs/`](docs/): the user docs.
 
 Pull requests are reviewed by the maintainers in [`.github/CODEOWNERS`](.github/CODEOWNERS). By

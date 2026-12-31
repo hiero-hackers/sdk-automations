@@ -1,6 +1,6 @@
 /**
  * Clock-triggered destructive actions — has the warning, the grace period and
- * the cancellation window been honoured (`design/guides/grace.md`)?
+ * the cancellation window been honoured (`design/architecture.md` §5)?
  */
 
 import type { RepositoryConfig } from "../config/index.js";
@@ -46,7 +46,7 @@ export interface DestructiveWarning {
 
 /**
  * A warning AUTHORED but not yet posted: only the applier can supply the two
- * instants, from the moment GitHub says the comment landed (grace.md §3).
+ * instants, from the moment GitHub says the comment landed (architecture.md §5).
  */
 export type PendingWarning = Omit<DestructiveWarningInput, "warnedAt" | "earliestActionAt">;
 
@@ -91,7 +91,7 @@ export function activitySinceWarning(
 }
 
 /**
- * FINDING(safety-grace-floor): grace.md names no floor; the number is a
+ * FINDING(safety-grace-floor): the design names no floor; the number is a
  * register decision (D154) and every plan is checked `>= MIN_GRACE_HOURS`.
  */
 export const MIN_GRACE_HOURS = 1;
@@ -118,7 +118,7 @@ function warningMatchesRequest(
     );
 }
 
-/** grace.md — every condition core can confirm before a future write. */
+/** architecture.md §5 — every condition core can confirm before a future write. */
 export function evaluateDestructive(
     plan: DestructivePlan,
     config: RepositoryConfig,
@@ -139,7 +139,7 @@ export function evaluateDestructive(
         return {
             outcome: "refuse",
             code: "noWarning",
-            reason: "no recorded warning — a destructive action never occurs on first observation (grace.md)",
+            reason: "no recorded warning — a destructive action never occurs on first observation (design/architecture.md §5)",
         };
     }
     if (!warningMatchesRequest(plan.warning.requestSnapshot, plan.request)) {
@@ -168,7 +168,7 @@ export function evaluateDestructive(
         return {
             outcome: "refuse",
             code: "graceBelowFloor",
-            reason: `grace period ${plan.warning.gracePeriodHours}h is below the ${MIN_GRACE_HOURS}h floor (grace.md)`,
+            reason: `grace period ${plan.warning.gracePeriodHours}h is below the ${MIN_GRACE_HOURS}h floor (design/architecture.md §5)`,
         };
     }
     const minimumActionAt = plan.warning.warnedAtMs + plan.warning.gracePeriodHours * HOUR_MS;
@@ -186,14 +186,14 @@ export function evaluateDestructive(
         return {
             outcome: "refuse",
             code: "graceRunning",
-            reason: "the grace period has not fully elapsed (grace.md)",
+            reason: "the grace period has not fully elapsed (design/architecture.md §5)",
         };
     }
     if (plan.qualifyingActivitySinceWarning) {
         return {
             outcome: "refuse",
             code: "activityCancelled",
-            reason: "the affected person provided qualifying activity during the grace period (grace.md)",
+            reason: "the affected person provided qualifying activity during the grace period (design/architecture.md §5)",
         };
     }
     // The shared internal path, not `evaluateWrite`, which refuses this class (D52).

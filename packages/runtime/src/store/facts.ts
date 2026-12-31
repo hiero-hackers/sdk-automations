@@ -50,7 +50,7 @@ export interface LandedWrite {
 }
 
 /**
- * One recorded destructive warning, as the row holds it (grace.md §4).
+ * One recorded destructive warning, as the row holds it (architecture.md §5).
  * Deliberately NOT a `DestructiveWarning`: the shell re-mints one through `createDestructiveWarning`, so bytes become authority only by passing back through it.
  */
 export interface StoredWarning {

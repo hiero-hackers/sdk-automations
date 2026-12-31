@@ -7,7 +7,7 @@
  * arm refuses to guess. A file list it could not walk to the end of, a head
  * commit it could not read, and a 404 the list did not explain are all
  * `unavailable` — "the file is not in there" and "nobody read the rest" are
- * different answers (`design/contracts/catalogue.md`).
+ * different answers (`design/architecture.md` §2).
  *
  * Absence is the ONE case the list explains: a pull request whose own file list
  * says `removed` gets the parser's no-file result, never a 404 read as consent.

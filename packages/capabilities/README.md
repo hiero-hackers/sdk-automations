@@ -13,9 +13,9 @@ would read from it; `assignment` lets a contributor claim an issue with a commen
 own claim the same way. What each triggers on, maps, reads and may write is the generated table in
 [`docs/capabilities.md`](../../docs/capabilities.md) — read that when this page and it disagree.
 
-Writing one is [`design/guides/first-capability.md`](../../design/guides/first-capability.md), an
-afternoon's walk that ends green at every step, and [`design/trace.md`](../../design/trace.md) for the
-route behind it; the tree is [`design/architecture.md`](../../design/architecture.md) §1.
+Writing one is [`authoring.md`](authoring.md), an afternoon's walk that ends green at every step.
+Designs not yet built are in [`proposals/`](proposals/). The route behind a capability is
+[`design/architecture.md`](../../design/architecture.md) §4, and the tree is §1.
 
 ```bash
 pnpm --filter @hiero-hackers/automation-capabilities test

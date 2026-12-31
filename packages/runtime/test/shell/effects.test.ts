@@ -281,7 +281,7 @@ describe("the operation a call belongs to", () => {
 });
 
 /**
- * A graced act is two calls (grace.md §3): the act, then the notice saying
+ * A graced act is two calls (architecture.md §5): the act, then the notice saying
  * what the App did. Order is the whole guarantee — the plan stops at the first
  * refusal, so a notice can never claim an act that did not land.
  */

@@ -3,9 +3,8 @@
  * rows all point at something that exists. A reference that points at nothing
  * breaks nothing and warns nobody, so only a test can see the rot.
  *
- * The corpus is every document EXCEPT the register's two files, the
- * constraints page and its history (`referenceDocuments`): a row is never
- * edited and names the tree as it was on the day it was taken.
+ * The corpus is every document EXCEPT the register (`referenceDocuments`): a
+ * row is never edited and names the tree as it was on the day it was taken.
  * One invariant per file (D89).
  *
  * A document path is checked in one more corpus: `src/` and `test/`. Moving a
@@ -17,7 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REGISTER_HISTORY, referenceDocuments, repoRoot, sourceFiles } from "./repository.js";
+import { REGISTER, referenceDocuments, repoRoot, sourceFiles } from "./repository.js";
 
 describe("documents cite files that exist", () => {
     const docs = referenceDocuments();
@@ -28,10 +27,10 @@ describe("documents cite files that exist", () => {
     // so it goes invisible rather than turning up dangling (D112).
     const PATH = /\b(packages\/[A-Za-z0-9._/-]+?\/(?:src|test)\/[A-Za-z0-9._/-]+\.ts)\b/g;
 
-    // Exactly the two knowledge roots. A bare `examples/x.yml` is a
+    // The two knowledge roots, and a page beside its package. A bare `examples/x.yml` is a
     // docs-RELATIVE link (D97) and `links.test.ts`'s job, not a repo-rooted
     // path; `docs/examples/…` still matches here.
-    const DOC_PATH = /\b((?:design|docs)\/[A-Za-z0-9._/-]+\.(?:md|yml))\b/g;
+    const DOC_PATH = /\b((?:design|docs|packages)\/[A-Za-z0-9._/-]+\.(?:md|yml))\b/g;
 
     it("finds documents and citations to check", () => {
         expect(docs.length).toBeGreaterThan(5);
@@ -196,13 +195,9 @@ describe("documents name files that exist", () => {
 /**
  * A decision id is neither a path nor a filename, so the checks above cannot
  * see it: `D77` was cited three times in `core/src` before its row existed.
- *
- * Resolved against HISTORY, which holds every id ever written. The constraints
- * page holds only the binding subset, so a source comment citing a row that
- * has stopped binding still resolves.
  */
 describe("code cites decisions that exist", () => {
-    const register = readFileSync(join(repoRoot, REGISTER_HISTORY), "utf8");
+    const register = readFileSync(join(repoRoot, REGISTER), "utf8");
     const recorded = new Set([...register.matchAll(/^\| (D\d+) \|/gm)].map((m) => m[1]!));
 
     const sources = sourceFiles(["src"]).map((file) => ({

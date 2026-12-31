@@ -63,7 +63,7 @@ moment of the sweep; `1` (the default) welcomes anyone who has never had a pull 
 `0` welcomes nobody.
 
 `guides` is a MAPPING and not a list, because the settings toolkit has no constructor for a list of
-records (`design/guides/capability-kits.md` §3, and §3.3's rule that the design's config is what
+records (`packages/capabilities/authoring.md` §2, and §2.3's rule that the design's config is what
 moves). The keys are the maintainer's own and are read by nothing; the order they are written in is
 the order the comment lists them in.
 
@@ -107,7 +107,7 @@ flowchart LR
 
 | Phase | Ships | Needs first |
 |---|---|---|
-| 1 | the welcome, on the hourly sweep | a `mergedCount({ login })` resolver that ANSWERS, and before that a DECISION about which read it sends: it is not in `RESOLVER_NAMES`, and `design/findings/endpoint-permission-matrix.md` holds two candidate rows for "merged pull requests by one author", both probed and NOT adopted. `GET /search/issues` answers in one call but draws on its own thirty-per-minute budget and runs on an eventually-consistent index — a count that is sometimes low would welcome a returning contributor as a newcomer, the one mistake this capability must not make. `GET /pulls?state=closed` is exact and on the ordinary budget but cannot filter by author server-side, so it costs the whole closed history per assignee per sweep. The decision needs a cost model against the fleet budget (Q10) and a register row |
+| 1 | the welcome, on the hourly sweep | a `mergedCount({ login })` resolver that ANSWERS, and before that a DECISION about which read it sends: it is not in `RESOLVER_NAMES`, and `packages/dev/lab/endpoint-permission-matrix.md` holds two candidate rows for "merged pull requests by one author", both probed and NOT adopted. `GET /search/issues` answers in one call but draws on its own thirty-per-minute budget and runs on an eventually-consistent index — a count that is sometimes low would welcome a returning contributor as a newcomer, the one mistake this capability must not make. `GET /pulls?state=closed` is exact and on the ordinary budget but cannot filter by author server-side, so it costs the whole closed history per assignee per sweep. The decision needs a cost model against the fleet budget (Q10) and a register row |
 | 2 | the welcome at the moment the assignment arrives | an assignee group a WEBHOOK can fill. `AssigneeClock` carries `assignedAt` and `lastWorkingAt`, which no `issues` payload carries, so the producers registry has the `issues` webhook reading no group at all. Either a clockless arrival fact or a second group — not a registry row |
 | 3 | the commands sentence in the repository's own words | nothing: `commandWord()` names a command and the platform spells it (D254). The welcome above still names `working` and `unassign` in words and points at the configuration |
 | 4 (candidate) | a second welcome variant for a contributor's first pull request | the `pull_request` facts already carry `author`; the same resolver |

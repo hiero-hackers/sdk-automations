@@ -28,7 +28,7 @@ A title, then sections of tables, code blocks, diagrams and the rules a reader a
 
 - A page that restates another page, the register or generated output is merged or dropped.
 - A rule with no other home stays, in the fewest plain words.
-- The register (`design/constraints.md`, `design/history/`) is never edited to shorten it.
+- The register (`design/decisions.md`) is never edited to shorten it.
 
 ## Before trimming, renaming or deleting
 

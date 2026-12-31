@@ -1,6 +1,6 @@
 /**
  * The general entry point — every action class EXCEPT
- * `clockTriggeredDestructive` (`design/contracts/safety.md`).
+ * `clockTriggeredDestructive` (`design/architecture.md` §5).
  */
 
 import type { RepositoryConfig } from "../config/index.js";

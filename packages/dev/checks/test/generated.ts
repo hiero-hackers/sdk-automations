@@ -1,41 +1,19 @@
 /**
- * Everything `pnpm contracts` writes, and the worklist it walks: the contract
- * tables of `design/contracts/catalogue.md`, `design/contracts/facts.md` and
- * `design/contracts/safety.md`, the capability table and settings trees of
- * `docs/capabilities.md`, the constructor table of
- * `design/guides/capability-kits.md` §3, and — whole rather than in blocks —
- * the editor schema `editor-schema.ts` renders and the committed value each
- * shipped example parses to (`examples.ts`).
+ * Everything `pnpm contracts` writes, and the worklist it walks: the reference
+ * page `design/reference.md`, whole; the capability table and settings trees
+ * of `docs/capabilities.md`, in blocks; the editor schema `editor-schema.ts`
+ * renders and the committed value each shipped example parses to
+ * (`examples.ts`), whole.
  *
- * The locks used to compare COLUMNS — a row list here, a permission there —
- * which left every cell no assertion reached free to drift, and left a red
- * lock with no instruction beyond "edit the table by hand until it matches".
- * Generating the whole table answers both: the document holds no fact the
- * code does not, and `pnpm contracts` is the fix.
+ * A generated table holds no fact the code does not, and `pnpm contracts` is
+ * the fix for a red lock. Two things the registries cannot give are maps HERE,
+ * each a mapped type over the code's own union, so a new operation, meaning or
+ * code fails to compile until its entry follows (D76): the names of types,
+ * which reach no runtime value, and the per-row sentence.
  *
- * Two things the registries cannot give, so both are maps HERE and both are
- * mapped types over the code's own unions — a new operation, meaning or code
- * fails to compile until its entry follows (D76). The first is the desired
- * shape's field names and a resolver's input and output type names, which are
- * types and reach no runtime value. The second is the per-row sentence: a cell
- * that is prose is the one thing a generator cannot derive, so it lives here
- * where the review question is "is this sentence still true", asked once,
- * rather than in a document nothing compares.
- *
- * A table whose rows are all data keeps no sentence at all — the prose that
- * used to sit in a `Carries` column moved under the table, where review owns
- * it and no generator has to reproduce it. The constructor table did the same:
- * its `Rule it carries` column is a list below the block now.
- *
- * The settings surfaces are the same idea one layer down. A spec describes
- * itself, so the tree a maintainer reads, the sentence beside each key and the
- * schema their editor checks against are all walks of `describeSpec` — and the
- * sentence lives with the field rather than in three documents nothing
- * compares.
- *
- * NOT generated: everything outside the markers. The prose around each table
- * is hand-written and stays that way, which is why the rewriter replaces
- * blocks rather than files.
+ * The settings surfaces are walks of `describeSpec`: the tree a maintainer
+ * reads, the sentence beside each key and the schema their editor checks
+ * against.
  */
 
 import {
@@ -49,10 +27,12 @@ import {
     FACT_KINDS,
     flag,
     INTENT_OPERATIONS,
+    ISSUE_EDGES,
     logins,
     MAPPABLE_MEANINGS,
     meanings,
     MEANING_FACTS,
+    PR_EDGES,
     PRODUCER_NAMES,
     producerReads,
     producesKind,
@@ -212,73 +192,68 @@ const MEANING_WRITABLE: { readonly [M in MappableMeaning]: string } = {
     blocked: "**no — human authority only (D79)**",
 };
 
-/** The four tables of `design/contracts/catalogue.md`, in document order. */
-export function renderCatalogueTables(): readonly GeneratedBlock[] {
-    return [
-        {
-            name: "facts",
-            markdown: table(
-                ["Kind", "Groups"],
-                FACT_KINDS.map((kind) => [
-                    code(kind),
-                    codeList(FACT_GROUPS.filter((group) => carriesFactGroup(kind, group))),
-                ]),
-            ),
-        },
-        {
-            name: "resolvers",
-            markdown: table(
-                ["Resolver", "Input", "Output"],
-                RESOLVER_NAMES.map((name) => [
-                    code(name),
-                    code(RESOLVER_SIGNATURES[name].input),
-                    code(RESOLVER_SIGNATURES[name].output),
-                ]),
-            ),
-        },
-        {
-            name: "intents",
-            markdown: table(
-                ["Operation", "Desired", "Idempotency", "Action class", "Permission"],
-                keysOf(INTENT_OPERATIONS).map((operation) => [
-                    code(operation),
-                    codeList(DESIRED_FIELDS[operation]),
-                    code(INTENT_OPERATIONS[operation].idempotencyClass),
-                    code(INTENT_OPERATIONS[operation].actionClassFloor),
-                    code(INTENT_OPERATIONS[operation].permission),
-                ]),
-            ),
-        },
-        {
-            name: "meanings",
-            markdown: table(
-                ["Meaning", "Flow", "Capability-writable"],
-                MAPPABLE_MEANINGS.map((meaning) => [
-                    code(meaning),
-                    FLOW_NAMES[MEANING_FACTS[meaning].flow],
-                    MEANING_WRITABLE[meaning],
-                ]),
-            ),
-        },
-    ];
+/** The capabilities whose declaration may set a meaning: its automatic writers (D220). */
+function settersOf(meaning: MappableMeaning): string {
+    const setters = shippedCapabilities()
+        .filter(({ labels }) => labels.includes(meaning))
+        .map(({ name }) => code(name));
+    return setters.length === 0 ? "—" : setters.join(", ");
+}
+
+function factsTable(): string {
+    return table(
+        ["Kind", "Groups"],
+        FACT_KINDS.map((kind) => [
+            code(kind),
+            codeList(FACT_GROUPS.filter((group) => carriesFactGroup(kind, group))),
+        ]),
+    );
+}
+
+function resolversTable(): string {
+    return table(
+        ["Resolver", "Input", "Output"],
+        RESOLVER_NAMES.map((name) => [
+            code(name),
+            code(RESOLVER_SIGNATURES[name].input),
+            code(RESOLVER_SIGNATURES[name].output),
+        ]),
+    );
+}
+
+function intentsTable(): string {
+    return table(
+        ["Operation", "Desired", "Idempotency", "Action class", "Permission"],
+        keysOf(INTENT_OPERATIONS).map((operation) => [
+            code(operation),
+            codeList(DESIRED_FIELDS[operation]),
+            code(INTENT_OPERATIONS[operation].idempotencyClass),
+            code(INTENT_OPERATIONS[operation].actionClassFloor),
+            code(INTENT_OPERATIONS[operation].permission),
+        ]),
+    );
+}
+
+function meaningsTable(): string {
+    return table(
+        ["Meaning", "Flow", "Capability-writable", "Set by"],
+        MAPPABLE_MEANINGS.map((meaning) => [
+            code(meaning),
+            FLOW_NAMES[MEANING_FACTS[meaning].flow],
+            MEANING_WRITABLE[meaning],
+            settersOf(meaning),
+        ]),
+    );
 }
 
 // ─── The producer table ──────────────────────────────────────────────
 
 /**
- * The producer table of `design/contracts/facts.md` §2, from `PRODUCERS`.
- *
- * One row per producer and per kind it makes a record of, because the registry
- * is keyed that way and a producer that reads differently on the two kinds —
- * the sweep, whose issues carry no `review` — cannot be told the truth about in
- * one row. `position` is a column of constants: every producer reads it, and a
- * table that omitted it would read as though some producer might not.
- *
- * A cell is what the row PROMISES. A read the endpoint-permission matrix has
- * not confirmed still leaves its group unread on the day, which is the prose
- * under the table's job to say, not a generator's.
+ * One row per producer and per kind it makes a record of, from `PRODUCERS`. A
+ * cell is what the row PROMISES: a failed or unconfirmed read still leaves its
+ * group unread on the day.
  */
-export function renderProducerTable(): readonly GeneratedBlock[] {
+function producerTable(): string {
     const rows = PRODUCER_NAMES.flatMap((producer) =>
         FACT_KINDS.filter((kind) => producesKind(producer, kind)).map((kind) => [
             code(producer),
@@ -293,12 +268,7 @@ export function renderProducerTable(): readonly GeneratedBlock[] {
             ),
         ]),
     );
-    return [
-        {
-            name: "producers",
-            markdown: table(["Producer", "Kind", "position", ...FACT_GROUPS], rows),
-        },
-    ];
+    return table(["Producer", "Kind", "position", ...FACT_GROUPS], rows);
 }
 
 // ─── The safety engine's code tables ─────────────────────────────────
@@ -407,28 +377,22 @@ const RECORD_ONLY_CODES: { readonly [C in RecordOnlyCode]: string } = {
         "The capability's mode is `observe` or `dry-run`: its block's own `mode`, or the file's where the block states none.",
 };
 
-/** The two verdict-code tables of `design/contracts/safety.md`. */
-export function renderSafetyCodeTables(): readonly GeneratedBlock[] {
-    return [
-        {
-            name: "refusal-codes",
-            markdown: table(
-                ["Code", "Raised by", "Meaning"],
-                keysOf(REFUSAL_CODES).map((name) => [
-                    code(name),
-                    REFUSAL_CODES[name].raisedBy,
-                    REFUSAL_CODES[name].meaning,
-                ]),
-            ),
-        },
-        {
-            name: "record-only-codes",
-            markdown: table(
-                ["Code", "Raised when"],
-                keysOf(RECORD_ONLY_CODES).map((name) => [code(name), RECORD_ONLY_CODES[name]]),
-            ),
-        },
-    ];
+function refusalCodesTable(): string {
+    return table(
+        ["Code", "Raised by", "Meaning"],
+        keysOf(REFUSAL_CODES).map((name) => [
+            code(name),
+            REFUSAL_CODES[name].raisedBy,
+            REFUSAL_CODES[name].meaning,
+        ]),
+    );
+}
+
+function recordOnlyCodesTable(): string {
+    return table(
+        ["Code", "Raised when"],
+        keysOf(RECORD_ONLY_CODES).map((name) => [code(name), RECORD_ONLY_CODES[name]]),
+    );
 }
 
 // ─── The shipped capabilities, for a maintainer ──────────────────────
@@ -775,15 +739,8 @@ const CONSTRUCTORS: { readonly [K in FieldDescription["kind"]]: ConstructorFacts
     block: { reads: "an enabled-block", forms: [["block(fields)", block({})]] },
 };
 
-/**
- * The constructor table of `design/guides/capability-kits.md` §3.
- *
- * Two derived columns and one reviewed one. The rule each constructor carries
- * beyond its absence — a guard naming a meaning demands its mapping, a tier's
- * order is `SKILL_TIERS` rather than the file's — is prose no `describe()`
- * reports, so it is a list under the block.
- */
-export function renderConstructorTable(): readonly GeneratedBlock[] {
+/** One row per FORM: a constructor that answers differently by option is two rows. */
+function constructorTable(): string {
     const rows = keysOf(CONSTRUCTORS).flatMap((kind) =>
         CONSTRUCTORS[kind].forms.map(([written, field]) => [
             code(written),
@@ -791,12 +748,59 @@ export function renderConstructorTable(): readonly GeneratedBlock[] {
             code(field.describe().absent),
         ]),
     );
-    return [
-        {
-            name: "constructors",
-            markdown: table(["Constructor", "Reads", "Absent reads as"], rows),
-        },
-    ];
+    return table(["Constructor", "Reads", "Absent reads as"], rows);
+}
+
+// ─── The reference page ──────────────────────────────────────────────
+
+/** An edge of either flow, as the diagram needs it. */
+interface DrawnEdge {
+    readonly from: string | null;
+    readonly to: string | null;
+    readonly causes: readonly string[];
+}
+
+/** One flow as a Mermaid state diagram: an arrow per edge, labelled with its causes. */
+function flowDiagram(edges: readonly DrawnEdge[]): string {
+    const state = (meaning: string | null): string => meaning ?? "[*]";
+    const arrows = edges.map(
+        ({ from, to, causes }) => `    ${state(from)} --> ${state(to)}: ${causes.join(", ")}`,
+    );
+    return ["```mermaid", "stateDiagram-v2", ...arrows, "```"].join("\n");
+}
+
+export const REFERENCE_PATH = "design/reference.md";
+
+/** The page's sections, in order. A section's number is its place here, and source cites it. */
+export const REFERENCE_SECTIONS = [
+    "Facts",
+    "Producers",
+    "Resolvers",
+    "Intents",
+    "Meanings",
+    "The workflow map",
+    "Refusal codes",
+    "Record-only codes",
+    "Settings constructors",
+] as const;
+
+/** `design/reference.md`, whole: a numbered heading and what the code generates under it. */
+export function renderReference(): string {
+    const bodies: { readonly [S in (typeof REFERENCE_SECTIONS)[number]]: string } = {
+        Facts: factsTable(),
+        Producers: producerTable(),
+        Resolvers: resolversTable(),
+        Intents: intentsTable(),
+        Meanings: meaningsTable(),
+        "The workflow map": `${flowDiagram(ISSUE_EDGES)}\n\n${flowDiagram(PR_EDGES)}`,
+        "Refusal codes": refusalCodesTable(),
+        "Record-only codes": recordOnlyCodesTable(),
+        "Settings constructors": constructorTable(),
+    };
+    const sections = REFERENCE_SECTIONS.map(
+        (name, index) => `## ${String(index + 1)}. ${name}\n\n${bodies[name]}\n`,
+    );
+    return `# Reference\n\nEvery table is generated from the code by \`pnpm contracts\`.\n\n${sections.join("\n")}`;
 }
 
 // ─── The runner's worklists ──────────────────────────────────────────
@@ -804,10 +808,6 @@ export function renderConstructorTable(): readonly GeneratedBlock[] {
 /** Every document with generated blocks — the runner's whole worklist. */
 export function generatedDocuments(): readonly GeneratedDocument[] {
     return [
-        { path: "design/contracts/catalogue.md", blocks: renderCatalogueTables() },
-        { path: "design/contracts/facts.md", blocks: renderProducerTable() },
-        { path: "design/contracts/safety.md", blocks: renderSafetyCodeTables() },
-        { path: "design/guides/capability-kits.md", blocks: renderConstructorTable() },
         {
             path: "docs/capabilities.md",
             blocks: [...renderCapabilityTable(), ...renderSettingsTrees()],
@@ -822,16 +822,14 @@ export interface GeneratedFile {
 }
 
 /**
- * The files written whole rather than block by block. JSON carries no comment
- * syntax, so a marker pair has nowhere to live — and neither the schema nor a
- * committed example value has prose around it to preserve, which is why
- * writing the file is the whole job.
- *
- * The example snapshots are here so that `pnpm contracts` is the ONE repair
- * for every generated artifact. They were the one artifact whose repair was
- * `vitest -u` inside this package, which is written down nowhere — and a
- * capability that moves an example moves them.
+ * The files written whole rather than block by block: nothing in them is
+ * hand-written, so writing the file is the whole job, and `pnpm contracts` is
+ * the ONE repair for every generated artifact.
  */
 export function generatedFiles(): readonly GeneratedFile[] {
-    return [{ path: SCHEMA_PATH, text: renderEditorSchema() }, ...exampleSnapshots()];
+    return [
+        { path: REFERENCE_PATH, text: renderReference() },
+        { path: SCHEMA_PATH, text: renderEditorSchema() },
+        ...exampleSnapshots(),
+    ];
 }

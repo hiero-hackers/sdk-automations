@@ -1,4 +1,4 @@
-/** One write operation's handler, in TypeScript: write-operations.md §3 is the contract. */
+/** One write operation's handler, in TypeScript. */
 
 import type {
     Allowance,
@@ -59,7 +59,7 @@ export interface SendContext {
 
 /**
  * One act's calls: the act, and where it carries one the notice that says what the App did —
- * a graced act's (grace.md §3) or an act's own. Two calls in that order, because the plan stops at the first refusal — so a notice can never claim an act that did not land.
+ * a graced act's (architecture.md §5) or an act's own. Two calls in that order, because the plan stops at the first refusal — so a notice can never claim an act that did not land.
  */
 export function planWithNotice(effect: Effect, act: Call, notice: string | null): Plan {
     if (notice === null) return { ok: true, calls: [act] };
@@ -85,7 +85,7 @@ export function planWithNotice(effect: Effect, act: Call, notice: string | null)
 
 /** What the choreography around a handler must know about its operation, declared rather than hard-coded (D210). */
 export interface OperationTraits {
-    /** A landed call of this operation is the warning a graced act promised (grace.md §3). */
+    /** A landed call of this operation is the warning a graced act promised (architecture.md §5). */
     readonly recordsWarning: boolean;
     /** The fresh gate reads the affected person's activity before a graced act of this operation. */
     readonly activityRead: boolean;

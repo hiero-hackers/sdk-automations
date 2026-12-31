@@ -1,6 +1,6 @@
 /**
  * Every confirmed read as a checkable shape: the row of
- * `design/findings/endpoint-permission-matrix.md` it cites, the one request that answers
+ * `packages/dev/lab/endpoint-permission-matrix.md` it cites, the one request that answers
  * it, and the properties its reader depends on. Shapes only — no values, no counts.
  */
 

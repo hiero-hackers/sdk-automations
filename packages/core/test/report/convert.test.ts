@@ -41,7 +41,7 @@ describe("a refusal is not automatically a problem", () => {
     });
 
     /**
-     * The one refusal that is `info` rather than `notice` (grace.md §2).
+     * The one refusal that is `info` rather than `notice` (architecture.md §5).
      * `notice` says nothing happened and that was intended; a running grace is
      * something HAPPENING — the platform warned, and is waiting exactly as long
      * as it said it would. An operator reading the report should see the plan

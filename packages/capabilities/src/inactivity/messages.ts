@@ -53,7 +53,7 @@ export function closeReason(reapAfter: number): string {
     return `This pull request was closed after ${lasting(reapAfter)} of inactivity.`;
 }
 
-/** What the platform posts once a close lands: the reason that fired, and the way back (grace.md §3). */
+/** What the platform posts once a close lands: the reason that fired, and the way back (architecture.md §5). */
 export function closeNotice(reason: ReapReason, reapAfter: number): string {
     return `We closed this pull request because it has ${REASON_PHRASE[reason]} without development activity for ${lasting(reapAfter)}. Want to keep going? Push your changes and ask a maintainer to reopen it.`;
 }

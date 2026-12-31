@@ -92,7 +92,7 @@ export function createItemDecider(options: ItemDeciderOptions): DecideItem {
     const { store, capabilities, externals, repository, clock, applier } = options;
 
     /**
-     * The recorded warning binds to the store HERE, because it is the store's own record rather than the item's, so every composition holding one can answer it with credentials or without (grace.md §2).
+     * The recorded warning binds to the store HERE, because it is the store's own record rather than the item's, so every composition holding one can answer it with credentials or without (architecture.md §5).
      */
     const warningFor = recordedWarningsIn(store.ledger);
 

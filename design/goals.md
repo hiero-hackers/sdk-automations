@@ -33,22 +33,6 @@ Python SDK bot migrated or declined in writing, and `v1.0.0` attested.
 - Inventing workflow policy without maintainer demand.
 - Configuration inheritance from an organization `.github`.
 
-## Next
-
-The plan, phases A to J, lives beside the repository: the folder
-`sdk-automations-action-delivery-2026-10-16/`, file `sdk-automations-action-delivery-plan.md`.
-
-1. **Promote analytics** (Phase E): dry-run, then each capability active by its own written
-   approval (D236).
-2. **Docs** (Phase D): the installing and troubleshooting pages carry the Action.
-3. **Python SDK migration** (Phase G): each bot becomes a capability, dry-run beside the running
-   bot for seven days, then one pull request that removes the bot and sets the capability active.
-4. **Second repository and v1.0** (Phase H): the JavaScript SDK first, then the tag.
-5. **Finish retiring the hosted shell** (Phase I): the options and exports only the hosted shell
-   used are still to cut.
-
-Phase F, finishing the shipped capabilities, goes by demand.
-
 ## Working rule
 
 Keep each change independently reviewable. Prefer one run, one in-memory ledger and the existing
@@ -57,9 +41,15 @@ retries must not duplicate effects; every effect must be explainable from GitHub
 register row records only a belief about GitHub or about safety. A lab protocol runs before any new
 endpoint is written to.
 
-## Open questions about maintainers
+## Principles
 
-Beliefs with no evidence yet, answered per repository.
+P2–P8 bind ([`decisions.md`](decisions.md) §2). P1 and P9 stopped with the hosted shell (D257).
+
+## Open questions
+
+Register rows still open: Q2, Q3, Q4, Q6, Q7, Q12, Q13, Q14 ([`decisions.md`](decisions.md) §4).
+
+**About maintainers.** Beliefs with no evidence yet, answered per repository.
 
 1. Will maintainers merge a workflow that grants a third-party Action write access to issues and
    pull requests at all?
@@ -76,3 +66,18 @@ Beliefs with no evidence yet, answered per repository.
 12. Will a second repository volunteer for a reversible pilot? hiero-hackers/analytics is the first.
 13. Who maintains and releases the Action, and will organization policy permit its workflow,
     including `pull_request_target` on a public repository?
+
+**About security** ([`threat-model.md`](threat-model.md)).
+
+- Whether a Hiero repository runs under the shared identity or a dedicated App's token. The shared
+  one is the default, and is what makes a forged marker possible.
+- What a run may carry to the next, beyond the cursor, and how it is trusted.
+- How long run summaries, logs and the cursor artifact are kept. They follow the repository's own
+  settings; nothing here decides it.
+- Who may approve active or destructive modes. Answered for ring-zero by D126. In a repository it
+  is the review of the pull request that sets `arm-writes: "true"`. Wider than that, it is
+  unanswered.
+- Per-actor command budgets, which must be set within the measured ceilings.
+- Focused abuse tests for projection templates.
+- Whether any capability beyond configReport needs pull-request-ref reads, and how they are labeled.
+- Whether custom callbacks are ever needed.

@@ -147,7 +147,7 @@ describe("validateCapabilityDeclarations", () => {
     });
 
     /**
-     * facts.md §3: `review` is the pull request's alone, so an issue-only
+     * `review` is the pull request's alone, so an issue-only
      * declaration needing it names a group no record it receives could hold.
      * Refused once at boot, rather than skipped in silence on every record.
      */

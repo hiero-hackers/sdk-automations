@@ -86,7 +86,7 @@ const triage: EngineCapability = {
 
 /**
  * A webhook-shaped issue record: the projection read, every group marked
- * unread — what `normalize/` produces (facts.md §2).
+ * unread — what `normalize/` produces (reference.md §2).
  */
 const webhookIssue = (over: Partial<IssueFacts> = {}): IssueFacts => ({
     kind: "issue",
@@ -774,7 +774,7 @@ describe("paths the delivery tests never walk", () => {
     });
 
     /**
-     * One record is one item (facts.md §4). There is no list to look an item up
+     * One record is one item (architecture.md §2). There is no list to look an item up
      * in, so the projection every intent of one decision is judged against is
      * the record's own — and an intent naming a NEIGHBOURING item has no world
      * of its own here, so it is refused rather than judged against someone
@@ -854,7 +854,7 @@ describe("paths the delivery tests never walk", () => {
     });
 
     /**
-     * facts.md §4's other half. A webhook record marks `assignees` unread, so a
+     * architecture.md §2's other half. A webhook record marks `assignees` unread, so a
      * capability that declared the need is skipped and SAYS so — the
      * alternative is judging a clock from a list nobody read.
      */
@@ -1173,7 +1173,7 @@ describe("every fallible seam is contained", () => {
                 const handle = platform as {
                     resolve(q: string, i: unknown): Promise<{ ok: boolean; reason?: string }>;
                 };
-                // Unknown is not an answer (`design/contracts/catalogue.md`):
+                // Unknown is not an answer (`design/architecture.md` §2):
                 // a broken lookup is never an empty one.
                 expect(
                     await handle.resolve("linkedIssues", { item: { kind: "issue", number: 1 } }),
@@ -1407,7 +1407,7 @@ describe("a comment addressed to a principal is resolved by the platform", () =>
     });
 });
 
-describe("describeChange — the exact item and value, pinned (write-operations.md §7)", () => {
+describe("describeChange — the exact item and value, pinned (architecture.md §5)", () => {
     it("names each operation's change precisely", () => {
         const base = intentFactory("triage", {
             repository: { owner: "o", repo: "r" },

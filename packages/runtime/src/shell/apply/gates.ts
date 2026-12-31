@@ -69,7 +69,7 @@ function projectionFrom(
 }
 
 /**
- * The recorded-warning seam, over the effect ledger (grace.md §2).
+ * The recorded-warning seam, over the effect ledger (architecture.md §5).
  * Nothing here validates; the destructive gate matches the snapshot to the request.
  */
 export function recordedWarningsIn(
@@ -112,7 +112,7 @@ export function createGate(options: GateOptions): Gate {
 
     /**
      * The recorded warning, read from the SAME ledger the applier appends to.
-     * Not through `externals`: a warning is the platform's own record, so the credential-free path can still gate its own destructive acts (grace.md §2).
+     * Not through `externals`: a warning is the platform's own record, so the credential-free path can still gate its own destructive acts (architecture.md §5).
      */
     const warningFor = recordedWarningsIn(ledger);
 
@@ -233,7 +233,7 @@ export function createGate(options: GateOptions): Gate {
                 modes.value,
             ),
         };
-        // The same two gates the decision used (grace.md §2): the record is re-read
+        // The same two gates the decision used (architecture.md §5): the record is re-read
         // here, so a re-warned repository changes the answer.
 
         const verdict =

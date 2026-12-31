@@ -116,7 +116,7 @@ export function groupsNeeded(
     return PRODUCERS.sweep[kind].filter((group) => needed.has(group));
 }
 
-/** One record with the named groups read, every other group `Unread` — facts.md §3. */
+/** One record with the named groups read, every other group `Unread`. */
 export type ReadGroups<F extends Facts, N extends FactGroup> = {
     readonly [K in keyof F]: K extends N
         ? Exclude<F[K], Unread>
