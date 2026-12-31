@@ -53,8 +53,9 @@ Every issue carries exactly one difficulty label. Start at `good first issue`:
   ([`design/decisions.md`](design/decisions.md), D76 and D77).
 - **Every check gets a negative control.** Each invariant in
   [`packages/dev/checks/`](packages/dev/checks/) carries a case that proves the check can fail.
-- **Never weaken a gate to make it pass.** The mutation threshold in
-  [`packages/core/stryker.config.json`](packages/core/stryker.config.json) breaks the build below 90.
+- **Never weaken a gate to make it pass.** Each package's `mutation-floors.json`, such as
+  [`packages/core/mutation-floors.json`](packages/core/mutation-floors.json), sets the mutation score
+  each source path must keep.
 - **A claim about code becomes a check; a claim about prose stays prose.** A vocabulary, a table of
   codes or a layer rule gets a check in `packages/dev/checks`.
 - **Credentials and raw captures are never tracked.** A test enforces it

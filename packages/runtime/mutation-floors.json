@@ -1,0 +1,14 @@
+{
+    "src/store/": 96,
+    "src/shell/apply/": 90,
+    "src/adapter/writes/": 90,
+    "src/adapter/reads/": 90,
+    "src/adapter/client/": 89,
+    "src/shell/decide/": 90,
+    "src/shell/inbound/": 90,
+    "src/shell/sweep/": 85,
+    "src/shell/compose/": null,
+    "src/shell/observe/": null,
+    "src/shell/effects.ts": null,
+    "src/shell/log.ts": null
+}

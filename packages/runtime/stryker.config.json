@@ -8,7 +8,7 @@
     "incrementalFile": "reports/stryker-incremental.json",
     "jsonReporter": { "fileName": "reports/stryker-report.json" },
     "concurrency": 6,
-    "thresholds": { "high": 96, "low": 90, "break": 90 },
+    "thresholds": { "high": 96, "low": 90, "break": null },
     "tsconfigFile": "tsconfig.json",
     "tempDirName": ".stryker-tmp",
     "cleanTempDir": true

@@ -20,6 +20,7 @@ import {
     type ActionRun,
 } from "../../../src/shell/compose/action/inputs.ts";
 import { runAction, runStore } from "../../../src/shell/compose/action/run.ts";
+import { pausedClock } from "./paused-clock.ts";
 import { scriptedGitHub } from "./scripted-github.ts";
 
 function sweepRun(repository: string): ActionRun {
@@ -94,9 +95,7 @@ function changes(before: Map<number, Shown>, after: Map<number, Shown>): string[
 /** The recorded repository as a world, and one hourly sweep run against it at `at`. */
 function replay(recorded: History) {
     let at = new Date(recorded.at);
-    let began = Date.now();
-    // The comment read-back waits a real second and checks the clock moved (D46), so it must.
-    const clock = (): Date => new Date(at.getTime() + Date.now() - began);
+    const { clock, restart } = pausedClock(() => at);
     const world = createWorld({
         now: clock,
         items: seedsOf(recorded),
@@ -106,7 +105,7 @@ function replay(recorded: History) {
 
     const sweep = async (instant: string): Promise<string[]> => {
         at = new Date(instant);
-        began = Date.now();
+        restart();
         const before = shownBy(world);
         const store = runStore();
         const outcome = await runAction(sweepRun(recorded.repository.full_name), {

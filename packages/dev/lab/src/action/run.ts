@@ -18,7 +18,7 @@ import {
     sandboxOwner,
     type Call,
 } from "../github.ts";
-import { credentialsOf, tokenOf } from "./auth.ts";
+import { appOf, credentialsOf, expiryNotice, standingOf, tokenOf } from "./auth.ts";
 import { keepAwake } from "./awake.ts";
 import { parseArgs, planOf, type Options } from "./cli.ts";
 import { createPerson } from "./person.ts";
@@ -39,6 +39,15 @@ import { execute, exitCodeOf, skippedOutcomes, verdictTable } from "./session.ts
 import { createEngineGuard, createWatch } from "./watch.ts";
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
+
+const REFUSED_TOKEN = "GITHUB_TOKEN was refused as bad credentials (401)";
+
+/** The last line of a run that fell back to the App, and why it exits 1. */
+const REFUSAL = `${REFUSED_TOKEN}: this ran as the App, without the protocols that need a person`;
+
+/** A line the Actions runner lifts into the run's summary, and a plain one anywhere else. */
+const annotated = (level: "warning" | "error", text: string): string =>
+    process.env["GITHUB_ACTIONS"] === "true" ? `::${level}::${text}` : `${level}: ${text}`;
 
 const interrupted = new AbortController();
 
@@ -102,9 +111,18 @@ async function main(argv: readonly string[]): Promise<number> {
         return 2;
     }
 
-    const token = await tokenOf(credentials);
+    const standing = credentials.kind === "token" ? await standingOf(credentials.token) : null;
+    const refused = standing?.refused === true;
+    const acting = refused ? appOf(process.env) : credentials;
+    if (acting === null) throw new Halt(`${REFUSED_TOKEN} and no App is set to run as`);
+    const expiry =
+        standing?.refused === false ? expiryNotice(standing.expiresAt, new Date()) : null;
+    if (expiry !== null) console.log(expiry.soon ? annotated("warning", expiry.text) : expiry.text);
+    if (refused) console.log(`${REFUSED_TOKEN}: running as the App`);
+
+    const token = await tokenOf(acting);
     const call = createGitHub(token);
-    const human = credentials.kind === "token";
+    const human = acting.kind === "token";
     if (human) await sandboxOwner(call, owner, repo);
     else await privateSandbox(call, owner, repo);
     const sandbox = createSandbox(call, owner, repo);
@@ -119,6 +137,7 @@ async function main(argv: readonly string[]): Promise<number> {
         console.log(
             `disarmed ${slug}: ${ARM_VARIABLE} false (was ${facts.armWrites ?? "unset"}), config ${config === null ? (facts.configMode ?? "absent") : "active -> dry-run"}`,
         );
+        if (refused) console.error(annotated("error", REFUSAL));
         return 0;
     }
     if (facts.configMode === "active" || facts.armWrites === "true") {
@@ -216,7 +235,8 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     const all = [...outcomes, ...skippedOutcomes(plan.skipped)];
     console.log(`\n${verdictTable(all)}`);
-    return exitCodeOf(all);
+    if (refused) console.error(annotated("error", REFUSAL));
+    return refused ? 1 : exitCodeOf(all);
 }
 
 process.exitCode = await main(process.argv.slice(2)).catch((error: unknown) => {

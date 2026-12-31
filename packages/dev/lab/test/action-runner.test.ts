@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseArgs, planOf } from "../src/action/cli.ts";
-import { credentialsOf } from "../src/action/auth.ts";
+import {
+    appOf,
+    credentialsOf,
+    expiryNotice,
+    EXPIRY_NOTICE_DAYS,
+    standingOf,
+} from "../src/action/auth.ts";
 import { countDifferences, countsOf, duplicateWrites } from "../src/action/judge.ts";
 import { evidenceName, stampOf } from "../src/action/record.ts";
 import { effectLinesIn, eventsIn, limitAnswersIn } from "../src/action/runs.ts";
@@ -366,5 +372,68 @@ describe("the evidence and the credentials", () => {
             keyPath: "/k",
         });
         expect(Array.isArray(credentialsOf({ APP_ID: "1" }))).toBe(true);
+    });
+
+    it("finds the App beside a token, so a refused token has something to fall back to", () => {
+        const app = { APP_ID: "1", INSTALLATION_ID: "2", PRIVATE_KEY_PATH: "/k" };
+        expect(appOf({ GITHUB_TOKEN: "t", ...app })?.kind).toBe("app");
+        expect(appOf({ GITHUB_TOKEN: "t", APP_ID: "1" })).toBeNull();
+    });
+});
+
+describe("a person's token as GitHub answers it", () => {
+    /** GitHub answering `GET /user` with one status and, where given, the expiry header. */
+    const answering = (status: number, expiry?: string) => {
+        const asked: { url: string; authorization: string | null }[] = [];
+        const send = ((url: string, init?: RequestInit) => {
+            asked.push({ url, authorization: new Headers(init?.headers).get("authorization") });
+            const headers = expiry === undefined ? {} : { [EXPIRY_HEADER]: expiry };
+            return Promise.resolve(new Response("{}", { status, headers }));
+        }) as typeof fetch;
+        return { send, asked };
+    };
+    const EXPIRY_HEADER = "github-authentication-token-expiration";
+
+    it("reads a 401 as a refusal, asking who the token is and nothing else", async () => {
+        const { send, asked } = answering(401);
+        expect(await standingOf("dead", send)).toEqual({ refused: true });
+        expect(asked).toEqual([
+            { url: "https://api.github.com/user", authorization: "Bearer dead" },
+        ]);
+    });
+
+    it("reads the expiry GitHub names, in either form it writes a date", async () => {
+        const at = new Date("2027-01-08T05:00:00Z");
+        for (const header of ["2027-01-08 05:00:00 UTC", "2027-01-07 22:00:00 -0700"]) {
+            expect(await standingOf("t", answering(200, header).send)).toEqual({
+                refused: false,
+                expiresAt: at,
+            });
+        }
+    });
+
+    it("reads no expiry from a token that never expires, a date it cannot read, or no answer", async () => {
+        const unknown = { refused: false, expiresAt: null };
+        expect(await standingOf("t", answering(200).send)).toEqual(unknown);
+        expect(await standingOf("t", answering(200, "soon").send)).toEqual(unknown);
+        expect(await standingOf("t", answering(403).send)).toEqual(unknown);
+        const failing = (() => Promise.reject(new Error("offline"))) as typeof fetch;
+        expect(await standingOf("t", failing)).toEqual(unknown);
+    });
+
+    it("names the expiry, and calls it out from fourteen days before", () => {
+        const now = new Date("2027-01-01T12:00:00Z");
+        const inDays = (days: number): Date => new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+        expect(EXPIRY_NOTICE_DAYS).toBe(14);
+        expect(expiryNotice(inDays(15), now)).toEqual({
+            text: "GITHUB_TOKEN expires on 2027-01-16, in 15 days",
+            soon: false,
+        });
+        expect(expiryNotice(inDays(14), now)?.soon).toBe(true);
+        expect(expiryNotice(inDays(-1), now)).toEqual({
+            text: "GITHUB_TOKEN expires on 2026-12-31, in -1 days",
+            soon: true,
+        });
+        expect(expiryNotice(null, now)).toBeNull();
     });
 });

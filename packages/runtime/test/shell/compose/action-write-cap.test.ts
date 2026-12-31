@@ -9,6 +9,7 @@ import { createWorld, type WorldSeed } from "@hiero-hackers/automation-testkit";
 import { parseActionEnvironment } from "../../../src/shell/compose/action/inputs.ts";
 import { runAction, runStore, type RunOutcome } from "../../../src/shell/compose/action/run.ts";
 import { SWEEP_WRITE_CALLS } from "../../../src/shell/sweep/budgets.ts";
+import { pausedClock } from "./paused-clock.ts";
 import { scriptedGitHub, UPDATED } from "./scripted-github.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,20 +66,13 @@ const pull = (number: number, position: string): WorldSeed => ({
 /** A world and the hourly sweep over it, each run with a store of its own. */
 function sweeping(seeds: readonly WorldSeed[]) {
     let at = new Date(UPDATED);
-    let paused = 0;
-    const clock = (): Date => new Date(at.getTime() + paused);
+    const { clock, restart } = pausedClock(() => at);
     const world = createWorld({ now: clock, items: seeds, labels: [REVISION, REVIEW] });
     scriptedGitHub({ now: clock, config: () => CONFIG, world });
-    // A pause moves the clock rather than the test: the comment read-back waits a second (D46).
-    const timer = globalThis.setTimeout;
-    vi.stubGlobal("setTimeout", (run: () => void, milliseconds = 0) => {
-        paused += milliseconds;
-        return timer(run, 0);
-    });
 
     const sweepOn = async (day: number): Promise<RunOutcome> => {
         at = new Date(new Date(UPDATED).getTime() + day * DAY_MS);
-        paused = 0;
+        restart();
         const outcome = await runAction(armedSweep(), {
             payload: Buffer.from("{}"),
             store: runStore(),

@@ -3,9 +3,10 @@
     "testRunner": "vitest",
     "plugins": ["@stryker-mutator/vitest-runner"],
     "mutate": ["src/**/*.ts"],
-    "reporters": ["clear-text", "progress"],
+    "reporters": ["clear-text", "progress", "json"],
+    "jsonReporter": { "fileName": "reports/stryker-report.json" },
     "concurrency": 6,
-    "thresholds": { "high": 90, "low": 80, "break": 90 },
+    "thresholds": { "high": 90, "low": 80, "break": null },
     "tempDirName": ".stryker-tmp",
     "cleanTempDir": true
 }

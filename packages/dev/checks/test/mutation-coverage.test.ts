@@ -1,6 +1,6 @@
 /**
  * Every package that owns a Stryker config owns a real recursive source scope
- * and a numeric gate, and CI's matrix runs that exact package set. A scope or
+ * and a table of floors, and CI's matrix runs that exact package set. A scope or
  * matrix entry that drifts alone mutates less and still passes (D89's mutate
  * glob).
  *
@@ -28,6 +28,8 @@ interface ConfiguredPackage {
     readonly path: string;
     readonly config: StrykerConfig;
     readonly sources: readonly string[];
+    /** `mutation-floors.json` as parsed, or `null` when the package tracks none. */
+    readonly floors: Readonly<Record<string, unknown>> | null;
 }
 
 interface Job {
@@ -73,6 +75,21 @@ function strykerCommand(job: Job): string | undefined {
     return runCommands(job).find((run) => run.startsWith(STRYKER_RUN));
 }
 
+/** The floors that name no source, and the ones that are neither `null` nor a score. */
+function floorFaults(floors: Readonly<Record<string, unknown>>, sources: readonly string[]) {
+    const isScore = (floor: unknown): boolean =>
+        typeof floor === "number" && floor > 0 && floor <= 100;
+    return {
+        unnamed: Object.keys(floors).filter(
+            (path) => !sources.some((source) => source.startsWith(path)),
+        ),
+        invalid: Object.entries(floors)
+            .filter(([, floor]) => floor !== null && !isScore(floor))
+            .map(([path]) => path),
+        gated: Object.values(floors).filter(isScore).length,
+    };
+}
+
 function matrixDrift(
     configured: readonly string[],
     matrix: readonly string[],
@@ -116,7 +133,14 @@ const configuredPackages: ConfiguredPackage[] = workspacePackages()
         const sources = tracked
             .filter((path) => path.startsWith(`${prefix}src/`) && path.endsWith(".ts"))
             .map((path) => normalizeRepoPath(path.slice(prefix.length)));
-        return { name: basename(packagePath), path: packagePath, config, sources };
+        const floorsPath = `${packagePath}/mutation-floors.json`;
+        const floors = trackedSet.has(floorsPath)
+            ? (JSON.parse(readFileSync(join(repoRoot, floorsPath), "utf8")) as Record<
+                  string,
+                  unknown
+              >)
+            : null;
+        return { name: basename(packagePath), path: packagePath, config, sources, floors };
     });
 
 const coveragePackages: CoveragePackage[] = workspacePackages()
@@ -171,9 +195,14 @@ describe("mutation policy stays complete across packages and CI", () => {
         }
     });
 
-    it("sets a numeric break threshold in every package policy", () => {
+    it("gates every package by its floors, and never by Stryker's one number", () => {
         for (const subject of configuredPackages) {
-            expect(typeof subject.config.thresholds.break, subject.path).toBe("number");
+            expect(subject.config.thresholds.break, subject.path).toBeNull();
+            expect(subject.floors, `${subject.path}/mutation-floors.json`).not.toBeNull();
+            const faults = floorFaults(subject.floors ?? {}, subject.sources);
+            expect(faults.unnamed, `${subject.path}: floors naming no source`).toEqual([]);
+            expect(faults.invalid, `${subject.path}: floors that are not a score`).toEqual([]);
+            expect(faults.gated, `${subject.path}: no path is gated`).toBeGreaterThan(0);
         }
     });
 
@@ -201,15 +230,37 @@ describe("mutation policy stays complete across packages and CI", () => {
         expect(invalidation?.run).toContain('"${SEED_KEY##*-}"');
     });
 
-    it("keeps the store score at 96 in the runtime matrix row", () => {
-        const runtime = configuredPackages.find(({ name }) => name === "runtime");
-        expect(runtime?.config.reporters).toContain("json");
-        expect(runtime?.config.incrementalFile).toBe("reports/stryker-incremental.json");
-        expect(runtime?.config.jsonReporter?.fileName).toBe("reports/stryker-report.json");
-        expect(runtime?.config.jsonReporter?.fileName).not.toBe(runtime?.config.incrementalFile);
+    it("holds every package's report to its floors in the mutation job", () => {
+        for (const subject of configuredPackages) {
+            expect(subject.config.reporters, subject.path).toContain("json");
+            expect(subject.config.jsonReporter?.fileName, subject.path).toBe(
+                "reports/stryker-report.json",
+            );
+            expect(subject.config.incrementalFile, subject.path).not.toBe(
+                subject.config.jsonReporter?.fileName,
+            );
+        }
         expect(mutation.steps).toContainEqual({
-            if: "matrix.package == 'runtime'",
-            run: "node packages/dev/checks/test/store-mutation-threshold.ts packages/runtime/reports/stryker-report.json src/store/ 96",
+            env: { PACKAGE: "${{ matrix.package }}" },
+            run: 'node packages/dev/checks/test/mutation-floors.ts "packages/${PACKAGE}/reports/stryker-report.json" "packages/${PACKAGE}/mutation-floors.json"',
+        });
+    });
+
+    it("proves a floor that names nothing, or is no score, fails", () => {
+        const sources = ["src/store/ledger.ts", "src/shell/log.ts"];
+        expect(floorFaults({ "src/store/": 96, "src/shell/log.ts": null }, sources)).toEqual({
+            unnamed: [],
+            invalid: [],
+            gated: 1,
+        });
+        expect(floorFaults({ "src/stroe/": 96, "src/store/": "96" }, sources)).toEqual({
+            unnamed: ["src/stroe/"],
+            invalid: ["src/store/"],
+            gated: 1,
+        });
+        expect(floorFaults({ "src/store/": 0, "src/shell/": 101 }, sources)).toMatchObject({
+            invalid: ["src/store/", "src/shell/"],
+            gated: 0,
         });
     });
 
