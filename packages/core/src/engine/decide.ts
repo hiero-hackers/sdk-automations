@@ -16,8 +16,10 @@ import {
 } from "../capability/index.ts";
 import {
     addressManagedComment,
+    linkIssues,
     managedCommentOf,
     spellCommands,
+    spellSkills,
     type AnyIntent,
     type DestructiveGrace,
     type Intent,
@@ -155,11 +157,16 @@ async function orderingFor(
 }
 
 /**
- * The intent as the platform will act on it: every body's command names spelt, and a
- * comment's principal name resolved. Here, so everything downstream reads the same bytes.
+ * The intent as the platform will act on it: every body's command and tier names spelt and
+ * its issue searches linked, and a comment's principal name resolved. Here, so everything
+ * downstream reads the same bytes.
  */
 function addressed(intent: AnyIntent, config: RepositoryConfig): AnyIntent {
-    const spelt = (body: string): string => spellCommands(body, config.mappings.commands);
+    const { mappings } = config;
+    const named = (body: string): string =>
+        spellSkills(spellCommands(body, mappings.commands), mappings.skills);
+    // Links last: a link's text may itself name a tier.
+    const spelt = (body: string): string => linkIssues(named(body), intent.repository, mappings);
     const grace =
         intent.grace === null
             ? null

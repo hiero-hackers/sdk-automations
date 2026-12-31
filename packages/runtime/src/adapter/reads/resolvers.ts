@@ -12,12 +12,12 @@ import {
     isAutomationLogin,
     meaningsOfLabels,
     parseConfig,
+    skillsOfLabels,
     parseConfigDocument,
     type AdmittedCapability,
     type CommitAttestation,
     type ConfigAtHead,
     type ItemRef,
-    type MappableMeaning,
     type RepositoryConfig,
     type RepositoryRef,
     type ResolverAnswer,
@@ -44,7 +44,7 @@ export interface ResolverSourceOptions {
     readonly repository: RepositoryRef;
     /** What these reads are charged to; unset spends from no lane (D192). */
     readonly allowance?: Allowance;
-    /** The label mapping `openAssignments` projects each assignment's labels through (authoring.md §3.2). */
+    /** The mappings the two assignment lists project each issue's labels through (authoring.md §3.2). */
     readonly config: RepositoryConfig;
     /** The declarations the shell ships; the adapter may not import them itself. */
     readonly knownCapabilities: readonly AdmittedCapability[];
@@ -63,6 +63,8 @@ export const CONFIRMED_RESOLVER_READS = [
     "mergeability",
     // `GET /repos/{o}/{r}/issues` — Issues R — `2026-07-23T19-36-29-346Z#1–6`
     "openAssignments",
+    // The same list with `state=closed` — Issues R — `2026-07-23T19-36-29-346Z#1–6`
+    "completedAssignments",
     // files, pull, contents (with `ref`) — Pull requests R, Contents R — `2026-07-23T20-16-41-190Z#7`, `2026-07-23T19-41-18-911Z#3`, `2026-07-23T19-09-37-225Z#2`
     "configAtHead",
     // `GET /repos/{o}/{r}/pulls/{n}/commits` — Pull requests R — `2026-09-12T06-31-36-229Z#23`
@@ -275,12 +277,13 @@ async function changesRequested(
 }
 
 /**
- * Every entry of the filtered open-issue list, or the reason there is no complete answer.
+ * Every entry of one login's issue list in one state, or the reason there is no complete answer.
  * A list still advertising a successor past the walk's bound is a failure, not a short list.
  */
 async function assignedPages(
     { http, repository, allowance }: RepositoryReads,
     login: string,
+    state: "open" | "closed",
 ): Promise<{ readonly ok: true; readonly entries: readonly unknown[] } | ResolverFailure> {
     const url = `${repoPath(repository)}/issues`;
     const entries: unknown[] = [];
@@ -290,7 +293,7 @@ async function assignedPages(
             {
                 url:
                     `${url}?per_page=${String(PAGE_SIZE)}&page=${String(page)}` +
-                    `&state=open&assignee=${encodeURIComponent(login)}`,
+                    `&state=${state}&assignee=${encodeURIComponent(login)}`,
                 method: "GET",
             },
             allowance,
@@ -306,65 +309,118 @@ async function assignedPages(
     return unavailable(`GitHub assignment pagination exceeded ${String(MAX_LIST_PAGES)} pages`);
 }
 
+/** One issue of an assigned list, as far as either reader needs it. */
+interface AssignedIssue {
+    readonly number: number;
+    readonly labels: readonly string[];
+    /** GitHub's `state_reason`, unjudged. */
+    readonly closedAs: unknown;
+}
+
 /**
- * Every open issue one login is assigned to, with the meanings its labels projected to.
- * The `assignee=` filter's answer is re-checked, and a pull request in the list is dropped.
+ * One list entry: `null` is a pull request, or an issue the login does not hold.
+ * The `assignee=` filter's answer is re-checked, and a shape that is not GitHub's is `"unparsable"`.
  */
+function assignedIssue(entry: unknown, wanted: string): AssignedIssue | null | "unparsable" {
+    const number = field(entry, "number");
+    const labels = field(entry, "labels");
+    const assignees = field(entry, "assignees");
+    if (
+        typeof number !== "number" ||
+        !Number.isSafeInteger(number) ||
+        number < 1 ||
+        !Array.isArray(labels) ||
+        !Array.isArray(assignees)
+    ) {
+        return "unparsable";
+    }
+    if (field(entry, "pull_request") !== undefined) return null;
+
+    const names: string[] = [];
+    for (const label of labels) {
+        const name = field(label, "name");
+        if (typeof name !== "string") return "unparsable";
+        names.push(name);
+    }
+    // Read every login before judging any: a bad shape must REFUSE, not fail to match.
+
+    const holders: string[] = [];
+    for (const assignee of assignees) {
+        const each = field(assignee, "login");
+        if (typeof each !== "string") return "unparsable";
+        holders.push(each.toLowerCase());
+    }
+    return holders.includes(wanted)
+        ? { number, labels: names, closedAs: field(entry, "state_reason") }
+        : null;
+}
+
+/** One login's issues in one state, every entry parsed, or the reason nobody read them. */
+async function assignedIssues(
+    options: ResolverSourceOptions,
+    input: unknown,
+    state: "open" | "closed",
+    asked: ResolverName,
+): Promise<{ readonly ok: true; readonly issues: readonly AssignedIssue[] } | ResolverFailure> {
+    const login = field(input, "login");
+    if (typeof login !== "string" || login.length === 0) {
+        return unavailable(`${asked} requires a valid login`);
+    }
+
+    const listed = await assignedPages(options, login, state);
+    if (!listed.ok) return listed;
+
+    const wanted = login.toLowerCase();
+    const issues: AssignedIssue[] = [];
+    for (const entry of listed.entries) {
+        const issue = assignedIssue(entry, wanted);
+        if (issue === "unparsable") return unavailable("GitHub returned malformed assignment data");
+        if (issue !== null) issues.push(issue);
+    }
+    return { ok: true, issues };
+}
+
+/** Every open issue one login is assigned to, with the meanings its labels projected to. */
 async function openAssignments(
     options: ResolverSourceOptions,
     input: unknown,
 ): Promise<ResolverAnswer<ResolverOutput<"openAssignments">>> {
-    const login = field(input, "login");
-    if (typeof login !== "string" || login.length === 0) {
-        return unavailable("openAssignments requires a valid login");
-    }
-
-    const listed = await assignedPages(options, login);
-    if (!listed.ok) return listed;
-
-    const wanted = login.toLowerCase();
-    const assignments: { readonly item: ItemRef; readonly meanings: readonly MappableMeaning[] }[] =
-        [];
-    for (const entry of listed.entries) {
-        const number = field(entry, "number");
-        const labels = field(entry, "labels");
-        const assignees = field(entry, "assignees");
-        if (
-            typeof number !== "number" ||
-            !Number.isSafeInteger(number) ||
-            number < 1 ||
-            !Array.isArray(labels) ||
-            !Array.isArray(assignees)
-        ) {
-            return unavailable("GitHub returned malformed assignment data");
-        }
-        if (field(entry, "pull_request") !== undefined) continue;
-
-        const names: string[] = [];
-        for (const label of labels) {
-            const name = field(label, "name");
-            if (typeof name !== "string") {
-                return unavailable("GitHub returned malformed assignment data");
-            }
-            names.push(name);
-        }
-        // Read every login before judging any: a bad shape must REFUSE, not fail to match.
-
-        const holders: string[] = [];
-        for (const assignee of assignees) {
-            const each = field(assignee, "login");
-            if (typeof each !== "string") {
-                return unavailable("GitHub returned malformed assignment data");
-            }
-            holders.push(each.toLowerCase());
-        }
-        if (!holders.includes(wanted)) continue;
-        assignments.push({
+    const read = await assignedIssues(options, input, "open", "openAssignments");
+    if (!read.ok) return read;
+    return {
+        ok: true,
+        value: read.issues.map(({ number, labels }) => ({
             item: { kind: "issue", number },
-            meanings: meaningsOfLabels(options.config, names),
-        });
+            meanings: meaningsOfLabels(options.config, labels),
+        })),
+    };
+}
+
+/** GitHub's reason for an issue closed as done; any other reason is no completion (D272). */
+const COMPLETED = "completed";
+
+/**
+ * Every issue one login is assigned to that closed as completed, with its skill tiers.
+ * A closed issue carrying no reason is a failure to read, never a completion.
+ */
+async function completedAssignments(
+    options: ResolverSourceOptions,
+    input: unknown,
+): Promise<ResolverAnswer<ResolverOutput<"completedAssignments">>> {
+    const read = await assignedIssues(options, input, "closed", "completedAssignments");
+    if (!read.ok) return read;
+    if (read.issues.some(({ closedAs }) => typeof closedAs !== "string")) {
+        return unavailable("GitHub returned malformed assignment data");
     }
-    return { ok: true, value: assignments };
+    return {
+        ok: true,
+        value: read.issues
+            .filter(({ closedAs }) => closedAs === COMPLETED)
+            .map(({ number, labels }) => ({
+                item: { kind: "issue", number },
+                skills: skillsOfLabels(options.config, labels),
+            })),
+    };
 }
 
 // ─── The configuration a pull request proposes ───────────────────────
@@ -537,6 +593,8 @@ export function createResolverSource(options: ResolverSourceOptions): ResolverSo
                 return mergeability(options, input);
             case "openAssignments":
                 return openAssignments(options, input);
+            case "completedAssignments":
+                return completedAssignments(options, input);
             case "configAtHead":
                 return configAtHead(options, input);
             case "commitAttestations":

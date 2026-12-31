@@ -30,7 +30,7 @@ const GRANTS = ["issues:read"] as const;
 const ITEM = { kind: "issue", number: 7 } as const;
 const PULL = { kind: "pullRequest", number: 34 } as const;
 
-/** The two label meanings the assignments below are projected through. */
+/** The label meanings and skill tiers the assignments below are projected through. */
 function configWith(): RepositoryConfig {
     const result = parseConfigDocument(
         `schemaVersion: 2
@@ -39,6 +39,9 @@ mappings:
   labels:
     ready: "status: ready for dev"
     needsReview: "status: needs review"
+  skills:
+    goodFirstIssue: "skill: good first issue"
+    beginner: "skill: beginner"
 `,
         { revision: "rev-assignment-1", knownCapabilities: [] },
     );
@@ -92,6 +95,7 @@ describe("the matrix gate over the resolver surface", () => {
             "assigneesOf",
             "changesRequested",
             "commitAttestations",
+            "completedAssignments",
             "configAtHead",
             "isAutomationActor",
             "linkedIssues",
@@ -270,6 +274,108 @@ describe("openAssignments", () => {
         expect(await resolve("openAssignments", { login: "" })).toMatchObject({
             ok: false,
             reason: "unavailable",
+        });
+        expect(calls).toHaveLength(0);
+    });
+});
+
+/** One closed issue as the same list carries it, with GitHub's reason for the close. */
+const closed = (number: number, labels: readonly string[] = [], reason: unknown = "completed") => ({
+    ...listed(number, labels),
+    state_reason: reason,
+});
+
+describe("completedAssignments", () => {
+    it("answers each completed assignment with the skill tiers its labels projected to", async () => {
+        const { resolve, calls } = source([
+            list([
+                closed(21, ["skill: good first issue"]),
+                closed(22, ["skill: beginner", "status: ready for dev"]),
+                closed(23, ["skill: beginner", "skill: good first issue"]),
+                closed(24),
+            ]),
+        ]);
+
+        expect(await resolve("completedAssignments", { login: "alice" })).toEqual({
+            ok: true,
+            value: [
+                { item: { kind: "issue", number: 21 }, skills: ["goodFirstIssue"] },
+                { item: { kind: "issue", number: 22 }, skills: ["beginner"] },
+                { item: { kind: "issue", number: 23 }, skills: ["goodFirstIssue", "beginner"] },
+                { item: { kind: "issue", number: 24 }, skills: [] },
+            ],
+        });
+        expect(calls).toHaveLength(1);
+        expect(calls[0]?.url).toContain("assignee=alice");
+        expect(calls[0]?.url).toContain("state=closed");
+        // This repository's issues alone: a completion elsewhere never counts (D57).
+        expect(calls[0]?.url).toContain("/repos/Hiero-Hackers/SDK-Automations/issues?");
+    });
+
+    it("counts only an issue closed as completed", async () => {
+        const { resolve } = source([
+            list([closed(21, [], "not_planned"), closed(22, [], "duplicate"), closed(23)]),
+        ]);
+
+        expect(await resolve("completedAssignments", { login: "alice" })).toEqual({
+            ok: true,
+            value: [{ item: { kind: "issue", number: 23 }, skills: [] }],
+        });
+    });
+
+    it("drops a pull request and another person's issue, whatever reason they carry", async () => {
+        const { resolve } = source([
+            list([
+                { ...listed(21), pull_request: { url: "https://api.github.com/x" } },
+                { ...listed(22, [], ["bob"]), state_reason: null },
+                closed(23),
+            ]),
+        ]);
+
+        expect(await resolve("completedAssignments", { login: "ALICE" })).toEqual({
+            ok: true,
+            value: [{ item: { kind: "issue", number: 23 }, skills: [] }],
+        });
+    });
+
+    it.each([
+        ["a closed issue with no reason", list([closed(21, [], null), closed(22)])],
+        ["a closed issue whose reason is missing", list([listed(21), closed(22)])],
+        ["a body that is not an array", success('{"not":"an array"}')],
+        ["a label with no name", list([{ ...closed(21), labels: [{}] }])],
+    ])("refuses %s rather than answering a shorter list", async (_what, response) => {
+        const { resolve } = source([response]);
+
+        expect(await resolve("completedAssignments", { login: "alice" })).toEqual({
+            ok: false,
+            reason: "unavailable",
+            detail: "GitHub returned malformed assignment data",
+        });
+    });
+
+    it("gives up rather than answering a closed list longer than the walk", async () => {
+        const { resolve, calls } = source([
+            () =>
+                success(JSON.stringify([closed(21)]), {
+                    link: '<https://api.github.com/x?after=c>; rel="next"',
+                }),
+        ]);
+
+        expect(await resolve("completedAssignments", { login: "alice" })).toEqual({
+            ok: false,
+            reason: "unavailable",
+            detail: "GitHub assignment pagination exceeded 10 pages",
+        });
+        expect(calls).toHaveLength(10);
+    });
+
+    it("refuses a login it cannot read, and sends nothing", async () => {
+        const { resolve, calls } = source([]);
+
+        expect(await resolve("completedAssignments", { login: "" })).toEqual({
+            ok: false,
+            reason: "unavailable",
+            detail: "completedAssignments requires a valid login",
         });
         expect(calls).toHaveLength(0);
     });

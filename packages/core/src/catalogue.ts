@@ -166,6 +166,7 @@ export const RESOLVER_NAMES = [
     "mergeability",
     "assigneesOf",
     "openAssignments",
+    "completedAssignments",
     "configAtHead",
     "changesRequested",
 ] as const;
@@ -221,6 +222,14 @@ export interface ResolverCatalogue extends Record<ResolverName, unknown> {
         readonly output: readonly {
             readonly item: ItemRef;
             readonly meanings: readonly MappableMeaning[];
+        }[];
+    };
+    /** Every issue here one login is assigned to that closed as completed, with its tiers (D272). */
+    readonly completedAssignments: {
+        readonly input: { readonly login: string };
+        readonly output: readonly {
+            readonly item: ItemRef;
+            readonly skills: readonly Skill[];
         }[];
     };
     /** Did this pull request change `sdk-automations.yml`, and what does it parse to at head? */

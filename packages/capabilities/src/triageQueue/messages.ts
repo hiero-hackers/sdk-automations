@@ -2,7 +2,7 @@
 
 import { mentions, type Skill } from "@hiero-hackers/automation-core/author";
 
-/** One line of the triage checklist. Every row done is what a later phase's flip to `ready` reads. */
+/** One line of the triage checklist. It reports, and moves nothing (D271). */
 export interface ChecklistRow {
     readonly done: boolean;
     readonly text: string;
