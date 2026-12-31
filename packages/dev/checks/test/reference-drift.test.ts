@@ -61,8 +61,8 @@ describe("reference.md holds what the code generates", () => {
     it("shows every settings constructor, at least one row each", () => {
         const table = sectionOf(rendered, "Settings constructors") ?? "";
         const rows = [...table.matchAll(/^\| `([a-zA-Z]+)\(/gm)].map((m) => m[1]!);
-        expect(new Set(rows).size).toBe(8);
-        expect(rows.length).toBeGreaterThan(8);
+        expect(new Set(rows).size).toBe(9);
+        expect(rows.length).toBeGreaterThan(9);
     });
 
     it("proves the check can fail", () => {

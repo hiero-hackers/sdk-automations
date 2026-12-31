@@ -5,6 +5,7 @@ import {
     inert,
     mentions,
     openIssuesLink,
+    quiet,
     skillWord,
     type IssueSearch,
     type MappableMeaning,
@@ -32,9 +33,23 @@ function toward(progress: TierProgress | null): string {
     return ` You have completed ${String(done)} of the ${String(needed)} ${skillWord(below)} ${issues} the ${skillWord(tier)} tier here${reaches}.`;
 }
 
-/** The claim, confirmed to the commenter it was made for; `progress` is the next tier's, where it is told. */
-export function claimed(login: string, canRelease: boolean, progress: TierProgress | null): string {
-    return `✅ Hi ${mentions([login])} — you are assigned to this issue. Thank you for picking it up!${stepAway(canRelease)}${toward(progress)}`;
+/** The newcomer's welcome, each resource the maintainer's own line; `null` is a claimer who gets none. */
+function welcome(resources: readonly string[] | null): string {
+    if (resources === null) return "";
+    const greeting = "\n\nWelcome — it looks like you are new here.";
+    if (resources.length === 0) return greeting;
+    const listed = resources.map((line) => `- ${quiet(line)}`).join("\n");
+    return `${greeting} These will help you get started:\n\n${listed}`;
+}
+
+/** The claim, confirmed to the commenter it was made for, with the next tier's progress and the welcome where each is told. */
+export function claimed(
+    login: string,
+    canRelease: boolean,
+    progress: TierProgress | null,
+    resources: readonly string[] | null,
+): string {
+    return `✅ Hi ${mentions([login])} — you are assigned to this issue. Thank you for picking it up!${stepAway(canRelease)}${toward(progress)}${welcome(resources)}`;
 }
 
 /** The holders are named, not mentioned: the refusal is for the commenter alone. */

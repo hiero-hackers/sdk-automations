@@ -801,6 +801,42 @@
                                                 }
                                             ],
                                             "description": "Open a skill tier only to someone who has completed enough issues of the tier below in this repository — needs mappings.skills."
+                                        },
+                                        "newcomerWelcome": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                        "enabled": {
+                                                            "const": true,
+                                                            "description": "Run this block."
+                                                        },
+                                                        "resources": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                            },
+                                                            "description": "Lines listed under the welcome, in the order written: pages to open first, where to ask; an @ in one notifies nobody."
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "enabled"
+                                                    ]
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "enabled": {
+                                                            "const": false,
+                                                            "description": "Leave this block parked and unread.",
+                                                            "default": false
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "description": "Welcome, on the claim confirmation, a claimer who has completed no issue in this repository."
                                         }
                                     },
                                     "required": [

@@ -123,6 +123,9 @@
                     "maxOpen": 3,
                     "skillGate": {
                         "enabled": false
+                    },
+                    "newcomerWelcome": {
+                        "enabled": false
                     }
                 },
                 "unassign": {

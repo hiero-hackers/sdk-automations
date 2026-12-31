@@ -1,6 +1,6 @@
 /** The settings assignment reads beside its `enabled`: one block per command. */
 
-import { block, count, flag, meanings, spec } from "@hiero-hackers/automation-core/author";
+import { block, count, flag, meanings, spec, texts } from "@hiero-hackers/automation-core/author";
 
 export const ASSIGNMENT_SETTINGS = spec({
     autoAssign: block(
@@ -43,6 +43,16 @@ export const ASSIGNMENT_SETTINGS = spec({
                 },
                 {
                     doc: "Open a skill tier only to someone who has completed enough issues of the tier below in this repository — needs mappings.skills",
+                },
+            ),
+            newcomerWelcome: block(
+                {
+                    resources: texts({
+                        doc: "Lines listed under the welcome, in the order written: pages to open first, where to ask; an @ in one notifies nobody",
+                    }),
+                },
+                {
+                    doc: "Welcome, on the claim confirmation, a claimer who has completed no issue in this repository",
                 },
             ),
         },

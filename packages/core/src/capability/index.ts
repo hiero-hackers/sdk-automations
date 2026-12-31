@@ -36,6 +36,7 @@ export {
     duration,
     DURATION_PATTERN,
     flag,
+    LINE_PATTERN,
     LOGIN_PATTERN,
     logins,
     MAX_CLOCK_HOURS,
@@ -44,5 +45,6 @@ export {
     section,
     spec,
     text,
+    texts,
     writeDuration,
 } from "./settings.ts";

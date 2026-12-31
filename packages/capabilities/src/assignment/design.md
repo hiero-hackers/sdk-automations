@@ -28,6 +28,27 @@ The same, when this issue reaches the next tier's number:
 > away, comment `/unassign`. You have completed 1 of the 2 `skill: good first issue` issues that
 > open the `skill: beginner` tier here; completing this one opens it.
 
+Claim accepted from someone with no completed issue here, with `newcomerWelcome` on and resources
+set. A handle in a resource is printed with a zero-width space after the `@`, so the newcomer reads
+who to ask and nobody but the claimer is notified:
+
+> ✅ Hi @alice — you are assigned to this issue. Thank you for picking it up! If you need to step
+> away, comment `/unassign`.
+>
+> Welcome — it looks like you are new here. These will help you get started:
+>
+> - README (configured link)
+> - Contributing guide (configured link)
+> - Ask for help on Discord (configured link)
+> - Mentors: @​hiero-ledger/hiero-sdk-python-mentors
+
+The same, with no resources set:
+
+> ✅ Hi @alice — you are assigned to this issue. Thank you for picking it up! If you need to step
+> away, comment `/unassign`.
+>
+> Welcome — it looks like you are new here.
+
 Already claimed — each holder is named through `inert()`, a zero-width space after the `@`, so the
 refusal pings nobody but the commenter:
 
@@ -176,6 +197,27 @@ mappings:
         assign: "/assign"
 ```
 
+Welcome a newcomer, with the pages to open first and where to ask:
+
+```yaml
+capabilities:
+    assignment:
+        enabled: true
+        autoAssign:
+            enabled: true
+            newcomerWelcome:
+                enabled: true
+                resources: # optional — one line each, listed in the order written
+                    - "[README](https://github.com/hiero-ledger/hiero-sdk-python/blob/main/README.md)"
+                    - "[Contributing guide](https://github.com/hiero-ledger/hiero-sdk-python/blob/main/CONTRIBUTING.md)"
+                    - "[Ask for help on Discord](https://discord.gg/<invite>)"
+                    - "Mentors: @hiero-ledger/hiero-sdk-python-mentors"
+
+mappings:
+    commands:
+        assign: "/assign"
+```
+
 A tier's number counts completions at the nearest mapped tier below it, so a tier with none mapped
 below is open. A completion is an issue in this repository that closed as completed with the
 commenter assigned, counted once, at the hardest tier it carries (D272). One completion at the
@@ -189,6 +231,13 @@ read. A name with no label a search can hold leaves the sentence unlinked.
 `showProgress` adds to the claim confirmation the gate's own measure of the nearest mapped tier
 above the issue's (D275). It adds nothing where that tier asks for no number or is already open to
 the claimer. The confirmation is not rewritten when a later issue completes.
+
+`newcomerWelcome` adds a welcome to the confirmation of a claimer with no completion in this
+repository, skill-labelled or not (D277). No number sets it. A resource is the maintainer's own
+line, printed as written: a bare address, a titled link, a chat invite, a name. Quote a line that
+opens with `[` or `@`, which YAML reads as its own. An `@` in a line never notifies. An entry that
+is not one line of text is rejected with the file. The confirmation is not rewritten when the
+newcomer's first issue completes.
 
 A command counts only as the first word of a line, outside a code block — fenced, or indented four
 spaces or a tab — in a newly created comment. The cap counts open issues in this repository the commenter is assigned to (D57).
@@ -249,6 +298,12 @@ skip: nothing is assigned, nothing is released, and the commenter sees no commen
 where the gate has not read them already. Unanswered there, the line is dropped and the claim
 stands.
 
+`newcomerWelcome` is no guard either, and shares that one read: the gate's answer where the gate
+asked, otherwise completions asked last. No completion is a newcomer. An unanswered read is not, and
+the claim stands. A hand assignment gets no confirmation, so it carries no welcome. The welcome is
+not a capability of its own because a run's own writes start no run (D228): a claim would reach it
+only on the sweep.
+
 There is no `requiredMappings`: a command word has no default spelling, so requiring one would
 refuse every file that enables the capability before it mapped a word, and a block that is off
 needs no word at all. Instead, while an enabled block's word is unmapped, every comment on every
@@ -279,6 +334,7 @@ Closing that is a fact-shape change — an assignee claim, and the apply-time re
 | 2b | a tier's own `maxOpen`, a support team cc'd on a claim · `maxPerDay` · `minAccountAge` · `reclaimCooldown` | the `principal` settings constructor · recent-claim times and App-release events (timeline reads, or the durable-state candidate) · account age on the actor |
 | 3 | position pairing — a claim writes `inProgress`, a release writes `ready`, when those meanings are mapped | the two-write recovery record; the `ready`-ownership conversation with triageQueue |
 | 4 | next-issue recommendation on merge — designed as its own capability, `merged.md` | demand evidence first; unranked |
+| 5 | the newcomer's welcome on the claim confirmation, with the repository's resources | built |
 
 ## Verified by
 
@@ -351,6 +407,17 @@ Each built row names the test that proves it, as file › title; `·` separates 
 | Issue closed as not planned, or as a duplicate | not a completion (D272) | `item-resolvers.test.ts` › counts only an issue closed as completed |
 | A maintainer assigns someone through GitHub, and the issue closes | it counts — the list reads who is assigned, never who assigned them; a sibling repository's never does (D57) | `item-resolvers.test.ts` › answers each completed assignment with the skill tiers its labels projected to |
 | A pull request, or someone else's issue, in the closed list | dropped | `item-resolvers.test.ts` › drops a pull request and another person's issue, whatever reason they carry |
+| A claimer with no completed issue here, `newcomerWelcome` on | the confirmation ends with the welcome; completions are asked last, after the cap | `capability.test.ts` › welcomes a claimer who has completed no issue here |
+| Resources set | listed under the welcome, in the order written, each link as the maintainer wrote it | `capability.test.ts` › lists the resources under the welcome, in the order written, each link as written |
+| A resource naming a person or a team | the handle is printed and notifies nobody but the claimer; an address or an email keeps its `@` | `capability.test.ts` › prints a handle a resource names, and notifies nobody but the claimer · `facts.test.ts` › breaks a mention wherever GitHub would read one · leaves an @ inside an address alone, so the address still resolves |
+| A claimer with a completed issue, skill-labelled or not | the confirmation as it was — one completion is enough | `capability.test.ts` › says nothing to a claimer with a completed issue, skill-labelled or not |
+| `showProgress` and the welcome on one claim | both told, and completions asked once | `capability.test.ts` › asks once for the progress line and the welcome together |
+| A claim that passed the gate, the welcome on | the gate's read is reused; nobody who passed a gated tier is new | `capability.test.ts` › reuses the gate's read at a gated tier, where nobody is new |
+| Completions unreadable, the welcome on | assigned with no welcome, and no skip — unknown is never "new" | `capability.test.ts` › keeps the claim, with no welcome, when completions cannot be read |
+| A refused claim, the welcome on | the refusal as it was, and completions never asked | `capability.test.ts` › never asks for a refused claim, and welcomes nobody it refuses |
+| `newcomerWelcome` off, or absent | the plain confirmation, and nothing asked for it | `capability.test.ts` › says nothing, and asks nothing, while newcomerWelcome is off |
+| A resource that is a number, a list or two lines | rejected with the file, at its own path | `settings.test.ts` › reports every entry that is not one line of text at its own dotted path |
+| A maintainer assigns a newcomer through GitHub | no welcome — the `issues` delivery stops at `factsUnread`, and there is no confirmation to carry one | `engine-matrix.test.ts` › never evaluates on an `issues` delivery: a label or an assignee changed by hand |
 | At a tier's `maxOpen`, under the default cap (phase 2) | refused — the tier override governs | not built |
 | `/unassign` then `/assign` the same day (phase 2) | `maxPerDay` counts the earlier claim; releasing is not a refund | not built |
 | `/assign` from a 2-day-old account, `minAccountAge: 7d` (phase 2) | refused, naming the age rule | not built |

@@ -1209,3 +1209,117 @@ describe("the progress line", () => {
         }
     });
 });
+
+/** The welcome with no resources under it. */
+const WELCOME = "\n\nWelcome — it looks like you are new here.";
+
+/** The welcome on, with these resources; the gate off unless a test turns it on. */
+const welcoming = (...resources: readonly string[]) =>
+    viewWith({ newcomerWelcome: { enabled: true, resources } });
+
+describe("the newcomer's welcome", () => {
+    it("welcomes a claimer who has completed no issue here", async () => {
+        const { intents, queries, asked } = await run(comment("assign"), {}, welcoming());
+
+        expect(expectClaim(intents).body).toBe(`${CONFIRMED}${WELCOME}`);
+        // Asked last, after the cap, and of the claimer.
+        expect(queries()).toEqual([
+            "isAutomationActor",
+            "assigneesOf",
+            "openAssignments",
+            "completedAssignments",
+        ]);
+        expect(asked[3]?.input).toEqual({ login: "alice" });
+    });
+
+    it("lists the resources under the welcome, in the order written, each link as written", async () => {
+        const view = welcoming(
+            "[Contributing guide](https://example.test/CONTRIBUTING.md#setup_1)",
+            "https://example.test/chat",
+        );
+        const { intents } = await run(comment("assign"), {}, view);
+
+        expect(expectClaim(intents).body).toBe(
+            `${CONFIRMED}${WELCOME} These will help you get started:\n\n- [Contributing guide](https://example.test/CONTRIBUTING.md#setup_1)\n- https://example.test/chat`,
+        );
+    });
+
+    it("prints a handle a resource names, and notifies nobody but the claimer", async () => {
+        const view = welcoming("Mentors: @hiero-ledger/mentors");
+        const { intents } = await run(comment("assign"), {}, view);
+
+        expect(expectClaim(intents).body).toBe(
+            `${CONFIRMED}${WELCOME} These will help you get started:\n\n- Mentors: @​hiero-ledger/mentors`,
+        );
+    });
+
+    it("says nothing to a claimer with a completed issue, skill-labelled or not", async () => {
+        for (const completed of [done(1), done(1, "beginner"), done(3)]) {
+            const { intents, queries } = await run(
+                comment("assign"),
+                { completed },
+                welcoming("https://example.test/guide"),
+            );
+            expect(expectClaim(intents).body).toBe(CONFIRMED);
+            expect(queries()).toContain("completedAssignments");
+        }
+    });
+
+    it("asks once for the progress line and the welcome together", async () => {
+        const view = gated(TELLING, TIERS, { newcomerWelcome: { enabled: true } });
+        const { intents, queries } = await run(claimAt("goodFirstIssue"), {}, view);
+
+        expect(expectClaim(intents).body).toBe(
+            `${CONFIRMED} You have completed 0 of the 2 <skill:goodFirstIssue> issues that open the <skill:beginner> tier here.${WELCOME}`,
+        );
+        expect(queries().filter((query) => query === "completedAssignments")).toHaveLength(1);
+    });
+
+    it("reuses the gate's read at a gated tier, where nobody is new", async () => {
+        const view = gated(undefined, TIERS, { newcomerWelcome: { enabled: true } });
+        const { intents, queries } = await run(
+            claimAt("beginner"),
+            { completed: done(2, "goodFirstIssue") },
+            view,
+        );
+
+        expect(expectClaim(intents).body).toBe(CONFIRMED);
+        expect(queries()).toEqual([
+            "isAutomationActor",
+            "assigneesOf",
+            "completedAssignments",
+            "openAssignments",
+        ]);
+    });
+
+    it("keeps the claim, with no welcome, when completions cannot be read", async () => {
+        const { intents, handle, queries } = await run(
+            comment("assign"),
+            { failing: "completedAssignments" },
+            welcoming("https://example.test/guide"),
+        );
+
+        expect(expectClaim(intents).body).toBe(CONFIRMED);
+        expect(queries()).toContain("completedAssignments");
+        expect(handle.skipped).toBe(false);
+    });
+
+    it("never asks for a refused claim, and welcomes nobody it refuses", async () => {
+        const { intents, queries } = await run(comment("assign"), { open: open(2) }, welcoming());
+
+        const refusal = noticeOf(intents).body;
+        expect(refusal).toContain("this repository's limit is 2");
+        expect(refusal).not.toContain("Welcome");
+        expect(queries()).not.toContain("completedAssignments");
+    });
+
+    it("says nothing, and asks nothing, while newcomerWelcome is off", async () => {
+        // The block's default is off; so is one stated off, whose resources are never read.
+        const parked = viewWith({ newcomerWelcome: { enabled: false, resources: ["a guide"] } });
+        for (const view of [DEFAULT_VIEW, parked]) {
+            const { intents, queries } = await run(comment("assign"), {}, view);
+            expect(expectClaim(intents).body).toBe(CONFIRMED);
+            expect(queries()).not.toContain("completedAssignments");
+        }
+    });
+});

@@ -39,6 +39,7 @@ import {
     RESOLVER_NAMES,
     section,
     text,
+    texts,
     type DeclaredTrigger,
     type Field,
     type FieldDescription,
@@ -711,7 +712,7 @@ interface ConstructorFacts {
     readonly forms: readonly (readonly [written: string, field: Field<unknown>])[];
 }
 
-/** The eight, keyed by the kind each one describes itself as. */
+/** The nine, keyed by the kind each one describes itself as. */
 const CONSTRUCTORS: { readonly [K in FieldDescription["kind"]]: ConstructorFacts } = {
     flag: { reads: "a boolean", forms: [["flag({ default })", flag({ default: false })]] },
     duration: {
@@ -734,6 +735,7 @@ const CONSTRUCTORS: { readonly [K in FieldDescription["kind"]]: ConstructorFacts
     },
     meanings: { reads: "a list of mapped label meanings", forms: [["meanings()", meanings()]] },
     logins: { reads: "a list of GitHub logins", forms: [["logins()", logins()]] },
+    texts: { reads: "a list of one-line texts", forms: [["texts()", texts()]] },
     section: {
         reads: "a plain group of fields with no consent of its own",
         forms: [["section(fields)", section({})]],

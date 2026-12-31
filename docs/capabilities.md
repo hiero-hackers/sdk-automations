@@ -119,6 +119,9 @@ autoAssign: # off until enabled — Assign a commenter who uses this repository'
     advanced: 0 # default — Completed issues of the mapped tier below that open an advanced issue; 0 leaves it open
     linkOpenIssues: false # default — Link the refusal to this repository's open, unassigned, claimable issues at the tier the commenter can claim
     showProgress: false # default — Say on the claim confirmation how many issues the claimer has completed of the number the next tier asks for
+  newcomerWelcome: # off until enabled — Welcome, on the claim confirmation, a claimer who has completed no issue in this repository
+    enabled: true
+    resources: [] # none — Lines listed under the welcome, in the order written: pages to open first, where to ask; an @ in one notifies nobody
 unassign: # off until enabled — Release the commenter's own assignment when they use this repository's unassign command — needs mappings.commands.unassign
   enabled: true
 ```

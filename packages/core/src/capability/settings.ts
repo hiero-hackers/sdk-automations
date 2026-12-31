@@ -90,7 +90,7 @@ function strangers(
         }));
 }
 
-// ─── The eight constructors ──────────────────────────────────────────
+// ─── The nine constructors ───────────────────────────────────────────
 
 /** The spec, pinned. Identity at runtime; the point is the `const` parameter. */
 export function spec<const S extends Spec>(fields: S): S {
@@ -346,35 +346,65 @@ export function meanings(
     return mappedList("labels", { one: "a meaning", many: "meanings" }, options.doc);
 }
 
+/** A list judged entry by entry: one `held` answers `null` for is a problem at its own path. */
+function listOf(
+    kind: "logins" | "texts",
+    nouns: { readonly one: string; readonly many: string },
+    held: (entry: unknown) => string | null,
+    doc: string | undefined,
+): Field<readonly string[]> {
+    return {
+        describe: () => ({ kind, doc: doc ?? null, absent: "empty" }),
+        read(key, scope) {
+            const path = dot(scope.path, key);
+            if (!Object.hasOwn(scope.raw, key)) return { ok: true, value: [] };
+            const value = scope.raw[key];
+            if (!Array.isArray(value)) return problem(path, `must be a list of ${nouns.many}`);
+
+            const problems: SettingsProblem[] = [];
+            const listed: string[] = [];
+            for (const [index, entry] of value.entries()) {
+                const kept = held(entry);
+                if (kept === null) {
+                    problems.push({
+                        code: "settingInvalid",
+                        path: `${path}.${String(index)}`,
+                        message: `${JSON.stringify(entry)} is not ${nouns.one}`,
+                    });
+                    continue;
+                }
+                listed.push(kept);
+            }
+            return problems.length > 0 ? { ok: false, problems } : { ok: true, value: listed };
+        },
+    };
+}
+
 /** How GitHub spells a person's login: letters, digits and inner hyphens, at most 39. */
 export const LOGIN_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 /** A list of GitHub logins, held lowercase: GitHub compares logins without case. */
 export function logins(options: { readonly doc?: string } = {}): Field<readonly string[]> {
-    return {
-        describe: () => ({ kind: "logins", doc: options.doc ?? null, absent: "empty" }),
-        read(key, scope) {
-            const path = dot(scope.path, key);
-            if (!Object.hasOwn(scope.raw, key)) return { ok: true, value: [] };
-            const value = scope.raw[key];
-            if (!Array.isArray(value)) return problem(path, "must be a list of logins");
+    return listOf(
+        "logins",
+        { one: "a GitHub login", many: "logins" },
+        (entry) =>
+            typeof entry === "string" && LOGIN_PATTERN.test(entry) ? entry.toLowerCase() : null,
+        options.doc,
+    );
+}
 
-            const problems: SettingsProblem[] = [];
-            const listed: string[] = [];
-            for (const [index, entry] of value.entries()) {
-                if (typeof entry !== "string" || !LOGIN_PATTERN.test(entry)) {
-                    problems.push({
-                        code: "settingInvalid",
-                        path: `${path}.${String(index)}`,
-                        message: `${JSON.stringify(entry)} is not a GitHub login`,
-                    });
-                    continue;
-                }
-                listed.push(entry.toLowerCase());
-            }
-            return problems.length > 0 ? { ok: false, problems } : { ok: true, value: listed };
-        },
-    };
+/** One line of text: something written, and no line break. */
+export const LINE_PATTERN = /^[^\r\n]*\S[^\r\n]*$/;
+
+/** A list of one-line texts, each held trimmed. Never parsed, never followed. */
+export function texts(options: { readonly doc?: string } = {}): Field<readonly string[]> {
+    return listOf(
+        "texts",
+        { one: "one line of text", many: "one-line texts" },
+        (entry) => (typeof entry === "string" && LINE_PATTERN.test(entry) ? entry.trim() : null),
+        options.doc,
+    );
 }
 
 /**
