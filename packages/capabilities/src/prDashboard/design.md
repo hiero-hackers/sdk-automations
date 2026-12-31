@@ -81,6 +81,16 @@ Every completion at one tier; one that carried no skill label; none that carried
 
 > - 4 issues completed
 
+With `pullRequests` on as well, the pull requests of theirs merged here, and other people's they
+have reviewed:
+
+> 📊 **Your contributions here**
+> - 4 issues completed: 3 at `skill: beginner`, 1 at `skill: intermediate`
+> - 12 pull requests merged
+> - 9 pull requests by others reviewed
+
+A count of zero leaves its bullet out, and a count of one reads "1 pull request merged".
+
 With nothing completed, or a count nobody could read, the paragraph is left out.
 
 A check GitHub could not answer renders undetermined — never pass or fail; with nothing linked, the
@@ -168,6 +178,7 @@ capabilities:
         enabled: true
     authorRecord:
       enabled: true # the dashboard ends with what its author has completed here
+      pullRequests: true # default false — also their pull requests merged, and others' they reviewed
 
 mappings:
   skills: # the tiers a completed issue is counted at; with none mapped, the total alone
@@ -195,7 +206,8 @@ position or `needsRevision`: a pull request a maintainer moved to `readyToMerge`
 neither passing checks nor a change request pulls it back — only a failing check moves it.
 `remindReviewers` names people by login, never the author in their own reminder. With no check
 enabled it still runs, and no dashboard is posted. `authorRecord` is part of the dashboard: with no
-check enabled there is none to carry it.
+check enabled there is none to carry it. `pullRequests` nests inside it, so the two counts are never
+read without the record.
 
 ## How it works
 
@@ -218,7 +230,7 @@ flowchart LR
     S --> V["resolve changesRequested — none · standing · answered · unread"]
     V --> H["the first verdict row that holds"]
     H --> I["postManagedComment — update in place"]
-    H -->|"authorRecord on"| A["resolve completedAssignments — the author's record"]
+    H -->|"authorRecord on"| A["resolve completedAssignments, and contributionCounts with pullRequests on — the author's record"]
     A --> I
     H -->|"applyLabels lists it"| L["applyMappedLabel — needsRevision or needsReview, with its cause"]
     H -->|"Waiting on reviewers, remindReviewers on"| W{"paused, conflicted, or held at needsRevision?"}
@@ -287,6 +299,16 @@ paragraph out, and so does a count nobody could read (D51): the operator is told
 the label and the reminder are unchanged. It states counts: no title, no threshold, and it notifies
 nobody.
 
+With `pullRequests` on, `contributionCounts` answers two more counts from one GraphQL request of
+three searches (D280): the author's pull requests merged here, and other people's pull requests that
+carry a review the author submitted, whatever the review said. The third search is a control, the
+author's own pull requests here. Search answers 0 for what it cannot see, a missing grant included,
+so a control of 0 is unread and never a zero. A first pull request evaluated before search has
+indexed it reads that way, and the next sweep prints the counts. Each half of the record stands
+alone: one that could not be read is left out with an operator line, and the other still prints.
+The request is one GraphQL point for each pull request evaluated, on a sweep too: nothing keeps the
+answer between two pull requests.
+
 | Check | Pass | Fail | Undetermined |
 |---|---|---|---|
 | DCO sign-off | every non-merge commit `signedOff` | failing commits listed | commit list unreadable, or at GitHub's 250 ceiling |
@@ -297,9 +319,9 @@ nobody.
 
 | Declaration | Value |
 |---|---|
-| `triggers` | `pull_request` (opened, edited, synchronize, reopened, ready_for_review) · `schedule` — the hourly sweep re-evaluates every open pull request; the sweep's own reads are shared, and each pull request costs the resolvers it asks (commits, mergeability, links, one read per linked issue, the reviews list, the author's closed list), bounded by the sweep's allowance |
+| `triggers` | `pull_request` (opened, edited, synchronize, reopened, ready_for_review) · `schedule` — the hourly sweep re-evaluates every open pull request; the sweep's own reads are shared, and each pull request costs the resolvers it asks (commits, mergeability, links, one read per linked issue, the reviews list, the author's closed list, one GraphQL point for the author's counts), bounded by the sweep's allowance |
 | `facts` / `needs` | a `pullRequest` record with the `readiness` group (draft or ready, and when it was opened), which the `pull_request` producer reads. Not the `review` group: only the sweep reads it, so the change request is a resolver's answer, the same on both triggers |
-| `resolvers` | `isAutomationActor` (the author; no request) · `linkedIssues` · `commitAttestations` (read once, for both commit checks and the touch `since` judges) · `mergeability` · `assigneesOf` (one read per linked issue; an ISSUE number) — every read a confirmed matrix row (protocol 6.9) · `changesRequested` (the reviews list, the matrix's confirmed List PR reviews row, folded as the sweep folds it) · `reviewActivity` (the same list and the item timeline's ready marks and review requests; asked only for a pull request waiting on reviewers) · `completedAssignments` (the author's closed, assigned issues, matrix row List issues; asked only with `authorRecord` on and a dashboard to post; one list per author, charged once however many pull requests they have open) |
+| `resolvers` | `isAutomationActor` (the author; no request) · `linkedIssues` · `commitAttestations` (read once, for both commit checks and the touch `since` judges) · `mergeability` · `assigneesOf` (one read per linked issue; an ISSUE number) — every read a confirmed matrix row (protocol 6.9) · `changesRequested` (the reviews list, the matrix's confirmed List PR reviews row, folded as the sweep folds it) · `reviewActivity` (the same list and the item timeline's ready marks and review requests; asked only for a pull request waiting on reviewers) · `completedAssignments` (the author's closed, assigned issues, matrix row List issues; asked only with `authorRecord` on and a dashboard to post; one list per author, charged once however many pull requests they have open) · `contributionCounts` (three searches in one GraphQL request, matrix row Count one person's pull requests, protocol 6.17; asked only with `pullRequests` on and a dashboard to post; one point per pull request) |
 | `intents` | `postManagedComment` (`summary`; `notice` for a reminder, its topic the window's opening) · `applyMappedLabel` (`needsReview`/`needsRevision`), naming its cause where the edge draws two |
 | `requiredMappings` | none — `applyLabels` demands the mapping of each position it lists |
 | Permissions | repository: `pull_requests:read`, `issues:read`, `issues:write` · organization: none |
@@ -311,7 +333,7 @@ nobody.
 | 3 | recheck after the base moves — the hourly sweep, not fan-out — built | nothing. A push-triggered recheck (the sweep row made due by a `push` to the base) is the refinement, once the read side's schedule lands; `mergeable` as a fact would make the merge row free on the sweep |
 | 4 | the review on the dashboard — the headline, in place of a closing line about the checks alone; the review row; `needsRevision` while a change request stands — built (D270) | nothing. It added the `changesRequested` resolver, the cause `reviewRequestedChanges` from no position to `needsRevision`, and inactivity's reason order (`packages/capabilities/src/inactivity/design.md`). One more request per pull request per evaluation, free on a sweep that already read the reviews |
 | 5 | the reviewers' reminder — `remindReviewers`, a new comment per window, and the headline's line for the author — built (D278) | nothing. It added the `reviewActivity` resolver and core's `reviewersClock`. Naming the reviewers GitHub requested, teams, approval counts and a review request answering a change request stay in `packages/capabilities/proposals/reviews.md` |
-| 7 | the author's record — `authorRecord`, the dashboard's last paragraph: issues completed, by tier — built (D279) | nothing. It added core's `tallyCompletions`, which the skill gate's `highest` moved beside. Titles, thresholds and a note to maintainers stay in `packages/capabilities/proposals/advancement.md` |
+| 7 | the author's record — `authorRecord`, the dashboard's last paragraph: issues completed, by tier; with `pullRequests`, pull requests merged and others' reviewed — built (D279, D280) | nothing. It added core's `tallyCompletions`, which the skill gate's `highest` moved beside, and the `contributionCounts` resolver. Titles, thresholds and a note to maintainers stay in `packages/capabilities/proposals/advancement.md` |
 | 6 (candidate) | approved, a merge row, and `readyToMerge` as a position the verdict may set | lab protocol 6.11 run with the Action's token: what GitHub reports as the review decision where no branch rule requires review. Then the rule that keeps a maintainer's own `readyToMerge` |
 
 ## Verified by
@@ -400,4 +422,16 @@ nobody.
 | A bot's pull request, no check enabled, or no check that could run | nothing asked for it |
 | The count rises between sweeps | the same comment rewritten in place; unchanged, nothing written |
 | Two pull requests by one author in one run | the closed list is charged once |
-| A key inside `authorRecord` | rejected with the file |
+| `pullRequests` on | two more bullets after the completed issues: pull requests merged, and others' reviewed |
+| A count of one | "1 pull request merged", "1 pull request by others reviewed" |
+| Merged or reviewed is zero | that bullet left out, the other kept |
+| Nothing completed, pull requests counted | the paragraph opens at the pull requests |
+| All three counts zero | no paragraph, and no operator line |
+| The pull request counts unreadable | the completed issues alone, and an operator line |
+| The completed issues unreadable, the counts read | the two pull request bullets alone, and an operator line |
+| Neither readable | the dashboard without the paragraph, an operator line for each |
+| `pullRequests` off, or absent | the counts never asked for |
+| Search sees no pull request by the author | unread, not zero: the control (D280) |
+| The token lacks `issues:read` or `pull_requests:read` | the request never leaves the process |
+| One pull request with `pullRequests` on | one GraphQL request, one point, beside the closed list |
+| A key inside `authorRecord` other than `pullRequests`, or `pullRequests` not true or false | rejected with the file |
