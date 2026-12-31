@@ -34,6 +34,7 @@ import {
     people,
     PR_EDGES,
     pullRequestClock,
+    quiet,
     REVERSES_WITH,
     UNREAD,
     type ActorLookup,
@@ -486,6 +487,36 @@ describe("inert — what the platform will not render", () => {
 
     it("answers the empty string for text that was only space", () => {
         expect(inert("   \n\t ")).toBe("");
+    });
+});
+
+describe("quiet — a maintainer's own line, naming people and notifying nobody", () => {
+    it("breaks a mention wherever GitHub would read one", () => {
+        expect(quiet("@alice can help")).toBe("@​alice can help");
+        expect(quiet("Mentors: @hiero-ledger/sdk-mentors")).toBe(
+            "Mentors: @​hiero-ledger/sdk-mentors",
+        );
+        expect(quiet("ask (@bob), or @carol")).toBe("ask (@​bob), or @​carol");
+    });
+
+    it("leaves the line's own links as written", () => {
+        const titled = "[Contributing guide](https://example.test/CONTRIBUTING.md#setup_1)";
+        expect(quiet(titled)).toBe(titled);
+        expect(quiet("https://example.test/a_b")).toBe("https://example.test/a_b");
+    });
+
+    it("leaves an @ inside an address alone, so the address still resolves", () => {
+        expect(quiet("https://example.test/@alice/post")).toBe("https://example.test/@alice/post");
+        expect(quiet("[Blog](https://example.test/@alice)")).toBe(
+            "[Blog](https://example.test/@alice)",
+        );
+        // The address ends at the space: the mention after it is still a mention.
+        expect(quiet("https://example.test/a @alice")).toBe("https://example.test/a @​alice");
+    });
+
+    it("leaves an @ that opens no name: an email address, or one standing alone", () => {
+        expect(quiet("write to mentors@example.test")).toBe("write to mentors@example.test");
+        expect(quiet("meet @ noon, or @-home")).toBe("meet @ noon, or @-home");
     });
 });
 

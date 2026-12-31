@@ -216,6 +216,12 @@ export function inert(text: string): string {
         .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
 }
 
+/** An `@` GitHub reads as a mention: it opens a name, outside an address and after no word. */
+const MENTION = /(?<!\w|:\/\/\S*)@(?=[A-Za-z0-9])/g;
+
+/** A maintainer's own line, its links as written: it names people and notifies nobody. */
+export const quiet = (line: string): string => line.replace(MENTION, `@${ZERO_WIDTH_SPACE}`);
+
 /** The deadline a warning names: UTC, with the hour only when the grace is under a day. */
 export function on(deadline: Date, graceHours: number): string {
     const iso = deadline.toISOString();

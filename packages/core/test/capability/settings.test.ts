@@ -35,6 +35,7 @@ import {
     duration,
     DURATION_PATTERN,
     flag,
+    LINE_PATTERN,
     logins,
     MAX_CLOCK_HOURS,
     meanings,
@@ -48,6 +49,7 @@ import {
     section,
     spec,
     text,
+    texts,
     writeDuration,
     type CapabilityView,
     type ConfigResult,
@@ -578,6 +580,51 @@ describe("logins", () => {
         expect(problemsOf(readFrom(fields, view({ exempt: "maya" })))).toEqual([
             "exempt: must be a list of logins",
         ]);
+    });
+});
+
+describe("texts", () => {
+    const fields = spec({ resources: texts() });
+
+    it("reads each line trimmed, in the order written, and an absent list as none", () => {
+        const written = ["[Guide](https://example.test/guide)", "  Ask @Maya  ", "x"];
+        expect(readFrom(fields, view({ resources: written }))).toEqual({
+            ok: true,
+            value: { resources: ["[Guide](https://example.test/guide)", "Ask @Maya", "x"] },
+        });
+        expect(readFrom(fields, view({}))).toEqual({ ok: true, value: { resources: [] } });
+    });
+
+    it("reports every entry that is not one line of text at its own dotted path", () => {
+        expect(
+            problemsOf(
+                readFrom(
+                    fields,
+                    view({ resources: ["a guide", "two\nlines", 7, "", "  ", ["x"], "ends\r"] }),
+                ),
+            ),
+        ).toEqual([
+            'resources.1: "two\\nlines" is not one line of text',
+            "resources.2: 7 is not one line of text",
+            'resources.3: "" is not one line of text',
+            'resources.4: "  " is not one line of text',
+            'resources.5: ["x"] is not one line of text',
+            'resources.6: "ends\\r" is not one line of text',
+        ]);
+    });
+
+    it("reports a list that is not a list", () => {
+        expect(problemsOf(readFrom(fields, view({ resources: "a guide" })))).toEqual([
+            "resources: must be a list of one-line texts",
+        ]);
+    });
+
+    /** The pattern the editor schema states and this reader are one set. */
+    it("agrees with the pattern the editor schema publishes", () => {
+        for (const written of ["a", " a ", "a b", "", " ", "\t", "a\nb", "a\r", "\na"]) {
+            const read = readFrom(fields, view({ resources: [written] }));
+            expect(LINE_PATTERN.test(written)).toBe(read.ok);
+        }
     });
 });
 
@@ -1192,6 +1239,15 @@ describe("describe", () => {
             doc: "Who is exempt",
             absent: "empty",
         });
+    });
+
+    it("texts: a list of lines, absent as empty", () => {
+        expect(texts({ doc: "Pages to open first" }).describe()).toStrictEqual({
+            kind: "texts",
+            doc: "Pages to open first",
+            absent: "empty",
+        });
+        expect(texts().describe().doc).toBeNull();
     });
 
     it("section: absent is every field at its default, and the children come with it", () => {

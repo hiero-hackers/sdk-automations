@@ -40,6 +40,7 @@ export {
     on,
     people,
     pullRequestClock,
+    quiet,
     REVERSES_WITH,
     type ActorLookup,
     type Clock,
@@ -56,6 +57,7 @@ export {
     section,
     spec,
     text,
+    texts,
     writeDuration,
 } from "../capability/settings.ts";
 export {

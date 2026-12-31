@@ -30,6 +30,7 @@ import {
     COMMANDS,
     describeSpec,
     DURATION_PATTERN,
+    LINE_PATTERN,
     LOGIN_PATTERN,
     MAPPABLE_MEANINGS,
     MAPPING_SECTION_KEYS,
@@ -160,6 +161,8 @@ function shapeOf(field: FieldDescription): Subschema {
             return { type: "array", items: { enum: [...MAPPABLE_MEANINGS] } };
         case "logins":
             return { type: "array", items: { type: "string", pattern: LOGIN_PATTERN.source } };
+        case "texts":
+            return { type: "array", items: { type: "string", pattern: LINE_PATTERN.source } };
         case "section":
             return groupSchema(field.fields ?? {});
         case "block":

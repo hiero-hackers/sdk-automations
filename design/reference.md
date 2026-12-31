@@ -129,5 +129,6 @@ stateDiagram-v2
 | `text({ optional: false })` | a string | `problem` |
 | `meanings()` | a list of mapped label meanings | `empty` |
 | `logins()` | a list of GitHub logins | `empty` |
+| `texts()` | a list of one-line texts | `empty` |
 | `section(fields)` | a plain group of fields with no consent of its own | `default` |
 | `block(fields)` | an enabled-block | `parked` |

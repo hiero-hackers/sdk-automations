@@ -145,7 +145,7 @@ function fullestIn(
 /**
  * The settings block that switches a spec on: every block consented to, every
  * flag `true`, every required key at its smallest value, every other key at its
- * own default. The three kinds a fixture cannot invent stay absent.
+ * own default. The four kinds a fixture cannot invent stay absent.
  */
 export function fullestValidSettings(
     fields: Spec,

@@ -129,7 +129,7 @@ const VALID_TAIL = `capabilities: {}\n`;
  * block, pasted as `packages/capabilities/proposals/` writes it, in one document.
  *
  * A maintainer who reads the design pages and copies what they promise writes
- * this file, and what they must get back is six lines they can act on — one
+ * this file, and what they must get back is five lines they can act on — one
  * per block, in the order they wrote them, each at its own line. So the claim
  * is the SHAPE of the refusal and not only its code: the settings under an
  * unadmitted name add nothing, because a name with no spec has no schema to be
@@ -193,8 +193,6 @@ capabilities:
         notify: maintainerTeam
       high:
         notify: triageTeam
-  onboarding:
-    enabled: true
   reviews:
     enabled: true
     remindAfter: 7d # no review for this long, counted from entering review
@@ -432,8 +430,8 @@ export const DOCUMENT_REJECTIONS: readonly DocumentRejection[] = [
         yaml: `schemaVersion: 2\nmode: observe\ncapabilities:\n  autoMerge:\n    enabled: true\n`,
     },
     /**
-     * Six unbuilt designs, each block as its own page writes it: six errors and
-     * no others. The deep settings under each name are not a seventh
+     * Five unbuilt designs, each block as its own page writes it: five errors and
+     * no others. The deep settings under each name are not a sixth
      * complaint, because a name the App does not admit has no spec for them to
      * be judged against. `document.test.ts` asserts the line each one lands on.
      */
@@ -441,7 +439,7 @@ export const DOCUMENT_REJECTIONS: readonly DocumentRejection[] = [
         code: "capabilityUnknown",
         why: "every design that is not built yet, pasted into one file",
         yaml: UNBUILT_DESIGNS_YAML,
-        errorCount: 6,
+        errorCount: 5,
         path: "capabilities.advancement",
         messageIncludes: ["not available", "prDashboard, tracker, triageQueue"],
     },

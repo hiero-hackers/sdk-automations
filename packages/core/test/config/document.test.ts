@@ -231,8 +231,8 @@ describe("a rejection with a path carries the line that path sits on", () => {
 
     /**
      * The same claim at the size a maintainer reaches by reading the design
-     * pages: six unbuilt blocks pasted from `packages/capabilities/proposals/`,
-     * and six lines back — one per block, in the order the file writes them,
+     * pages: five unbuilt blocks pasted from `packages/capabilities/proposals/`,
+     * and five lines back — one per block, in the order the file writes them,
      * each at its own key's line however deep the block under it goes.
      */
     it("a file of unbuilt designs comes back one readable line per block", () => {
@@ -242,8 +242,7 @@ describe("a rejection with a path carries the line that path sits on", () => {
             ["capabilities.assignment", 34],
             ["capabilities.merged", 45],
             ["capabilities.notifications", 47],
-            ["capabilities.onboarding", 54],
-            ["capabilities.reviews", 56],
+            ["capabilities.reviews", 54],
         ]);
     });
 

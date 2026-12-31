@@ -87,6 +87,9 @@
         "assignment.autoAssign.skillGate.advanced",
         "assignment.autoAssign.skillGate.linkOpenIssues",
         "assignment.autoAssign.skillGate.showProgress",
+        "assignment.autoAssign.newcomerWelcome",
+        "assignment.autoAssign.newcomerWelcome.enabled",
+        "assignment.autoAssign.newcomerWelcome.resources",
         "assignment.unassign",
         "assignment.unassign.enabled"
     ]

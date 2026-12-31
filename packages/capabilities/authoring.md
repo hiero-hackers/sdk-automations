@@ -84,6 +84,10 @@ required key, `docs/examples/full.yml` included.
 - **`logins`** — each entry must be spelled as a GitHub login, and is held lowercase. Nothing is
   read from GitHub to judge it: a listed login that left the project stays listed until someone
   removes it.
+- **`texts`** — each entry must be one line of text, and is held trimmed. Never parsed, never
+  followed. These are the maintainer's own lines, so a capability prints each through `quiet()`
+  (`packages/core/src/capability/facts.ts`): a link stays a link, and an `@` that would notify
+  someone no longer does.
 - **`section`** — the station the group configures is switched by its own flags (`onOpen`,
   `approval`, a skill tier, a pillar), never by a consent key it does not have.
 - **`block`** — consent is `enabled: true` and nothing else. A block that is absent or says anything
