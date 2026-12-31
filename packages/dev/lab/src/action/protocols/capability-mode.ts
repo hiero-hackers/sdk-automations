@@ -3,9 +3,9 @@
  * block states `dry-run`: one pull request, one applied effect, one rehearsal, one write on GitHub.
  */
 
-import { heldConfig } from "../configs.js";
-import type { Subject } from "../provoke.js";
-import { effectLinesIn } from "../runs.js";
+import { heldConfig } from "../configs.ts";
+import type { Subject } from "../provoke.ts";
+import { effectLinesIn } from "../runs.ts";
 import {
     actionWrites,
     botComments,
@@ -14,7 +14,7 @@ import {
     verdictOf,
     type Context,
     type Protocol,
-} from "./kit.js";
+} from "./kit.ts";
 
 export const capabilityMode: Protocol = {
     id: "9.10",

@@ -5,13 +5,13 @@
  * was handed, so an intent states only what it WANTS; a field it names narrows.
  */
 
-import type { TypedDeclaration } from "./declaration.js";
-import { meaningsOf, moveTo } from "./facts.js";
-import type { Facts, ItemRef, RepositoryRef } from "../catalogue.js";
-import type { IntentCatalogue, IntentOperation } from "../catalogue.js";
-import { deriveIdempotencyKey, type DestructiveGrace, type Intent } from "../intents/index.js";
-import type { ClaimedFacts } from "../safety/index.js";
-import { closureOf, type TransitionCause } from "../workflow/index.js";
+import type { TypedDeclaration } from "./declaration.ts";
+import { meaningsOf, moveTo } from "./facts.ts";
+import type { Facts, ItemRef, RepositoryRef } from "../catalogue.ts";
+import type { IntentCatalogue, IntentOperation } from "../catalogue.ts";
+import { deriveIdempotencyKey, type DestructiveGrace, type Intent } from "../intents/index.ts";
+import type { ClaimedFacts } from "../safety/index.ts";
+import { closureOf, type TransitionCause } from "../workflow/index.ts";
 
 /** Where and when — bound once per evaluation, not restated per intent. */
 export interface IntentOccasion {

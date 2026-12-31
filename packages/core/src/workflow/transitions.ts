@@ -3,8 +3,8 @@
  * `canTransition*` is how you ask. `design/reference.md` §6 is drawn from them.
  */
 
-import type { IssueMeaning, PrMeaning } from "./positions.js";
-import type { IssueCause, PrCause, TransitionCause } from "./causes.js";
+import type { IssueMeaning, PrMeaning } from "./positions.ts";
+import type { IssueCause, PrCause, TransitionCause } from "./causes.ts";
 
 export interface Edge<M, C extends TransitionCause> {
     readonly from: M | null;

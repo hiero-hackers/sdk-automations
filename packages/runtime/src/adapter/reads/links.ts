@@ -7,14 +7,14 @@
  */
 
 import type { ItemRef, RepositoryRef, ResolverAnswer } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
+import type { Allowance } from "../client/allowance.ts";
 import {
     GITHUB_GRAPHQL_URL,
     type GitHubHttpClient,
     type GitHubSuccess,
-} from "../client/contract.js";
-import { graphqlFailure, httpFailure, unavailable, type ResolverFailure } from "./failures.js";
-import { field, jsonRecordOf } from "../client/untrusted.js";
+} from "../client/contract.ts";
+import { graphqlFailure, httpFailure, unavailable, type ResolverFailure } from "./failures.ts";
+import { field, jsonRecordOf } from "../client/untrusted.ts";
 
 /** What either read needs to reach one repository: the client, and which one. */
 export interface LinkReads {

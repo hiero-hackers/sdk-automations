@@ -3,9 +3,9 @@
  * `clockTriggeredDestructive` (`design/architecture.md` §5).
  */
 
-import type { RepositoryConfig } from "../config/index.js";
-import { evaluateGeneralRulesAfterPreflight, evaluatePreflight } from "./rules.js";
-import type { SafetyVerdict, WriteContext, WriteRequest } from "./types.js";
+import type { RepositoryConfig } from "../config/index.ts";
+import { evaluateGeneralRulesAfterPreflight, evaluatePreflight } from "./rules.ts";
+import type { SafetyVerdict, WriteContext, WriteRequest } from "./types.ts";
 
 /** May this write happen? The wrong gate is a verdict, not a bypass (D52). */
 export function evaluateWrite(

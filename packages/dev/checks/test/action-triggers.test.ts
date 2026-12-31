@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { composeSources, repoRoot } from "./repository.js";
+import { composeSources, repoRoot } from "./repository.ts";
 
 /** Triggers the Action receives and deliberately does nothing with. */
 const IGNORED: Readonly<Record<string, string>> = {

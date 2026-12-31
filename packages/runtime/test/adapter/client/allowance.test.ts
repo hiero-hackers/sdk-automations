@@ -11,7 +11,7 @@ import {
     type Exchange,
     type PoolWindow,
     WINDOW_SLACK_S,
-} from "../../../src/adapter/client/allowance.js";
+} from "../../../src/adapter/client/allowance.ts";
 
 /** One exchange, with the parts a case is about overridden. */
 const exchange = (overrides: Partial<Exchange> = {}): Exchange => ({

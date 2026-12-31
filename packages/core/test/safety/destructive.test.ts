@@ -18,10 +18,10 @@ import {
     type DestructivePlan,
     type DestructiveWarning,
     type DestructiveWarningInput,
-} from "../../src/safety/index.js";
-import type { RepositoryConfig } from "../../src/config/index.js";
-import { assertedWorld } from "../../src/safety/world.js";
-import { anyCapability, config, context, evalWrite, request } from "./builders.js";
+} from "../../src/safety/index.ts";
+import type { RepositoryConfig } from "../../src/config/index.ts";
+import { assertedWorld } from "../../src/safety/world.ts";
+import { anyCapability, config, context, evalWrite, request } from "./builders.ts";
 
 const evalDestructive = (
     plan: DestructivePlan,

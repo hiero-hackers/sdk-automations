@@ -27,8 +27,8 @@ import {
 import {
     CONFIRMED_RESOLVER_READS,
     createResolverSource,
-} from "../../../src/adapter/reads/resolvers.js";
-import { httpHarness, installationToken, success, type ResponseStep } from "../harness.js";
+} from "../../../src/adapter/reads/resolvers.ts";
+import { httpHarness, installationToken, success, type ResponseStep } from "../harness.ts";
 
 const REPOSITORY = { owner: "Hiero-Hackers", repo: "SDK-Automations" } as const;
 const PULL = { kind: "pullRequest", number: 34 } as const;

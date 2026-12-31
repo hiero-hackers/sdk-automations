@@ -11,8 +11,8 @@ import {
     type FactKind,
     type Facts,
     type Unread,
-} from "../catalogue.js";
-import type { RepositoryConfig } from "../config/schema.js";
+} from "../catalogue.ts";
+import type { RepositoryConfig } from "../config/schema.ts";
 import {
     PRODUCER_KINDS,
     PRODUCER_NAMES,
@@ -21,7 +21,7 @@ import {
     type GroupsReadBy,
     type ProducerName,
     type WebhookProducer,
-} from "./groups/index.js";
+} from "./groups/index.ts";
 
 export {
     PRODUCER_NAMES,
@@ -29,7 +29,7 @@ export {
     type GroupsReadBy,
     type ProducerName,
     type WebhookProducer,
-} from "./groups/index.js";
+} from "./groups/index.ts";
 
 /** The kinds producer `P` makes a record of, as a union. */
 export type KindsMadeBy<P extends ProducerName> = (typeof PRODUCER_KINDS)[P][number];

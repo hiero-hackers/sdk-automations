@@ -11,7 +11,7 @@ import {
     observedMeaningsOf,
     projectIssue,
     projectPullRequest,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 const project = projectIssue;
 

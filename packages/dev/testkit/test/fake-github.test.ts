@@ -1,7 +1,7 @@
 /** The fake GitHub, asked over HTTP: its routes, headers, validators and switches. */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { startFakeGitHub, type FakeGitHub } from "../src/index.js";
+import { startFakeGitHub, type FakeGitHub } from "../src/index.ts";
 
 const NOW = new Date("2026-09-15T10:00:00.000Z");
 const CONFIG = "version: 1\n";

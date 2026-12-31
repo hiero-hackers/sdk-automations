@@ -20,12 +20,12 @@ import {
     repoPath,
     type GitHubHttpClient,
     type GitHubOutcome,
-} from "../client/contract.js";
-import type { Allowance } from "../client/allowance.js";
-import { labelNamesOf, loginsOf } from "./items.js";
-import { createResolverSource } from "./resolvers.js";
-import type { TokenSource } from "../client/token.js";
-import { field, jsonArrayOf } from "../client/untrusted.js";
+} from "../client/contract.ts";
+import type { Allowance } from "../client/allowance.ts";
+import { labelNamesOf, loginsOf } from "./items.ts";
+import { createResolverSource } from "./resolvers.ts";
+import type { TokenSource } from "../client/token.ts";
+import { field, jsonArrayOf } from "../client/untrusted.ts";
 
 /** The installation's grants, or the classified reason they are unknown. */
 export type GrantsOutcome =

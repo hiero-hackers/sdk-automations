@@ -3,9 +3,9 @@
  * the cancellation window been honoured (`design/architecture.md` §5)?
  */
 
-import type { RepositoryConfig } from "../config/index.js";
-import { evaluateGeneralRulesAfterPreflight, evaluatePreflight, secondOf } from "./rules.js";
-import type { ActionClass, SafetyVerdict, WriteContext, WriteRequest } from "./types.js";
+import type { RepositoryConfig } from "../config/index.ts";
+import { evaluateGeneralRulesAfterPreflight, evaluatePreflight, secondOf } from "./rules.ts";
+import type { ActionClass, SafetyVerdict, WriteContext, WriteRequest } from "./types.ts";
 
 const DESTRUCTIVE_WARNING_BRAND: unique symbol = Symbol("DestructiveWarning");
 

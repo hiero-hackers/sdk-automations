@@ -26,9 +26,9 @@ import {
     type RepositoryRef,
     type Unread,
 } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
-import type { GitHubHttpClient } from "../client/contract.js";
-import { GROUP_READS, SWEEP_GROUPS, type GroupScope } from "./groups/index.js";
+import type { Allowance } from "../client/allowance.ts";
+import type { GitHubHttpClient } from "../client/contract.ts";
+import { GROUP_READS, SWEEP_GROUPS, type GroupScope } from "./groups/index.ts";
 import {
     isConfirmed,
     readAssignedAt,
@@ -43,10 +43,10 @@ import {
     type OpenItemsOutcome,
     type Read,
     type ReadContext,
-} from "./items.js";
-import { readLinkedIssuesBatch } from "./links.js";
+} from "./items.ts";
+import { readLinkedIssuesBatch } from "./links.ts";
 
-export { GROUP_READS } from "./groups/index.js";
+export { GROUP_READS } from "./groups/index.ts";
 export {
     CONFIRMED_SWEEP_READS,
     readChangesRequestedAt,
@@ -64,7 +64,7 @@ export {
     type Read,
     type RepositoryReads,
     type SweepRead,
-} from "./items.js";
+} from "./items.ts";
 
 export interface FactsReaderOptions {
     readonly http: GitHubHttpClient;

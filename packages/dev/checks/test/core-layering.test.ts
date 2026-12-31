@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { repoRoot, repositoryFiles } from "./repository.js";
+import { repoRoot, repositoryFiles } from "./repository.ts";
 
 const CORE = "packages/core/src";
 
@@ -89,17 +89,17 @@ describe("an intent never names the author who returned it", () => {
     it("catches one, from the directory and from its operations", () => {
         const direct = {
             path: `${CORE}/intents/intent.ts`,
-            text: 'import type { TypedDeclaration } from "../capability/declaration.js";',
+            text: 'import type { TypedDeclaration } from "../capability/declaration.ts";',
         };
         expect(edgesIntoCapability([direct])).toEqual(["intents -> capability"]);
         const deeper = {
             path: `${CORE}/intents/operations/assign.ts`,
-            text: 'import { skipped } from "../../capability/index.js";',
+            text: 'import { skipped } from "../../capability/index.ts";',
         };
         expect(edgesIntoCapability([deeper])).toEqual(["intents/operations -> capability"]);
         const other = {
             path: `${CORE}/engine/decide.ts`,
-            text: 'import { invokeCapability } from "../capability/boundary.js";',
+            text: 'import { invokeCapability } from "../capability/boundary.ts";',
         };
         expect(edgesIntoCapability([other])).toEqual([]);
     });
@@ -116,17 +116,17 @@ describe("nothing below the engine names the engine, or the report", () => {
     it("catches a climb into either, and does not count the engine's own", () => {
         const intoEngine = {
             path: `${CORE}/capability/boundary.ts`,
-            text: 'import { EngineHandle } from "../engine/invoke.js";',
+            text: 'import { EngineHandle } from "../engine/invoke.ts";',
         };
         expect(edgesFromBelow([intoEngine], "engine")).toEqual(["capability -> engine"]);
         const intoReport = {
             path: `${CORE}/intents/managed.ts`,
-            text: 'import { finding } from "../report/finding.js";',
+            text: 'import { finding } from "../report/finding.ts";',
         };
         expect(edgesFromBelow([intoReport], "report")).toEqual(["intents -> report"]);
         const own = {
             path: `${CORE}/engine/decide.ts`,
-            text: 'import { finding } from "../report/index.js";\nimport { x } from "./invoke.js";',
+            text: 'import { finding } from "../report/index.ts";\nimport { x } from "./invoke.ts";',
         };
         expect(edgesFromBelow([own], "report")).toEqual([]);
         expect(edgesFromBelow([own], "engine")).toEqual([]);

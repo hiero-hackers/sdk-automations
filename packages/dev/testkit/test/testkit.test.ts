@@ -11,7 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { WEBHOOK_CAPTURES, capture, useTempDir, withTempDir } from "../src/index.js";
+import { WEBHOOK_CAPTURES, capture, useTempDir, withTempDir } from "../src/index.ts";
 
 describe("every captured payload is readable evidence", () => {
     it("holds the whole 7.1 session", () => {

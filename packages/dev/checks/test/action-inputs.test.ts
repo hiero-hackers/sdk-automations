@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { actionParserSource, repoRoot } from "./repository.js";
+import { actionParserSource, repoRoot } from "./repository.ts";
 
 interface ActionManifest {
     readonly inputs?: Readonly<

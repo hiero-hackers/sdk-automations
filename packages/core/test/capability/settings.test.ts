@@ -58,7 +58,7 @@ import {
     type SettingsResult,
     type Spec,
     type TypedDeclaration,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 // ─── Reading a spec against a repository ─────────────────────────────
 

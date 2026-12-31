@@ -6,11 +6,11 @@
 
 import { appendFileSync } from "node:fs";
 import type { ItemRef, RecordOnlyCode, RepositoryRef } from "@hiero-hackers/automation-core";
-import type { RunOutcome, RunStop } from "../compose/action/run.js";
-import { EXEMPTED } from "../decide/decisions.js";
-import type { EffectOutcome, EffectOutcomeName } from "../effects.js";
-import { standing } from "./standing.js";
-import type { Decision, Store } from "../../store/index.js";
+import type { RunOutcome, RunStop } from "../compose/action/run.ts";
+import { EXEMPTED } from "../decide/decisions.ts";
+import type { EffectOutcome, EffectOutcomeName } from "../effects.ts";
+import { standing } from "./standing.ts";
+import type { Decision, Store } from "../../store/index.ts";
 
 /** What names the run in its heading. */
 export interface SummaryRun {

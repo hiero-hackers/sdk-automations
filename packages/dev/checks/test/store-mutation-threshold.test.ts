@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mutationScore } from "./store-mutation-threshold.js";
+import { mutationScore } from "./store-mutation-threshold.ts";
 
 describe("the store keeps its mutation ratchet after the package merge", () => {
     it("scores only measured store mutants", () => {

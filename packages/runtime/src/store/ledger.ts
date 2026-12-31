@@ -4,8 +4,8 @@
  */
 
 import type { ItemRef, RepositoryRef } from "@hiero-hackers/automation-core";
-import type { Decision, Fact, LandedWrite, StoredWarning } from "./facts.js";
-import { assertNonEmpty, assertUtcInstant } from "./guards.js";
+import type { Decision, Fact, LandedWrite, StoredWarning } from "./facts.ts";
+import { assertNonEmpty, assertUtcInstant } from "./guards.ts";
 
 /** Whether a row is about this item of this repository (D169). */
 const on =

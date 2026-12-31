@@ -5,7 +5,7 @@
 
 import { createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { field, Halt } from "../github.js";
+import { field, Halt } from "../github.ts";
 
 const API_ORIGIN = "https://api.github.com";
 

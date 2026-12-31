@@ -1,8 +1,8 @@
 /** The vocabulary every safety decision is expressed in: request, context, verdict. */
 
-import type { DerivedWorld } from "./world.js";
-import type { PermissionGrant } from "../github/index.js";
-export type { RepositoryMode } from "../config/index.js";
+import type { DerivedWorld } from "./world.ts";
+import type { PermissionGrant } from "../github/index.ts";
+export type { RepositoryMode } from "../config/index.ts";
 
 /** How risky an action is, least to most (`design/architecture.md` §5). */
 export type ActionClass =

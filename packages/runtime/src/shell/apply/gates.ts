@@ -28,11 +28,11 @@ import {
     type ReadBackOutcome,
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core";
-import type { Ledger } from "../../store/index.js";
-import { detailOf } from "../log.js";
-import type { EffectOutcomeCode } from "../effects.js";
-import { traitsOf } from "./operations/index.js";
-import type { Pass, Stopped } from "./pass.js";
+import type { Ledger } from "../../store/index.ts";
+import { detailOf } from "../log.ts";
+import type { EffectOutcomeCode } from "../effects.ts";
+import { traitsOf } from "./operations/index.ts";
+import type { Pass, Stopped } from "./pass.ts";
 
 /**
  * A FRESH externals set, built per apply pass.

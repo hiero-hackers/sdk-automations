@@ -3,7 +3,7 @@
  * call; the screens that judge one live with the engine that collects them.
  */
 
-import type { ClaimedFacts } from "../safety/index.js";
+import type { ClaimedFacts } from "../safety/index.ts";
 import type {
     DatedCause,
     IdempotencyClass,
@@ -12,8 +12,8 @@ import type {
     ItemRef,
     RepositoryRef,
     StructuredExplanation,
-} from "../catalogue.js";
-import { INTENT_OPERATIONS } from "./operations/index.js";
+} from "../catalogue.ts";
+import { INTENT_OPERATIONS } from "./operations/index.ts";
 
 /**
  * What a capability says ONCE about a clock-triggered destructive act

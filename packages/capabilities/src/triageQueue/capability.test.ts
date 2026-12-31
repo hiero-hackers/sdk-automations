@@ -15,7 +15,7 @@ import {
     type ResolverSource,
     type WorkItemState,
 } from "@hiero-hackers/automation-core";
-import { triageQueue, triageQueueDeclaration } from "./capability.js";
+import { triageQueue, triageQueueDeclaration } from "./capability.ts";
 import {
     configEnabling,
     factsFor,

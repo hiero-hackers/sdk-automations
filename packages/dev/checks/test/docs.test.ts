@@ -26,21 +26,21 @@ import {
 } from "@hiero-hackers/automation-core";
 import type { RecordOnlyCode, SafetyRefusalCode } from "@hiero-hackers/automation-core";
 import { verdictFinding, type Severity } from "@hiero-hackers/automation-core";
-import { shippedCapabilities } from "./capabilities.js";
-import { renderEditorSchema, SCHEMA_PATH, SCHEMA_URL } from "./editor-schema.js";
+import { shippedCapabilities } from "./capabilities.ts";
+import { renderEditorSchema, SCHEMA_PATH, SCHEMA_URL } from "./editor-schema.ts";
 import {
     readGeneratedBlock,
     renderCapabilityTable,
     renderSettingsTrees,
     settingsTree,
-} from "./generated.js";
+} from "./generated.ts";
 import {
     docsDir,
     normalizeNewlines,
     repoRoot,
     repositoryFiles,
     workspacePackages,
-} from "./repository.js";
+} from "./repository.ts";
 
 const page = (name: string): string => normalizeNewlines(readFileSync(join(docsDir, name), "utf8"));
 

@@ -1,6 +1,6 @@
 /** The contract one operation's module fills. */
 
-import type { IntentCatalogue, IntentOperation, OperationFacts } from "../../catalogue.js";
+import type { IntentCatalogue, IntentOperation, OperationFacts } from "../../catalogue.ts";
 
 export interface ChangeSubject<K extends IntentOperation> {
     readonly capability: string;

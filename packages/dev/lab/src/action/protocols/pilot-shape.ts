@@ -10,9 +10,9 @@ import {
     NEEDS_REVIEW_LABEL,
     NEEDS_REVISION_LABEL,
     READY_LABEL,
-} from "../configs.js";
-import { actionEventsSince, duplicateWrites } from "../judge.js";
-import type { Subject } from "../provoke.js";
+} from "../configs.ts";
+import { actionEventsSince, duplicateWrites } from "../judge.ts";
+import type { Subject } from "../provoke.ts";
 import {
     actionWrites,
     appliedIn,
@@ -26,7 +26,7 @@ import {
     writeCountDifferences,
     type Context,
     type Protocol,
-} from "./kit.js";
+} from "./kit.ts";
 
 /** The ladder run: sweeps from the first reminder on, `/working` before the second hour. */
 const FIRST_SWEEP_MS = 65 * 60_000;

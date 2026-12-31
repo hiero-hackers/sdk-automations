@@ -4,10 +4,10 @@
  * alongside the value it contributes: `check*` problems only, `read*` both.
  */
 
-import { readSettings, type SettingsView } from "./spec.js";
-import { checked, err, type Checked, type ConfigError, type ConfigErrorCode } from "./results.js";
-import { labelKey } from "./labels.js";
-import { isAbove } from "./mode.js";
+import { readSettings, type SettingsView } from "./spec.ts";
+import { checked, err, type Checked, type ConfigError, type ConfigErrorCode } from "./results.ts";
+import { labelKey } from "./labels.ts";
+import { isAbove } from "./mode.ts";
 import {
     CAPABILITY_MODES,
     CAPABILITY_NAME_PATTERN,
@@ -27,8 +27,8 @@ import {
     type Mappings,
     type RepositoryMode,
     type Skill,
-} from "./schema.js";
-import { DEFAULT_LABEL_MAPPINGS } from "./label-defaults.js";
+} from "./schema.ts";
+import { DEFAULT_LABEL_MAPPINGS } from "./label-defaults.ts";
 
 export function isPlainObject(v: unknown): v is Record<string, unknown> {
     if (typeof v !== "object" || v === null || Array.isArray(v)) return false;

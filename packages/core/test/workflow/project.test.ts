@@ -5,9 +5,9 @@ import {
     projectIssue,
     projectPullRequest,
     type LabelObservation,
-} from "../../src/workflow/index.js";
-import { ISSUE_MEANINGS, PR_MEANINGS, type ClosureReason } from "../../src/workflow/index.js";
-import { MAPPABLE_MEANINGS, type MappableMeaning } from "../../src/config/index.js";
+} from "../../src/workflow/index.ts";
+import { ISSUE_MEANINGS, PR_MEANINGS, type ClosureReason } from "../../src/workflow/index.ts";
+import { MAPPABLE_MEANINGS, type MappableMeaning } from "../../src/config/index.ts";
 
 const observed = (
     meanings: readonly MappableMeaning[],

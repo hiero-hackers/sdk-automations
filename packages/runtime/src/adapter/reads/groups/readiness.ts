@@ -1,7 +1,7 @@
 /** Whether the pull request is a draft and when it was opened: the readiness facts a webhook also reads. */
 
-import { readDraft, readOpenedAt } from "../items.js";
-import type { SweepGroup } from "./module.js";
+import { readDraft, readOpenedAt } from "../items.ts";
+import type { SweepGroup } from "./module.ts";
 
 export const readiness = {
     reads: ["draft"],

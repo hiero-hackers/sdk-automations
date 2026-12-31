@@ -36,7 +36,7 @@ import {
     type ClosedIssues,
     type FactsReader,
     type OpenItem,
-} from "../../../src/adapter/reads/facts.js";
+} from "../../../src/adapter/reads/facts.ts";
 import {
     httpHarness,
     failure,
@@ -46,7 +46,7 @@ import {
     success,
     TEST_REPOSITORY,
     type ResponseStep,
-} from "../harness.js";
+} from "../harness.ts";
 
 /** The instant every record here is dated at — the sweep's own clock. */
 const NOW = new Date("2026-09-09T12:00:00.000Z");

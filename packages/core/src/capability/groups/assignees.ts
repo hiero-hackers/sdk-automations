@@ -1,7 +1,7 @@
 /** Each assignee with the clock their assignment started; the payload carries no clocks (D47). */
 
-import { clocksOf } from "./decode.js";
-import type { GroupModule } from "./module.js";
+import { clocksOf } from "./decode.ts";
+import type { GroupModule } from "./module.ts";
 
 export const assignees = {
     readBy: { issue: ["sweep"], pullRequest: ["sweep"] },

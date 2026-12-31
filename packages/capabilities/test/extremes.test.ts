@@ -42,7 +42,7 @@ import {
     type Finding,
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core";
-import { CAPABILITIES } from "../src/index.js";
+import { CAPABILITIES } from "../src/index.ts";
 import {
     configEnabling,
     sweptIssue,

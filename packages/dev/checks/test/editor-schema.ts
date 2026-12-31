@@ -40,8 +40,8 @@ import {
     type MappingSectionKey,
     type TopLevelKey,
 } from "@hiero-hackers/automation-core";
-import { shippedCapabilities } from "./capabilities.js";
-import { repoRoot } from "./repository.js";
+import { shippedCapabilities } from "./capabilities.ts";
+import { repoRoot } from "./repository.ts";
 
 // ─── Where the schema lives ──────────────────────────────────────────
 

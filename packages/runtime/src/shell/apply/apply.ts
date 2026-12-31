@@ -11,14 +11,14 @@ import type {
     RepositoryConfig,
     WriteVerbs,
 } from "@hiero-hackers/automation-core";
-import type { Ledger } from "../../store/index.js";
-import type { Call, EffectOutcome } from "../effects.js";
-import { createSender } from "./call.js";
-import { createGate, type EffectExternalsSource } from "./gates.js";
-import { planFor } from "./operations/index.js";
-import { laneSpent, type Pass, type PassResult, type Stopped } from "./pass.js";
+import type { Ledger } from "../../store/index.ts";
+import type { Call, EffectOutcome } from "../effects.ts";
+import { createSender } from "./call.ts";
+import { createGate, type EffectExternalsSource } from "./gates.ts";
+import { planFor } from "./operations/index.ts";
+import { laneSpent, type Pass, type PassResult, type Stopped } from "./pass.ts";
 
-export { recordedWarningsIn, type EffectExternalsSource } from "./gates.js";
+export { recordedWarningsIn, type EffectExternalsSource } from "./gates.ts";
 
 // ─── The seams ───────────────────────────────────────────────────────
 

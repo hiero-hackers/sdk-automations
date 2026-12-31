@@ -4,8 +4,8 @@
  * settlement and the parser are pure; the reader at the end is the live half.
  */
 
-import { fetchText, field, Halt, type Answer, type Call } from "../github.js";
-import type { LogRow } from "./judge.js";
+import { fetchText, field, Halt, type Answer, type Call } from "../github.ts";
+import type { LogRow } from "./judge.ts";
 
 // ─── Bounds ──────────────────────────────────────────────────────────
 

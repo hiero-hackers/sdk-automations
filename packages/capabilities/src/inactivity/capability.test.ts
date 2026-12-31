@@ -24,8 +24,8 @@ import {
     type ResolverName,
     type ResolverOutput,
 } from "@hiero-hackers/automation-core";
-import { inactivity } from "./capability.js";
-import type { InactivityFacts, IssueLadderFacts, PullLadderFacts } from "./declaration.js";
+import { inactivity } from "./capability.ts";
+import type { InactivityFacts, IssueLadderFacts, PullLadderFacts } from "./declaration.ts";
 import {
     factsFor,
     answering,

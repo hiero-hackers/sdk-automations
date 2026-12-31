@@ -28,12 +28,12 @@ import {
     type ItemSnapshot,
     type SnapshotFacts,
     type StoredReads,
-} from "../../store/index.js";
-import { REVIEW_SETTLE_MS, SNAPSHOT_MAX_AGE_MS } from "./budgets.js";
-import type { DecideItem, Decided } from "../decide/item.js";
-import { sweepScheduleId, wantsSweeping } from "../decide/schedule.js";
-import type { ConfigurationRead } from "../inbound/deliveries.js";
-import { detailOf, type Log } from "../log.js";
+} from "../../store/index.ts";
+import { REVIEW_SETTLE_MS, SNAPSHOT_MAX_AGE_MS } from "./budgets.ts";
+import type { DecideItem, Decided } from "../decide/item.ts";
+import { sweepScheduleId, wantsSweeping } from "../decide/schedule.ts";
+import type { ConfigurationRead } from "../inbound/deliveries.ts";
+import { detailOf, type Log } from "../log.ts";
 
 // ─── The seams ───────────────────────────────────────────────────────
 

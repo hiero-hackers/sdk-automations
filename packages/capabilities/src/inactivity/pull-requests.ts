@@ -20,9 +20,9 @@ import {
     type Clock,
     type IntentFor,
 } from "@hiero-hackers/automation-core/author";
-import type { InactivitySettings, LadderContext } from "./context.js";
-import type { InactivityDeclaration, PullLadderFacts } from "./declaration.js";
-import { exemptedAsBlocked, exemptedAuthor, heldBack, type AuthorExemption } from "./exemptions.js";
+import type { InactivitySettings, LadderContext } from "./context.ts";
+import type { InactivityDeclaration, PullLadderFacts } from "./declaration.ts";
+import { exemptedAsBlocked, exemptedAuthor, heldBack, type AuthorExemption } from "./exemptions.ts";
 import {
     exemptAsBlocked,
     exemptLogin,
@@ -33,8 +33,8 @@ import {
     type Ladder,
     type ReapReason,
     type Reaping,
-} from "./ladder.js";
-import { closeNotice, closeReason, pullRequestReminder } from "./messages.js";
+} from "./ladder.ts";
+import { closeNotice, closeReason, pullRequestReminder } from "./messages.ts";
 
 /** The first enabled reason that holds, with the clocks it resolved. */
 interface Reapable extends Ladder {

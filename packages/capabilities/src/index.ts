@@ -4,37 +4,37 @@
  */
 
 import { toEngine, type EngineCapability } from "@hiero-hackers/automation-core";
-import { triageQueue } from "./triageQueue/capability.js";
-import { prDashboard } from "./prDashboard/capability.js";
-import { inactivity } from "./inactivity/capability.js";
-import { configReport } from "./configReport/capability.js";
-import { assignment } from "./assignment/capability.js";
+import { triageQueue } from "./triageQueue/capability.ts";
+import { prDashboard } from "./prDashboard/capability.ts";
+import { inactivity } from "./inactivity/capability.ts";
+import { configReport } from "./configReport/capability.ts";
+import { assignment } from "./assignment/capability.ts";
 
 export {
     triageQueue,
     triageQueueDeclaration,
     type TriageQueueDeclaration,
-} from "./triageQueue/capability.js";
+} from "./triageQueue/capability.ts";
 export {
     prDashboard,
     prDashboardDeclaration,
     type PrDashboardDeclaration,
-} from "./prDashboard/capability.js";
+} from "./prDashboard/capability.ts";
 export {
     inactivity,
     inactivityDeclaration,
     type InactivityDeclaration,
-} from "./inactivity/capability.js";
+} from "./inactivity/capability.ts";
 export {
     configReport,
     configReportDeclaration,
     type ConfigReportDeclaration,
-} from "./configReport/capability.js";
+} from "./configReport/capability.ts";
 export {
     assignment,
     assignmentDeclaration,
     type AssignmentDeclaration,
-} from "./assignment/capability.js";
+} from "./assignment/capability.ts";
 
 /** Order is the production composition: a reordering is a behaviour change. */
 export const CAPABILITIES: readonly EngineCapability[] = [

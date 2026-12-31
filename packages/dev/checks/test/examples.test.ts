@@ -14,10 +14,10 @@ import { join } from "node:path";
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 import { parse as parseYaml } from "yaml";
 import { MAPPING_SECTION_KEYS, parseConfigDocument } from "@hiero-hackers/automation-core";
-import { declaredCapabilityNames, shippedCapabilities } from "./capabilities.js";
-import { SCHEMA_PATH } from "./editor-schema.js";
-import { admittedCapabilities, parseExample, snapshotPath, snapshotText } from "./examples.js";
-import { docsDir, exampleFiles, normalizeNewlines, repoRoot } from "./repository.js";
+import { declaredCapabilityNames, shippedCapabilities } from "./capabilities.ts";
+import { SCHEMA_PATH } from "./editor-schema.ts";
+import { admittedCapabilities, parseExample, snapshotPath, snapshotText } from "./examples.ts";
+import { docsDir, exampleFiles, normalizeNewlines, repoRoot } from "./repository.ts";
 
 const examplesDir = join(docsDir, "examples");
 

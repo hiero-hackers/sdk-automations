@@ -4,8 +4,8 @@
  * from. Every constructor but `spec` takes an optional `doc` for `describe()`.
  */
 
-import type { MappableMeaning } from "../config/index.js";
-import { MIN_GRACE_HOURS } from "../safety/index.js";
+import type { MappableMeaning } from "../config/index.ts";
+import { MIN_GRACE_HOURS } from "../safety/index.ts";
 import {
     describeSpec,
     dot,
@@ -21,7 +21,7 @@ import {
     type SettingsResult,
     type SettingsView,
     type Spec,
-} from "../config/spec.js";
+} from "../config/spec.ts";
 
 // ─── Bounds ──────────────────────────────────────────────────────────
 

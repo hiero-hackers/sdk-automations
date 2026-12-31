@@ -6,8 +6,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { MAX_BATCH_ALIASES, readLinkedIssuesBatch } from "../../../src/adapter/reads/links.js";
-import { failure, httpHarness, installationToken, success, type ResponseStep } from "../harness.js";
+import { MAX_BATCH_ALIASES, readLinkedIssuesBatch } from "../../../src/adapter/reads/links.ts";
+import { failure, httpHarness, installationToken, success, type ResponseStep } from "../harness.ts";
 
 const REPOSITORY = { owner: "Hiero-Hackers", repo: "SDK-Automations" } as const;
 const NAME_WITH_OWNER = "hiero-hackers/sdk-automations";

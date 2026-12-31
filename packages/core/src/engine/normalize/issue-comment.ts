@@ -4,11 +4,11 @@
  * through `mappings.commands`, so a capability reads `assign`, never `/assign`.
  */
 
-import { deliveredGroups, type GroupValue, type ProducedFacts } from "../../capability/index.js";
-import { commandInComment } from "../../config/index.js";
-import { projectIssue, type ClosureReason } from "../../workflow/index.js";
-import { isRecord, timestamp, type DeliveryFacts } from "./payload.js";
-import { malformed, type NormalizeResult } from "./verdict.js";
+import { deliveredGroups, type GroupValue, type ProducedFacts } from "../../capability/index.ts";
+import { commandInComment } from "../../config/index.ts";
+import { projectIssue, type ClosureReason } from "../../workflow/index.ts";
+import { isRecord, timestamp, type DeliveryFacts } from "./payload.ts";
+import { malformed, type NormalizeResult } from "./verdict.ts";
 
 /** Issue closure, from what this payload alone can see — `issues.ts`'s reading. */
 function issueClosure(item: Record<string, unknown>): ClosureReason | null {

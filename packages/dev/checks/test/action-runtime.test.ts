@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { repoRoot } from "./repository.js";
+import { repoRoot } from "./repository.ts";
 
 const DIST = "packages/runtime/dist/";
 

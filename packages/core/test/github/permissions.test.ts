@@ -1,7 +1,7 @@
 /** Which required grants an installation lacks, tested where it is decided. */
 
 import { describe, expect, it } from "vitest";
-import { missingPermissions, type PermissionGrant } from "../../src/github/index.js";
+import { missingPermissions, type PermissionGrant } from "../../src/github/index.ts";
 
 describe("missingPermissions — the absent ones, named (D77)", () => {
     it("answers nothing when the installation holds everything required", () => {

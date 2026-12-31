@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FACT_GROUPS, ISSUE_EDGES, PR_EDGES } from "@hiero-hackers/automation-core";
-import { REFERENCE_PATH, REFERENCE_SECTIONS, renderReference } from "./generated.js";
-import { normalizeNewlines, repoRoot } from "./repository.js";
+import { REFERENCE_PATH, REFERENCE_SECTIONS, renderReference } from "./generated.ts";
+import { normalizeNewlines, repoRoot } from "./repository.ts";
 
 type Section = (typeof REFERENCE_SECTIONS)[number];
 

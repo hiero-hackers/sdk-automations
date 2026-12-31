@@ -11,16 +11,16 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export { CONFIGS, configFor, JOURNEYS, type Row } from "./journeys.js";
-export { startFakeGitHub, type FakeGitHub, type FakeGitHubOptions } from "./fake-github.js";
-export { history, seedsOf, type History, type HistoryItem, type HistoryName } from "./history.js";
+export { CONFIGS, configFor, JOURNEYS, type Row } from "./journeys.ts";
+export { startFakeGitHub, type FakeGitHub, type FakeGitHubOptions } from "./fake-github.ts";
+export { history, seedsOf, type History, type HistoryItem, type HistoryName } from "./history.ts";
 export {
     createWorld,
     type World,
     type WorldComment,
     type WorldItem,
     type WorldSeed,
-} from "./world.js";
+} from "./world.ts";
 export {
     githubScript,
     HOUR,
@@ -30,7 +30,7 @@ export {
     type GitHubReply,
     type GitHubRequest,
     type GitHubScript,
-} from "./github-routes.js";
+} from "./github-routes.ts";
 
 /**
  * One captured delivery, with the provenance that makes it evidence.

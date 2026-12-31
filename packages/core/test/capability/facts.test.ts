@@ -45,7 +45,7 @@ import {
     type Projection,
     type PullRequestFacts,
     type ResolverAnswer,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 const AT = new Date("2026-09-09T00:00:00.000Z");
 const DAY_MS = 24 * HOUR_MS;

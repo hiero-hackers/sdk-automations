@@ -11,9 +11,9 @@ import {
     type AnyIntent,
     type EngineCapability,
     type Externals,
-} from "../../src/index.js";
-import { EngineHandle, isSkipSignal } from "../../src/engine/invoke.js";
-import { configEnabling, sweptIssue, webhookIssue } from "../../src/author/testing.js";
+} from "../../src/index.ts";
+import { EngineHandle, isSkipSignal } from "../../src/engine/invoke.ts";
+import { configEnabling, sweptIssue, webhookIssue } from "../../src/author/testing.ts";
 
 const declaration = declareCapability({
     name: "triage",

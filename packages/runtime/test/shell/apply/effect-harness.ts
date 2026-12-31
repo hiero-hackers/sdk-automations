@@ -38,7 +38,7 @@ import {
 } from "@hiero-hackers/automation-core";
 import { triageQueueDeclaration } from "@hiero-hackers/automation-capabilities";
 import { expect } from "vitest";
-import type { Spending } from "../spending.js";
+import type { Spending } from "../spending.ts";
 
 // ─── The repository under test ───────────────────────────────────────
 

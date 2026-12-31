@@ -1,7 +1,7 @@
 /** Whether the author has offered the pull request for review, and when they opened it: what a webhook reads whole. */
 
-import { instantOf, recordOf } from "./decode.js";
-import type { GroupModule, GroupValue } from "./module.js";
+import { instantOf, recordOf } from "./decode.ts";
+import type { GroupModule, GroupValue } from "./module.ts";
 
 /** The group off a pull request as GitHub or the store spells it, or `null` for another shape. */
 function readinessOf(

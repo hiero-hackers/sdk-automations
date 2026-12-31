@@ -6,12 +6,12 @@
  */
 
 import type { Capability, CapabilityView } from "@hiero-hackers/automation-core/author";
-import { ladderContext, type InactivitySettings } from "./context.js";
-import { inactivityDeclaration, type InactivityDeclaration } from "./declaration.js";
-import { onIssue } from "./issues.js";
-import { onPullRequest } from "./pull-requests.js";
+import { ladderContext, type InactivitySettings } from "./context.ts";
+import { inactivityDeclaration, type InactivityDeclaration } from "./declaration.ts";
+import { onIssue } from "./issues.ts";
+import { onPullRequest } from "./pull-requests.ts";
 
-export { inactivityDeclaration, type InactivityDeclaration } from "./declaration.js";
+export { inactivityDeclaration, type InactivityDeclaration } from "./declaration.ts";
 
 /** The one settings rule the toolkit cannot carry: a setting demanding a mapping, in the parser's words. */
 function unmappedDemand(

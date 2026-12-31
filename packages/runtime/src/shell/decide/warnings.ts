@@ -12,7 +12,7 @@ import {
     type ReadBack,
     type RepositoryRef,
 } from "@hiero-hackers/automation-core";
-import type { Ledger, StoredWarning } from "../../store/index.js";
+import type { Ledger, StoredWarning } from "../../store/index.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 

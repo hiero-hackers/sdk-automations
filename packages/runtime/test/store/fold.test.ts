@@ -8,8 +8,8 @@
 
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
-import type { Fact, FactKind } from "../../src/store/facts.js";
-import { fold } from "../../src/store/fold.js";
+import type { Fact, FactKind } from "../../src/store/facts.ts";
+import { fold } from "../../src/store/fold.ts";
 
 const SEED = 20260912;
 const AT = "2026-09-12T09:00:00.000Z";

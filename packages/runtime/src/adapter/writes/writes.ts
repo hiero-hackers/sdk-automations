@@ -6,15 +6,15 @@
  */
 
 import type { RepositoryRef, WriteResult, WriteVerbs } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
+import type { Allowance } from "../client/allowance.ts";
 import {
     describeFailure,
     type GitHubHttpClient,
     type GitHubHttpFailureClass,
     type GitHubWriteRequest,
     type WriteIdempotency,
-} from "../client/contract.js";
-import { writeVerbsOf, type NotFoundMeaning } from "./requests.js";
+} from "../client/contract.ts";
+import { writeVerbsOf, type NotFoundMeaning } from "./requests.ts";
 
 /** GitHub's prose, documented rather than probed: a reword falls back to `forbidden`. */
 export const LABEL_ABSENT = {

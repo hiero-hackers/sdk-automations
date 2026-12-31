@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { lines, REGISTER, repoRoot, repositoryFiles, sourceFiles } from "./repository.js";
+import { lines, REGISTER, repoRoot, repositoryFiles, sourceFiles } from "./repository.ts";
 
 const HEADER_LINES = 6;
 const DECLARATION_LINES = 3;

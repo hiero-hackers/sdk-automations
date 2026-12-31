@@ -11,8 +11,8 @@ import {
     type ItemRef,
     type MappableMeaning,
 } from "@hiero-hackers/automation-core";
-import { held, type OperationHandler } from "./handler.js";
-import type { Call } from "../../effects.js";
+import { held, type OperationHandler } from "./handler.ts";
+import type { Call } from "../../effects.ts";
 
 /** The define call for one meaning's mapped name; sent as `already` where the repository has it. */
 function defineLabel(label: string, meaning: MappableMeaning): Call {

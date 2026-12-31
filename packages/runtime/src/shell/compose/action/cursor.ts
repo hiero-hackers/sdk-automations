@@ -4,7 +4,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import type { Swept } from "../../sweep/sweep.js";
+import type { Swept } from "../../sweep/sweep.ts";
 
 /** The cursor a previous run left, or why the file could not say. */
 export type CursorRead =

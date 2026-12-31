@@ -6,22 +6,22 @@ import type {
     RepositoryConfig,
     WriteResult,
 } from "@hiero-hackers/automation-core";
-import type { Call, Plan } from "../../effects.js";
-import { applyMappedLabel } from "./applyMappedLabel.js";
-import { assign } from "./assign.js";
-import { closePullRequest } from "./closePullRequest.js";
+import type { Call, Plan } from "../../effects.ts";
+import { applyMappedLabel } from "./applyMappedLabel.ts";
+import { assign } from "./assign.ts";
+import { closePullRequest } from "./closePullRequest.ts";
 import type {
     Confirmation,
     Hold,
     OperationHandler,
     OperationTraits,
     SendContext,
-} from "./handler.js";
-import { lockIssue } from "./lockIssue.js";
-import { postManagedComment } from "./postManagedComment.js";
-import { releaseAssignment } from "./releaseAssignment.js";
-import { unassign } from "./unassign.js";
-import { unlockIssue } from "./unlockIssue.js";
+} from "./handler.ts";
+import { lockIssue } from "./lockIssue.ts";
+import { postManagedComment } from "./postManagedComment.ts";
+import { releaseAssignment } from "./releaseAssignment.ts";
+import { unassign } from "./unassign.ts";
+import { unlockIssue } from "./unlockIssue.ts";
 
 // ─── The registry ────────────────────────────────────────────────────
 

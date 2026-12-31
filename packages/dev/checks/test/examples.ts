@@ -14,8 +14,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseConfigDocument, type AdmittedCapability } from "@hiero-hackers/automation-core";
-import { shippedCapabilities } from "./capabilities.js";
-import { docsDir, exampleFiles } from "./repository.js";
+import { shippedCapabilities } from "./capabilities.ts";
+import { docsDir, exampleFiles } from "./repository.ts";
 
 const examplesDir = join(docsDir, "examples");
 

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { SIGNATURE_HEADER, signBody, verifyBody } from "../src/signatures.js";
+import { SIGNATURE_HEADER, signBody, verifyBody } from "../src/signatures.ts";
 
 const SECRET = "test-webhook-secret";
 const BODY = '{"action":"opened","number":7}';

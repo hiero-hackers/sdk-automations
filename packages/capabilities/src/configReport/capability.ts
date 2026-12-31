@@ -11,8 +11,8 @@ import {
     type Capability,
     type PlatformHandle,
 } from "@hiero-hackers/automation-core/author";
-import { renderReport } from "./render.js";
-import { CONFIG_REPORT_SETTINGS } from "./settings.js";
+import { renderReport } from "./render.ts";
+import { CONFIG_REPORT_SETTINGS } from "./settings.ts";
 
 export const configReportDeclaration = declareCapability({
     name: "configReport",

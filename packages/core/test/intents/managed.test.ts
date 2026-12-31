@@ -29,7 +29,7 @@ import {
     parseManagedMarker,
     spellCommands,
     type ManagedIdentity,
-} from "../../src/index.js";
+} from "../../src/index.ts";
 
 const identity: ManagedIdentity = {
     capability: "prDashboard",

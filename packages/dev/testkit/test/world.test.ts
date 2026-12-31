@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createWorld, githubScript, UPDATED, type GitHubScript } from "../src/index.js";
+import { createWorld, githubScript, UPDATED, type GitHubScript } from "../src/index.ts";
 
 const now = (): Date => new Date(UPDATED);
 const REPO = "/repos/scrubbed-1/scrubbed-2";

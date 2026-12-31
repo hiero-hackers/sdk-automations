@@ -13,16 +13,16 @@ import {
     parseConfigDocument,
     type ConfigError,
     type ConfigErrorCode,
-} from "../../src/config/index.js";
+} from "../../src/config/index.ts";
 // Not via the barrel: `lineOfPath` is the rule `line` is resolved by, and the
 // only caller that matters is `parseConfigDocument` in the same file.
-import { lineOfPath } from "../../src/config/document.js";
+import { lineOfPath } from "../../src/config/document.ts";
 import {
     DOCUMENT_ADMISSIONS,
     DOCUMENT_REJECTIONS,
     expectRejection,
     UNBUILT_DESIGNS_YAML,
-} from "./documents.js";
+} from "./documents.ts";
 
 // Admissions carry a spec, which is what makes the settings-key,
 // settings-value and required-meaning rules document-reachable (D84, C1).

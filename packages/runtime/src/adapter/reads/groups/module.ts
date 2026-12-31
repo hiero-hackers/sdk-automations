@@ -9,7 +9,7 @@ import type {
     ItemRef,
     Unread,
 } from "@hiero-hackers/automation-core";
-import type { ClosedIssues, ItemWalk, OpenItem, Read, ReadContext, SweepRead } from "../items.js";
+import type { ClosedIssues, ItemWalk, OpenItem, Read, ReadContext, SweepRead } from "../items.ts";
 
 /** What one item's reads may use: its row, the firing's memos, and what only the driver holds. */
 export interface GroupScope {

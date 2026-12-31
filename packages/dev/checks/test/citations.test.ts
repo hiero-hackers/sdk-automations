@@ -16,7 +16,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REGISTER, referenceDocuments, repoRoot, sourceFiles } from "./repository.js";
+import { REGISTER, referenceDocuments, repoRoot, sourceFiles } from "./repository.ts";
 
 describe("documents cite files that exist", () => {
     const docs = referenceDocuments();

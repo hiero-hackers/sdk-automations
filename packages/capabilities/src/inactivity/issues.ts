@@ -17,9 +17,9 @@ import {
     type Clock,
     type IntentFor,
 } from "@hiero-hackers/automation-core/author";
-import type { LadderContext } from "./context.js";
-import type { InactivityDeclaration, IssueLadderFacts } from "./declaration.js";
-import { exemptedAsBlocked, exemptedAssignee, heldBack } from "./exemptions.js";
+import type { LadderContext } from "./context.ts";
+import type { InactivityDeclaration, IssueLadderFacts } from "./declaration.ts";
+import { exemptedAsBlocked, exemptedAssignee, heldBack } from "./exemptions.ts";
 import {
     exemptAsBlocked,
     exemptLogin,
@@ -28,8 +28,8 @@ import {
     reaps,
     type Ladder,
     type Reaping,
-} from "./ladder.js";
-import { issueReleaseNotice, issueReminder } from "./messages.js";
+} from "./ladder.ts";
+import { issueReleaseNotice, issueReminder } from "./messages.ts";
 
 /** One assignee past the reminder, with the clock that put them there. */
 interface StaleAssignee {

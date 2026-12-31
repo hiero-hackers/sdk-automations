@@ -1,2 +1,2 @@
-export * from "./finding.js";
-export * from "./convert.js";
+export * from "./finding.ts";
+export * from "./convert.ts";

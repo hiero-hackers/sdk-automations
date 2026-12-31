@@ -23,8 +23,9 @@ GitHub Action inside a consuming repository's own workflow. This document states
   permissions are the smallest set each workflow needs.
 - CI runs on `pull_request`, deliberately not `pull_request_target`, so fork
   code executes with a read-only token and no secrets.
-- `pnpm install --frozen-lockfile` keeps dependency resolution reproducible;
-  `pnpm audit --audit-level moderate` runs on every push and pull request.
+- `pnpm install --frozen-lockfile` keeps dependency resolution reproducible.
+  `pnpm audit --prod --audit-level moderate` runs on every push to `main`, and
+  dependency review checks what each pull request adds.
 - The test pipeline runs typecheck and tests on Node 24 and 26, plus line and mutation gates for the
   packages that declare them (`capabilities`, `core`, and `runtime` currently).
 - Contributions are signed off with `git commit -s`; maintainers enforce the

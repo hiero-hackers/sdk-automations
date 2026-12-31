@@ -155,7 +155,7 @@ producer did not read that group.
 
 ```ts
 import { declareCapability, mentions, type Capability } from "@hiero-hackers/automation-core/author";
-import { DRAFT_NOTICE_SETTINGS } from "./settings.js";
+import { DRAFT_NOTICE_SETTINGS } from "./settings.ts";
 
 export const draftNoticeDeclaration = declareCapability({
     name: "draftNotice",
@@ -349,7 +349,7 @@ capability that asks a resolver scripts the answer with `answering({ ok: true, v
 import { describe, expect, it } from "vitest";
 import { handleFor, projectCapabilityView } from "@hiero-hackers/automation-core";
 import { configEnabling, factsFor, webhookPullRequest } from "@hiero-hackers/automation-core/author/testing";
-import { draftNotice, draftNoticeDeclaration } from "./capability.js";
+import { draftNotice, draftNoticeDeclaration } from "./capability.ts";
 
 const config = projectCapabilityView(
     draftNoticeDeclaration,

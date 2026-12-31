@@ -7,7 +7,7 @@
  * with themselves (`FINDING(failures-prose-snapshot)`, D40).
  */
 
-import { MAX_AUTOMATIC_RATE_LIMIT_WAIT_SECONDS, parseSecondsHeader } from "./rate-limits.js";
+import { MAX_AUTOMATIC_RATE_LIMIT_WAIT_SECONDS, parseSecondsHeader } from "./rate-limits.ts";
 
 // ─── The vocabulary: what arrived, what it turned out to be ─────────
 

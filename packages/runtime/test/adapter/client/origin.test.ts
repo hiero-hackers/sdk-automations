@@ -3,10 +3,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { admit } from "../../../src/adapter/client/admission.js";
-import { GITHUB_API_ORIGIN, type GitHubRequest } from "../../../src/adapter/client/contract.js";
-import { writeEndpointOf } from "../../../src/adapter/client/endpoints.js";
-import { httpHarness, installationToken, success } from "../harness.js";
+import { admit } from "../../../src/adapter/client/admission.ts";
+import { GITHUB_API_ORIGIN, type GitHubRequest } from "../../../src/adapter/client/contract.ts";
+import { writeEndpointOf } from "../../../src/adapter/client/endpoints.ts";
+import { httpHarness, installationToken, success } from "../harness.ts";
 
 const OTHER = "http://127.0.0.1:4010";
 const ISSUE = "/repos/o/r/issues/1";

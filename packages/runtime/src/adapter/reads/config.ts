@@ -12,9 +12,9 @@ import {
     type RepositoryRef,
     revisionOf,
 } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
-import { repoPath, type GitHubHttpClient } from "../client/contract.js";
-import { field, jsonRecordOf } from "../client/untrusted.js";
+import type { Allowance } from "../client/allowance.ts";
+import { repoPath, type GitHubHttpClient } from "../client/contract.ts";
+import { field, jsonRecordOf } from "../client/untrusted.ts";
 
 /** Seams the composition root supplies. */
 export interface GitHubConfigSourceOptions {

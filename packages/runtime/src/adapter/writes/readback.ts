@@ -17,22 +17,22 @@ import {
     type ReadBackOutcome,
     type RepositoryRef,
 } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
+import type { Allowance } from "../client/allowance.ts";
 import {
     advertisesNextPage,
     describeFailure,
     lastPageFromLink,
     repoPath,
     type GitHubHttpClient,
-} from "../client/contract.js";
+} from "../client/contract.ts";
 import {
     readChangesRequestedAt,
     readLastCommitAt,
     readPullRequestActivity,
     readWorkingBy,
-} from "../reads/facts.js";
-import { readAssigneesOf } from "../reads/resolvers.js";
-import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.js";
+} from "../reads/facts.ts";
+import { readAssigneesOf } from "../reads/resolvers.ts";
+import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.ts";
 
 // ─── The chosen bounds ───────────────────────────────────────────────
 

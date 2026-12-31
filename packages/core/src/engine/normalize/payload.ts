@@ -3,8 +3,8 @@
  * readers of untrusted bytes, each answering a value or `null`, never throwing.
  */
 
-import type { Actor, RepositoryRef } from "../../catalogue.js";
-import type { MappableMeaning, RepositoryConfig, Skill } from "../../config/index.js";
+import type { Actor, RepositoryRef } from "../../catalogue.ts";
+import type { MappableMeaning, RepositoryConfig, Skill } from "../../config/index.ts";
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
     return typeof v === "object" && v !== null && !Array.isArray(v);

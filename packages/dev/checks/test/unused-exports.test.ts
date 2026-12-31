@@ -4,11 +4,11 @@
  * through the compiler, importing no package (D85). One invariant per file (D89).
  */
 
-import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import * as ts from "typescript/sync";
+import { afterAll, describe, expect, it } from "vitest";
 import { join, relative } from "node:path";
-import { normalizeRepoPath, repoRoot, sourceFiles, workspacePackages } from "./repository.js";
-import { programOver, unusedIn } from "./unused-exports.js";
+import { normalizeRepoPath, repoRoot, sourceFiles, workspacePackages } from "./repository.ts";
+import { projectOf, projectOver, unusedIn } from "./unused-exports.ts";
 
 /** The packages the Action is built from; the `dev/` ones are tools, and their uses do not count. */
 const SHIPPED = workspacePackages().filter((name) => !name.startsWith("packages/dev/"));
@@ -58,17 +58,22 @@ const OPTIONS: ts.CompilerOptions = {
     skipLibCheck: true,
 };
 
+/** One compiler session for the file; it is a process, so it is closed when the tests end. */
+const compiler = new ts.API();
+afterAll(() => compiler.close());
+
 const inShippedSource = (path: string): boolean =>
     SHIPPED.some((name) => path.startsWith(`${name}/src/`));
 
 /** Every unused name in the shipped `src`, as one program: a workspace import resolves to source. */
 function shippedUnused(): string[] {
     const roots = sourceFiles(["src"]).filter(inShippedSource);
-    const program = ts.createProgram(
+    const project = projectOf(
+        compiler,
         roots.map((path) => join(repoRoot, path)),
         OPTIONS,
     );
-    return unusedIn(program, (fileName) => {
+    return unusedIn(project, (fileName) => {
         const path = normalizeRepoPath(relative(repoRoot, fileName));
         return inShippedSource(path) ? path : undefined;
     });
@@ -88,7 +93,7 @@ describe("every shipped name has a use in src", () => {
 
 /** The scan over sources held in memory, every file measured under its own name. */
 function unusedOver(sources: Readonly<Record<string, string>>): string[] {
-    return unusedIn(programOver(sources), (fileName) => fileName.slice(1));
+    return unusedIn(projectOver(compiler, sources), (fileName) => fileName.slice(1));
 }
 
 describe("what the scan counts as a use", () => {
@@ -101,8 +106,8 @@ describe("what the scan counts as a use", () => {
     it("names an export that a barrel, a comment and its own body are the only ones to name", () => {
         const unused = unusedOver({
             "/made.ts": MADE,
-            "/index.ts": 'export { called, idle, again } from "./made.js";',
-            "/main.ts": '// idle is the way back\nimport { called } from "./index.js";\ncalled();',
+            "/index.ts": 'export { called, idle, again } from "./made.ts";',
+            "/main.ts": '// idle is the way back\nimport { called } from "./index.ts";\ncalled();',
         });
 
         expect(unused).toEqual(["made.ts: again", "made.ts: idle"]);
@@ -124,7 +129,7 @@ describe("what the scan counts as a use", () => {
         const unused = unusedOver({
             "/ledger.ts": LEDGER,
             "/main.ts": [
-                'import { Ledger, type Seams } from "./ledger.js";',
+                'import { Ledger, type Seams } from "./ledger.ts";',
                 "const run = (seams: Seams): number => seams.now();",
                 "new Ledger().record();",
                 "run({ now: () => 0, name: '' });",
@@ -150,7 +155,7 @@ describe("what the scan counts as a use", () => {
     ])("counts a member %s", (_how, use, left) => {
         const unused = unusedOver({
             "/ledger.ts": "export class Ledger {\n    record(): void {}\n    open(): void {}\n}",
-            "/main.ts": `import { Ledger } from "./ledger.js";\n${use}`,
+            "/main.ts": `import { Ledger } from "./ledger.ts";\n${use}`,
         });
 
         expect(unused.filter((name) => name.startsWith("ledger.ts"))).toEqual(left);

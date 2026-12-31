@@ -1,9 +1,9 @@
 /** Everything one repository is read, decided and written through: types only (D169). */
 
 import type { ConfigSource, ReadBack, WriteVerbs } from "@hiero-hackers/automation-core";
-import type { EffectExternalsSource } from "../apply/apply.js";
-import type { ExternalsForDelivery } from "../decide/externals.js";
-import type { SweepFactsSource } from "../sweep/sweep.js";
+import type { EffectExternalsSource } from "../apply/apply.ts";
+import type { ExternalsForDelivery } from "../decide/externals.ts";
+import type { SweepFactsSource } from "../sweep/sweep.ts";
 
 /** The three seams `createApplier` cannot build for itself, per repository. */
 export interface WritePath {

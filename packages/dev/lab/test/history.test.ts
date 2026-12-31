@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { Call } from "../src/github.js";
+import type { Call } from "../src/github.ts";
 import {
     asOf,
     blankProse,
@@ -13,7 +13,7 @@ import {
     heldAt,
     pullAt,
     undismissed,
-} from "../src/history.js";
+} from "../src/history.ts";
 
 const at = Date.parse("2026-11-05T21:20:00Z");
 const before = "2026-11-05T20:00:00Z";

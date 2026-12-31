@@ -11,7 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { lines, normalizeRepoPath, referenceDocuments, repoRoot } from "./repository.js";
+import { lines, normalizeRepoPath, referenceDocuments, repoRoot } from "./repository.ts";
 
 /** `[text](target)` — the target only, before any `#anchor` or title. */
 const LINK = /\]\(([^)\s]+)/g;

@@ -3,11 +3,11 @@
  * person, and the decision rows held to the journeys table. Nothing is armed.
  */
 
-import { Halt } from "../../github.js";
-import { CASES, type Case, type EventCase } from "../cases.js";
-import { readBackDifferences, rowDifferences } from "../judge.js";
-import type { Subject } from "../provoke.js";
-import { verdictOf, type Context, type Protocol } from "./kit.js";
+import { Halt } from "../../github.ts";
+import { CASES, type Case, type EventCase } from "../cases.ts";
+import { readBackDifferences, rowDifferences } from "../judge.ts";
+import type { Subject } from "../provoke.ts";
+import { verdictOf, type Context, type Protocol } from "./kit.ts";
 
 const EXPERIMENT = "action-rehearsal";
 

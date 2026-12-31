@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { WEBHOOK_CAPTURES, type WebhookCapture } from "@hiero-hackers/automation-testkit";
-import { repositoryFiles } from "./repository.js";
+import { repositoryFiles } from "./repository.ts";
 
 /** Older evidence is a red check: nobody re-captured, so the fixtures describe a past GitHub. */
 const CAPTURE_FRESHNESS_DAYS = 90;

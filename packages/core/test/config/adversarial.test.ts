@@ -13,10 +13,10 @@
  *    both pollutes the prototype and loses the entry).
  */
 import { describe, it, expect } from "vitest";
-import { flag, spec } from "../../src/capability/index.js";
-import { addressManagedComment } from "../../src/intents/index.js";
-import { parseConfig } from "../../src/config/index.js";
-import { admitting } from "./builders.js";
+import { flag, spec } from "../../src/capability/index.ts";
+import { addressManagedComment } from "../../src/intents/index.ts";
+import { parseConfig } from "../../src/config/index.ts";
+import { admitting } from "./builders.ts";
 
 describe("hostile keys survive as data, never as prototype", () => {
     /**

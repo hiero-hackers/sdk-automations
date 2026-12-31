@@ -5,7 +5,7 @@
  */
 
 import { CONFIG_PATH } from "@hiero-hackers/automation-core";
-import type { FixtureName } from "./fixtures.js";
+import type { FixtureName } from "./fixtures.ts";
 
 /** What the link header is recorded to advertise. */
 export type Pagination = "next-only" | "last-named" | "none";

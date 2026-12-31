@@ -15,7 +15,7 @@ import {
     type ResolverSource,
     type WorkItemState,
 } from "@hiero-hackers/automation-core";
-import { prDashboard, prDashboardDeclaration } from "./capability.js";
+import { prDashboard, prDashboardDeclaration } from "./capability.ts";
 import {
     configEnabling,
     factsFor,

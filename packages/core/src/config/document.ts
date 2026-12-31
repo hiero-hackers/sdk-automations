@@ -15,9 +15,9 @@ import {
     type ParsedNode,
     type YAMLError,
 } from "yaml";
-import { parseConfig } from "./parse.js";
-import { err, type ConfigError, type ConfigResult } from "./results.js";
-import type { ParseConfigOptions } from "./schema.js";
+import { parseConfig } from "./parse.ts";
+import { err, type ConfigError, type ConfigResult } from "./results.ts";
+import type { ParseConfigOptions } from "./schema.ts";
 
 /** Aliases can expand quadratically; no honest configuration uses one. */
 const MAX_ALIAS_COUNT = 10;

@@ -4,7 +4,7 @@
  */
 
 import { declareCapability, type FactsFor } from "@hiero-hackers/automation-core/author";
-import { INACTIVITY_SETTINGS } from "./settings.js";
+import { INACTIVITY_SETTINGS } from "./settings.ts";
 
 export const inactivityDeclaration = declareCapability({
     name: "inactivity",

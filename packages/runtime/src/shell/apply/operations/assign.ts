@@ -1,6 +1,6 @@
 /** Putting one person on an item's assignees at their own request: the plan, and the assignee read that proves it. */
 
-import { planWithNotice, type OperationHandler } from "./handler.js";
+import { planWithNotice, type OperationHandler } from "./handler.ts";
 
 export const assign: OperationHandler<"assign"> = {
     verbs: ["assign"],

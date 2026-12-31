@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { permissionAccepted } from "../src/probes/compare.js";
+import { permissionAccepted } from "../src/probes/compare.ts";
 
 describe("a recorded permission against GitHub's accepted-permissions header", () => {
     it("accepts a grant the header offers, in either spelling", () => {

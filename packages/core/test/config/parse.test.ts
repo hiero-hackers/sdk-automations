@@ -1,7 +1,7 @@
-import { DEFAULT_LABEL_MAPPINGS } from "../../src/config/label-defaults.js";
+import { DEFAULT_LABEL_MAPPINGS } from "../../src/config/label-defaults.ts";
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
-import { duration, flag, section, spec, writeDuration } from "../../src/capability/index.js";
+import { duration, flag, section, spec, writeDuration } from "../../src/capability/index.ts";
 import {
     describeSpec,
     parseConfig,
@@ -9,9 +9,9 @@ import {
     labelKey,
     MAPPABLE_MEANINGS,
     REPOSITORY_MODES,
-} from "../../src/config/index.js";
-import { admitting } from "./builders.js";
-import { VALUE_REJECTIONS, expectRejection } from "./documents.js";
+} from "../../src/config/index.ts";
+import { admitting } from "./builders.ts";
+import { VALUE_REJECTIONS, expectRejection } from "./documents.ts";
 
 /**
  * Fixed seed: identical inputs every run, shrinking to minimal

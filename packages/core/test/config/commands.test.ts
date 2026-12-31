@@ -5,8 +5,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { commandInComment } from "../../src/config/index.js";
-import { configWith } from "./builders.js";
+import { commandInComment } from "../../src/config/index.ts";
+import { configWith } from "./builders.ts";
 
 describe("commandInComment", () => {
     const commanding = configWith({ commands: { assign: "/take", working: "/working" } });

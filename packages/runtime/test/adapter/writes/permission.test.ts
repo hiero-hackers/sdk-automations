@@ -18,14 +18,14 @@ import {
     CONFIRMED_WRITE_ENDPOINTS,
     writeEndpointOf,
     type WriteEndpoint,
-} from "../../../src/adapter/client/endpoints.js";
+} from "../../../src/adapter/client/endpoints.ts";
 import {
     REQUESTS,
     WRITE_VERBS,
     writeVerbsOf,
     type BuiltWrite,
-} from "../../../src/adapter/writes/requests.js";
-import { TEST_ITEM as ITEM, TEST_REPOSITORY as REPOSITORY } from "../harness.js";
+} from "../../../src/adapter/writes/requests.ts";
+import { TEST_ITEM as ITEM, TEST_REPOSITORY as REPOSITORY } from "../harness.ts";
 
 /** The close names the pull surface, whose grant is not the issue surface's. */
 const PULL: ItemRef = { kind: "pullRequest", number: 205 };

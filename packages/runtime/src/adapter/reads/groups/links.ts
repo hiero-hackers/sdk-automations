@@ -4,8 +4,8 @@
  */
 
 import type { LinkedIssue } from "@hiero-hackers/automation-core";
-import { unreadable } from "../items.js";
-import type { SweepGroup } from "./module.js";
+import { unreadable } from "../items.ts";
+import type { SweepGroup } from "./module.ts";
 
 export const links = {
     reads: ["linkedIssuesBatch", "linkedIssues", "assignedAt", "lastWorkingAt"],

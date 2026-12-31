@@ -4,7 +4,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { WorldComment, WorldSeed } from "./world.js";
+import type { WorldComment, WorldSeed } from "./world.ts";
 
 interface Account {
     readonly login: string;

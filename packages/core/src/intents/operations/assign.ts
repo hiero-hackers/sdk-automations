@@ -1,6 +1,6 @@
 /** One named login, added to an item's assignees at that person's own request (D63). */
 
-import type { OperationModule } from "./module.js";
+import type { OperationModule } from "./module.ts";
 
 export const assign: OperationModule<"assign"> = {
     facts: {

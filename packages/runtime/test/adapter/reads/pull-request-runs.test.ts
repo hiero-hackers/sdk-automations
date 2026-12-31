@@ -4,8 +4,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { pullRequestRunsOf } from "../../../src/adapter/reads/pull-request-runs.js";
-import { failure, httpHarness as harness, routed, success, TEST_NOW } from "../harness.js";
+import { pullRequestRunsOf } from "../../../src/adapter/reads/pull-request-runs.ts";
+import { failure, httpHarness as harness, routed, success, TEST_NOW } from "../harness.ts";
 
 const REPOSITORY = { owner: "hiero-hackers", repo: "sdk-automations" };
 const REPO_URL = "https://api.github.com/repos/hiero-hackers/sdk-automations";

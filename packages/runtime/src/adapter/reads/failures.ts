@@ -5,9 +5,9 @@
  */
 
 import type { Lane, ResolverAnswer } from "@hiero-hackers/automation-core";
-import type { Allowance } from "../client/allowance.js";
-import { describeFailure, type GitHubFailure, type GitHubSuccess } from "../client/contract.js";
-import { field } from "../client/untrusted.js";
+import type { Allowance } from "../client/allowance.ts";
+import { describeFailure, type GitHubFailure, type GitHubSuccess } from "../client/contract.ts";
+import { field } from "../client/untrusted.ts";
 
 export type ResolverFailure = Extract<ResolverAnswer<never>, { readonly ok: false }>;
 

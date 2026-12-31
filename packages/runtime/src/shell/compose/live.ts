@@ -28,10 +28,10 @@ import {
     type OrderingEvidenceOptions,
     type PullRequestRuns,
     type StaticTokenOptions,
-} from "../../adapter/index.js";
-import type { Log } from "../log.js";
-import type { SweepFacts } from "../sweep/sweep.js";
-import type { RepositorySeams } from "./seams.js";
+} from "../../adapter/index.ts";
+import type { Log } from "../log.ts";
+import type { SweepFacts } from "../sweep/sweep.ts";
+import type { RepositorySeams } from "./seams.ts";
 
 /**
  * The sweep's seam, held against the adapter object that fills it.

@@ -6,15 +6,15 @@
  */
 
 import type { ItemRef, ReadBack, RepositoryRef, WriteVerbs } from "@hiero-hackers/automation-core";
-import type { FetchLike, GitHubRequest } from "../../src/adapter/client/contract.js";
-import { createGitHubHttpClient } from "../../src/adapter/client/http.js";
-import { createReadBack, type AppIdentity } from "../../src/adapter/writes/readback.js";
+import type { FetchLike, GitHubRequest } from "../../src/adapter/client/contract.ts";
+import { createGitHubHttpClient } from "../../src/adapter/client/http.ts";
+import { createReadBack, type AppIdentity } from "../../src/adapter/writes/readback.ts";
 import type {
     InstallationToken,
     TokenOutcome,
     TokenSource,
-} from "../../src/adapter/client/token.js";
-import { createWriteVerbs } from "../../src/adapter/writes/writes.js";
+} from "../../src/adapter/client/token.ts";
+import { createWriteVerbs } from "../../src/adapter/writes/writes.ts";
 
 // ─── Time and tokens ─────────────────────────────────────────────────
 

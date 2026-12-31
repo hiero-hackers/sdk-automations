@@ -15,8 +15,8 @@
 
 import { describe, expect, it } from "vitest";
 import { capture } from "@hiero-hackers/automation-testkit";
-import { normalizeDelivery, type RepositoryConfig } from "../../../src/index.js";
-import { configWith } from "../../config/builders.js";
+import { normalizeDelivery, type RepositoryConfig } from "../../../src/index.ts";
+import { configWith } from "../../config/builders.ts";
 
 const fixture = (name: string): unknown => capture(name).json();
 

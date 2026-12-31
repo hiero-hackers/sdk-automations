@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
-import { assertUtcInstant } from "../../src/store/guards.js";
+import { assertUtcInstant } from "../../src/store/guards.ts";
 
 const SEED = 20260725;
 

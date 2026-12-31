@@ -1,6 +1,6 @@
 /** One named login, taken off an item's assignees because a clock ran out (D63). */
 
-import type { OperationModule } from "./module.js";
+import type { OperationModule } from "./module.ts";
 
 export const releaseAssignment: OperationModule<"releaseAssignment"> = {
     facts: {

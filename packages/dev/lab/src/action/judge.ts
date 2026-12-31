@@ -5,7 +5,7 @@
  */
 
 import type { ItemRef } from "@hiero-hackers/automation-core";
-import type { Row } from "./cases.js";
+import type { Row } from "./cases.ts";
 
 /** One decision row as the Action printed it to the log. */
 export interface LogRow extends Row {

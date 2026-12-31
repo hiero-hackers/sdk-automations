@@ -6,7 +6,7 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EvidenceLog } from "../evidence.js";
+import { EvidenceLog } from "../evidence.ts";
 
 const EVIDENCE_DIR = fileURLToPath(new URL("../../evidence/", import.meta.url));
 

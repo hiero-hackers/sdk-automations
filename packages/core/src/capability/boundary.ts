@@ -1,13 +1,13 @@
 /** How the platform CALLS a capability — `design/architecture.md` §2 as types. */
 
-import type { TypedDeclaration } from "./declaration.js";
+import type { TypedDeclaration } from "./declaration.ts";
 import {
     sinceStart,
     type Command,
     type MappableMeaning,
     type RepositoryConfig,
     type Skill,
-} from "../config/index.js";
+} from "../config/index.ts";
 import type {
     Facts,
     ResolverAnswer,
@@ -15,11 +15,11 @@ import type {
     ResolverName,
     ResolverOutput,
     StructuredExplanation,
-} from "../catalogue.js";
-import type { AnyIntent, Intent } from "../intents/index.js";
-import type { IntentRequest } from "./factory.js";
-import type { ReadGroups } from "./producers.js";
-import { readSettings, type SettingsOf, type SettingsView } from "../config/spec.js";
+} from "../catalogue.ts";
+import type { AnyIntent, Intent } from "../intents/index.ts";
+import type { IntentRequest } from "./factory.ts";
+import type { ReadGroups } from "./producers.ts";
+import { readSettings, type SettingsOf, type SettingsView } from "../config/spec.ts";
 
 // ─── Typed projections ───────────────────────────────────────────────
 

@@ -12,7 +12,7 @@ Node 24 or newer. No tokens or credentials are needed: every test runs offline.
 | Command | What it does |
 |---|---|
 | `pnpm --filter @hiero-hackers/automation-core test` | one package's tests |
-| `pnpm lint` | ESLint |
+| `pnpm lint` | oxlint |
 | `pnpm format` | Prettier; CI fails on `pnpm format:check` |
 | `pnpm contracts` | regenerates `design/reference.md` and the generated tables in `docs/capabilities.md`; run it when a drift check fails |
 | `pnpm smoke:action` | builds the Action's bundle and runs it against a fake GitHub |

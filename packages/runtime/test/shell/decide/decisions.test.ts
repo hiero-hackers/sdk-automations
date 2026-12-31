@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Finding } from "@hiero-hackers/automation-core";
-import { decisionsOf, SKIPPED, type DecidedPass } from "../../../src/shell/decide/decisions.js";
+import { decisionsOf, SKIPPED, type DecidedPass } from "../../../src/shell/decide/decisions.ts";
 
 const REPOSITORY = { owner: "o", repo: "r" } as const;
 const ITEM = { kind: "issue", number: 7 } as const;

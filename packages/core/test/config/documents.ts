@@ -27,9 +27,9 @@
  */
 
 import { expect } from "vitest";
-import { flag, spec, text } from "../../src/capability/index.js";
-import type { AdmittedCapability, ConfigErrorCode, ConfigResult } from "../../src/config/index.js";
-import { admitting } from "./builders.js";
+import { flag, spec, text } from "../../src/capability/index.ts";
+import type { AdmittedCapability, ConfigErrorCode, ConfigResult } from "../../src/config/index.ts";
+import { admitting } from "./builders.ts";
 
 /**
  * What every rejection says, whatever it was parsed from.

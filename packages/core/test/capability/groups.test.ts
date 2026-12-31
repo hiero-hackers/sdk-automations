@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { FACT_GROUPS, FACT_KINDS, UNREAD } from "../../src/catalogue.js";
+import { FACT_GROUPS, FACT_KINDS, UNREAD } from "../../src/catalogue.ts";
 import {
     deliveredGroups,
     GROUPS,
@@ -13,7 +13,7 @@ import {
     readersOf,
     WEBHOOK_PRODUCERS,
     type GroupModule,
-} from "../../src/capability/index.js";
+} from "../../src/capability/index.ts";
 
 describe("each group module's row", () => {
     it("names only producers that make a record of that kind", () => {

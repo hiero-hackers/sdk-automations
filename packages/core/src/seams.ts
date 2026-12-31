@@ -1,7 +1,7 @@
 /** What may be asked of GitHub about one item, and what GitHub answers. */
 
-import type { ItemRef } from "./catalogue.js";
-import type { Allowance } from "./github/index.js";
+import type { ItemRef } from "./catalogue.ts";
+import type { Allowance } from "./github/index.ts";
 
 /** `applied` is the postcondition holding because we made it hold; `already` is it holding without us. */
 export type WriteResult =

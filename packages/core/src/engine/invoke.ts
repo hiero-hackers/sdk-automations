@@ -13,23 +13,23 @@ import {
     type ResolverName,
     type ResolverOutput,
     type StructuredExplanation,
-} from "../catalogue.js";
+} from "../catalogue.ts";
 import {
     buildIntent,
     type Capability,
     type IntentRequest,
     type PlatformHandle,
     type TypedDeclaration,
-} from "../capability/index.js";
+} from "../capability/index.ts";
 import {
     deriveIdempotencyKey,
     INTENT_OPERATIONS,
     type AnyIntent,
     type Intent,
     type IntentScreen,
-} from "../intents/index.js";
-import type { MappableMeaning } from "../config/index.js";
-import { MIN_GRACE_HOURS } from "../safety/index.js";
+} from "../intents/index.ts";
+import type { MappableMeaning } from "../config/index.ts";
+import { MIN_GRACE_HOURS } from "../safety/index.ts";
 import {
     canTransitionIssue,
     canTransitionPr,
@@ -38,7 +38,7 @@ import {
     isPrCause,
     isPrMeaning,
     type Projection,
-} from "../workflow/index.js";
+} from "../workflow/index.ts";
 
 // ─── The erased call ─────────────────────────────────────────────────
 
@@ -104,11 +104,15 @@ export class EngineHandle {
     /** Set once `ask` or `intent` ended the evaluation; intents after it are refused. */
     skipped = false;
 
-    constructor(
-        private readonly declaration: TypedDeclaration,
-        private readonly facts: Facts,
-        private readonly source: ResolverSource | undefined,
-    ) {}
+    private readonly declaration: TypedDeclaration;
+    private readonly facts: Facts;
+    private readonly source: ResolverSource | undefined;
+
+    constructor(declaration: TypedDeclaration, facts: Facts, source: ResolverSource | undefined) {
+        this.declaration = declaration;
+        this.facts = facts;
+        this.source = source;
+    }
 
     skip(summary: string, ...detail: readonly string[]): readonly never[] {
         this.explanations.push({ capability: this.declaration.name, summary, detail });

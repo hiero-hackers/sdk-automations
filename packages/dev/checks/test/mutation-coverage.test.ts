@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parse } from "yaml";
-import { normalizeRepoPath, repoRoot, repositoryFiles, workspacePackages } from "./repository.js";
+import { normalizeRepoPath, repoRoot, repositoryFiles, workspacePackages } from "./repository.ts";
 
 interface StrykerConfig {
     readonly mutate: readonly string[];
@@ -209,7 +209,7 @@ describe("mutation policy stays complete across packages and CI", () => {
         expect(runtime?.config.jsonReporter?.fileName).not.toBe(runtime?.config.incrementalFile);
         expect(mutation.steps).toContainEqual({
             if: "matrix.package == 'runtime'",
-            run: "node --experimental-strip-types packages/dev/checks/test/store-mutation-threshold.ts packages/runtime/reports/stryker-report.json src/store/ 96",
+            run: "node packages/dev/checks/test/store-mutation-threshold.ts packages/runtime/reports/stryker-report.json src/store/ 96",
         });
     });
 

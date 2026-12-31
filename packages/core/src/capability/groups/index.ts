@@ -11,11 +11,11 @@ import {
     type Facts,
     type GroupOf,
     type Unread,
-} from "../../catalogue.js";
-import { assignees } from "./assignees.js";
-import { command } from "./command.js";
-import { links } from "./links.js";
-import { locked } from "./locked.js";
+} from "../../catalogue.ts";
+import { assignees } from "./assignees.ts";
+import { command } from "./command.ts";
+import { links } from "./links.ts";
+import { locked } from "./locked.ts";
 import type {
     GroupDelivery,
     GroupMissingCode,
@@ -23,12 +23,12 @@ import type {
     GroupValue,
     ProducerName,
     WebhookProducer,
-} from "./module.js";
-import { readiness } from "./readiness.js";
-import { review } from "./review.js";
-import { skills } from "./skills.js";
+} from "./module.ts";
+import { readiness } from "./readiness.ts";
+import { review } from "./review.ts";
+import { skills } from "./skills.ts";
 
-export * from "./module.js";
+export * from "./module.ts";
 
 /** The only place the groups are listed; a group with no module fails to compile here. */
 export const GROUPS = {

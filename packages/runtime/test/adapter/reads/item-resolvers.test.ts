@@ -20,10 +20,10 @@ import {
     createResolverSource,
     readAssigneesOf,
     readCommitAttestations,
-} from "../../../src/adapter/reads/resolvers.js";
+} from "../../../src/adapter/reads/resolvers.ts";
 import { parseConfigDocument, type RepositoryConfig } from "@hiero-hackers/automation-core";
-import { createAllowance, type Allowance } from "../../../src/adapter/client/allowance.js";
-import { failure, httpHarness, installationToken, success, type ResponseStep } from "../harness.js";
+import { createAllowance, type Allowance } from "../../../src/adapter/client/allowance.ts";
+import { failure, httpHarness, installationToken, success, type ResponseStep } from "../harness.ts";
 
 const REPOSITORY = { owner: "Hiero-Hackers", repo: "SDK-Automations" } as const;
 const GRANTS = ["issues:read"] as const;

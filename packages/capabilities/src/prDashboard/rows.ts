@@ -19,9 +19,9 @@ import {
     type Assigned,
     type CheckName,
     type Row,
-} from "./checks.js";
-import { prDashboardDeclaration, type Platform } from "./declaration.js";
-import { PR_DASHBOARD_SETTINGS } from "./settings.js";
+} from "./checks.ts";
+import { prDashboardDeclaration, type Platform } from "./declaration.ts";
+import { PR_DASHBOARD_SETTINGS } from "./settings.ts";
 
 export type Checks = SettingsOf<typeof PR_DASHBOARD_SETTINGS>["checks"];
 

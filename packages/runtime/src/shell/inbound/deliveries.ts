@@ -21,9 +21,9 @@ import {
     type Refusal,
     type RepositoryRef,
 } from "@hiero-hackers/automation-core";
-import type { DecideItem } from "../decide/item.js";
-import type { EffectOutcome } from "../effects.js";
-import { detailOf, type Log } from "../log.js";
+import type { DecideItem } from "../decide/item.ts";
+import type { EffectOutcome } from "../effects.ts";
+import { detailOf, type Log } from "../log.ts";
 
 /** What the run's delivery is read and decided through. */
 export interface DeliveryLane {

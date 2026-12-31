@@ -1,7 +1,7 @@
 /** Everything prDashboard says to a contributor, and the words it says it in. */
 
 import { mentions } from "@hiero-hackers/automation-core/author";
-import { type CheckName, type Row } from "./checks.js";
+import { type CheckName, type Row } from "./checks.ts";
 
 const TITLE: Readonly<Record<CheckName, string>> = {
     dcoSignoff: "DCO sign-off",

@@ -5,7 +5,7 @@
  */
 
 import type { PermissionGrant } from "@hiero-hackers/automation-core";
-import { GITHUB_API_ORIGIN } from "./contract.js";
+import { GITHUB_API_ORIGIN } from "./contract.ts";
 
 /** The write operations the endpoint matrix confirmed, by path shape. */
 export type WriteEndpoint =

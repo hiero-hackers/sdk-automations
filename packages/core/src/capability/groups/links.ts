@@ -3,8 +3,8 @@
  * issue's are rebuilt every firing as the inverse of the pull requests', so only those are kept.
  */
 
-import { each, linkedOf, recordOf } from "./decode.js";
-import type { GroupModule } from "./module.js";
+import { each, linkedOf, recordOf } from "./decode.ts";
+import type { GroupModule } from "./module.ts";
 
 export const links = {
     readBy: { issue: ["sweep"], pullRequest: ["sweep"] },

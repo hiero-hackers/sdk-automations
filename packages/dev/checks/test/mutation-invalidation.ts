@@ -179,7 +179,7 @@ export function gitChangedFiles(baseRef?: string): string[] {
 }
 
 // CLI entry point for CI steps:
-// node --experimental-strip-types packages/dev/checks/test/mutation-invalidation.ts <package> [baseRef]
+// node packages/dev/checks/test/mutation-invalidation.ts <package> [baseRef]
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
     const pkg = process.argv[2];
     const baseRef = process.argv[3];

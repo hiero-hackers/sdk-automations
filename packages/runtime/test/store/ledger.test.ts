@@ -6,8 +6,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { ItemRef, RepositoryRef } from "@hiero-hackers/automation-core";
-import type { Decision, Fact, FactKind, StoredWarning } from "../../src/store/index.js";
-import { Store } from "../../src/store/store.js";
+import type { Decision, Fact, FactKind, StoredWarning } from "../../src/store/index.ts";
+import { Store } from "../../src/store/store.ts";
 
 const ITEM: ItemRef = { kind: "issue", number: 40 };
 const OTHER: ItemRef = { kind: "pullRequest", number: 41 };

@@ -13,7 +13,7 @@ import {
     type FailureClass,
     type Pool,
 } from "@hiero-hackers/automation-core";
-import { admit, missingGrants } from "./admission.js";
+import { admit, missingGrants } from "./admission.ts";
 import {
     allowanceFailure,
     bodyOf,
@@ -34,14 +34,14 @@ import {
     type GitHubOutcome,
     type GitHubRequest,
     type RateLimitSnapshot,
-} from "./contract.js";
+} from "./contract.ts";
 import {
     isPastExpiry,
     isWellFormedTokenOutcome,
     type InstallationToken,
     type TokenOutcome,
-} from "./token.js";
-import { field, jsonRecordOf } from "./untrusted.js";
+} from "./token.ts";
+import { field, jsonRecordOf } from "./untrusted.ts";
 
 // ─── The chosen bounds ───────────────────────────────────────────────
 

@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CONFIGS } from "@hiero-hackers/automation-testkit";
-import { TRIAGE_LABEL } from "./cases.js";
+import { TRIAGE_LABEL } from "./cases.ts";
 
 export const READY_LABEL = "status: ready for dev";
 

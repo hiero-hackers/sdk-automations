@@ -12,8 +12,8 @@ import {
     MAPPABLE_MEANINGS,
     spec,
     type AnyIntent,
-} from "../../src/index.js";
-import { screenIntent } from "../../src/engine/invoke.js";
+} from "../../src/index.ts";
+import { screenIntent } from "../../src/engine/invoke.ts";
 
 const FIXTURE = {
     name: "fixture",

@@ -18,8 +18,8 @@
 
 import { describe, expect, it } from "vitest";
 import { WEBHOOK_CAPTURES } from "@hiero-hackers/automation-testkit";
-import { normalizeDelivery, repositoryNamedBy } from "../../src/index.js";
-import { configWith } from "../config/builders.js";
+import { normalizeDelivery, repositoryNamedBy } from "../../src/index.ts";
+import { configWith } from "../config/builders.ts";
 
 /** The capture-session sandbox's mapping — matches the labels provoked. */
 const config = configWith({

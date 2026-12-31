@@ -21,7 +21,7 @@ import {
     spec,
     type FieldDescription,
 } from "@hiero-hackers/automation-core";
-import { shippedCapabilities } from "./capabilities.js";
+import { shippedCapabilities } from "./capabilities.ts";
 
 /** Every field of a described spec at its dotted path — groups and leaves alike. */
 function everyField(

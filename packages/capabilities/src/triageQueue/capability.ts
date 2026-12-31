@@ -10,8 +10,8 @@ import {
     type IntentFor,
     type PlatformHandle,
 } from "@hiero-hackers/automation-core/author";
-import { skillRow, unlocked, welcome, type ChecklistRow } from "./messages.js";
-import { TRIAGE_QUEUE_SETTINGS } from "./settings.js";
+import { skillRow, unlocked, welcome, type ChecklistRow } from "./messages.ts";
+import { TRIAGE_QUEUE_SETTINGS } from "./settings.ts";
 
 export const triageQueueDeclaration = declareCapability({
     name: "triageQueue",

@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_CONFIG, type ItemRef } from "@hiero-hackers/automation-core";
 import { capture } from "@hiero-hackers/automation-testkit";
-import { createAllowance } from "../../../src/adapter/client/allowance.js";
+import { createAllowance } from "../../../src/adapter/client/allowance.ts";
 import {
     causeFingerprintOf,
     installationGrants,
@@ -16,14 +16,14 @@ import {
     orderingEvidenceSource,
     type CauseFingerprint,
     type LandedWrite,
-} from "../../../src/adapter/reads/externals.js";
+} from "../../../src/adapter/reads/externals.ts";
 import {
     failure,
     httpHarness as harness,
     installationToken as token,
     scriptedTokenSource as tokenSource,
     success,
-} from "../harness.js";
+} from "../harness.ts";
 
 const ITEM: ItemRef = { kind: "issue", number: 7 };
 const REPOSITORY = { owner: "hiero-hackers", repo: "sdk-automations" };

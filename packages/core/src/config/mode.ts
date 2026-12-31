@@ -9,7 +9,7 @@ import {
     type CapabilityMode,
     type RepositoryConfig,
     type RepositoryMode,
-} from "./schema.js";
+} from "./schema.ts";
 
 /** A capability's mode and where it came from: its own block, or the file's top line. */
 export interface EffectiveMode {

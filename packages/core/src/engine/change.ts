@@ -3,16 +3,16 @@
  * record. Each operation is worded by its own module, not here.
  */
 
-import type { IntentOperation } from "../catalogue.js";
+import type { IntentOperation } from "../catalogue.ts";
 import {
     INTENT_OPERATIONS,
     OPERATIONS,
     type AnyIntent,
     type OperationModule,
-} from "../intents/index.js";
-import type { RepositoryConfig } from "../config/index.js";
-import type { WriteRequest } from "../safety/index.js";
-import { finding, type Finding, type Subject } from "../report/index.js";
+} from "../intents/index.ts";
+import type { RepositoryConfig } from "../config/index.ts";
+import type { WriteRequest } from "../safety/index.ts";
+import { finding, type Finding, type Subject } from "../report/index.ts";
 
 /** The exact item and value an adapter may change (architecture.md §5). */
 export function describeChange(intent: AnyIntent): string {

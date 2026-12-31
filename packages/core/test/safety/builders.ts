@@ -12,9 +12,9 @@
  * support that lives here is support that survives mutation (D82).
  */
 
-import { evaluateWrite, type WriteContext, type WriteRequest } from "../../src/safety/index.js";
-import type { RepositoryConfig } from "../../src/config/index.js";
-import { assertedWorld } from "../../src/safety/world.js";
+import { evaluateWrite, type WriteContext, type WriteRequest } from "../../src/safety/index.ts";
+import type { RepositoryConfig } from "../../src/config/index.ts";
+import { assertedWorld } from "../../src/safety/world.ts";
 
 /** A reversible write with nothing wrong with it, ready for one override. */
 export const request = (over?: Partial<WriteRequest>): WriteRequest => ({

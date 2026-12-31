@@ -16,8 +16,8 @@ export {
     type SettingsResult,
     type SettingsView,
     type Spec,
-} from "./spec.js";
-export * from "./schema.js";
+} from "./spec.ts";
+export * from "./schema.ts";
 export {
     ABSENT_CONFIG_REVISION,
     CONFIG_PATH,
@@ -26,12 +26,12 @@ export {
     type ConfigDocument,
     type ConfigLoadOutcome,
     type ConfigSource,
-} from "./source.js";
-export type { ConfigError, ConfigErrorCode, ConfigResult } from "./results.js";
-export { parseConfig, NO_CONFIG } from "./parse.js";
-export { anyCapabilityActive, loweredTo, effectiveMode, type EffectiveMode } from "./mode.js";
-export { sinceStart } from "./sections.js";
-export { parseConfigDocument } from "./document.js";
-export { commandInComment } from "./commands.js";
-export { labelKey, meaningsOfLabels, skillsOfLabels } from "./labels.js";
-export { DEFAULT_LABEL_MAPPINGS, LABEL_DEFAULTS, type LabelDefault } from "./label-defaults.js";
+} from "./source.ts";
+export type { ConfigError, ConfigErrorCode, ConfigResult } from "./results.ts";
+export { parseConfig, NO_CONFIG } from "./parse.ts";
+export { anyCapabilityActive, loweredTo, effectiveMode, type EffectiveMode } from "./mode.ts";
+export { sinceStart } from "./sections.ts";
+export { parseConfigDocument } from "./document.ts";
+export { commandInComment } from "./commands.ts";
+export { labelKey, meaningsOfLabels, skillsOfLabels } from "./labels.ts";
+export { DEFAULT_LABEL_MAPPINGS, LABEL_DEFAULTS, type LabelDefault } from "./label-defaults.ts";

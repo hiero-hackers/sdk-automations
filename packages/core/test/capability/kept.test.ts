@@ -5,9 +5,9 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { UNREAD } from "../../src/catalogue.js";
-import { decodeKept, keptOn } from "../../src/capability/index.js";
-import { recordOf } from "../../src/capability/groups/decode.js";
+import { UNREAD } from "../../src/catalogue.ts";
+import { decodeKept, keptOn } from "../../src/capability/index.ts";
+import { recordOf } from "../../src/capability/groups/decode.ts";
 
 const ISSUE = { kind: "issue", number: 12 } as const;
 

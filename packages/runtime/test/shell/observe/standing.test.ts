@@ -1,8 +1,8 @@
 /** The words an effect's standing is printed in, for every answer the fold gives. */
 
 import { describe, expect, it } from "vitest";
-import { Store, type Fact } from "../../../src/store/index.js";
-import { standing } from "../../../src/shell/observe/standing.js";
+import { Store, type Fact } from "../../../src/store/index.ts";
+import { standing } from "../../../src/shell/observe/standing.ts";
 
 const AT = "2026-09-12T09:00:00.000Z";
 const later = (seconds: number): string => new Date(Date.parse(AT) + seconds * 1000).toISOString();

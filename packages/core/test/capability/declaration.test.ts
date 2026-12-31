@@ -7,7 +7,7 @@ import {
     validateCapabilityDeclarations,
     type CapabilityDeclaration,
     type DeclaredTrigger,
-} from "../../src/capability/index.js";
+} from "../../src/capability/index.ts";
 
 const declaration: CapabilityDeclaration = {
     name: "prDashboard",

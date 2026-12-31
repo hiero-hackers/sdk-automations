@@ -4,14 +4,14 @@
  */
 
 import type { ItemRef } from "@hiero-hackers/automation-core";
-import { Halt, type Call } from "../../github.js";
-import { actionEventsSince, countDifferences, countsOf, type LogRow } from "../judge.js";
-import type { Comment, Person } from "../person.js";
-import type { Provoker } from "../provoke.js";
-import type { Evidence } from "../record.js";
-import type { Sandbox } from "../sandbox.js";
-import type { Watch } from "../watch.js";
-import { effectLinesIn } from "../runs.js";
+import { Halt, type Call } from "../../github.ts";
+import { actionEventsSince, countDifferences, countsOf, type LogRow } from "../judge.ts";
+import type { Comment, Person } from "../person.ts";
+import type { Provoker } from "../provoke.ts";
+import type { Evidence } from "../record.ts";
+import type { Sandbox } from "../sandbox.ts";
+import type { Watch } from "../watch.ts";
+import { effectLinesIn } from "../runs.ts";
 
 export interface Verdict {
     readonly result: "passed" | "failed" | "skipped";

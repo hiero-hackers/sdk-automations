@@ -10,8 +10,8 @@ import {
     type ReadBack,
     type WarningRecord,
 } from "@hiero-hackers/automation-core";
-import { Store } from "../../../src/store/index.js";
-import { hydrateWarnings } from "../../../src/shell/decide/warnings.js";
+import { Store } from "../../../src/store/index.ts";
+import { hydrateWarnings } from "../../../src/shell/decide/warnings.ts";
 
 const REPOSITORY = { owner: "o", repo: "r" } as const;
 const ITEM = { kind: "issue", number: 12 } as const;

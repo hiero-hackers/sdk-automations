@@ -12,15 +12,15 @@ export {
     type Declared,
     type DeclarationInput,
     type TypedDeclaration,
-} from "../capability/declaration.js";
+} from "../capability/declaration.ts";
 export {
     type Capability,
     type CapabilityView,
     type FactsFor,
     type IntentFor,
     type PlatformHandle,
-} from "../capability/boundary.js";
-export type { DesiredSpec, IntentRequest } from "../capability/factory.js";
+} from "../capability/boundary.ts";
+export type { DesiredSpec, IntentRequest } from "../capability/factory.ts";
 export {
     assigneeClock,
     CANCELLED_BY,
@@ -44,7 +44,7 @@ export {
     type ActorLookup,
     type Clock,
     type PullRequestClockFacts,
-} from "../capability/facts.js";
+} from "../capability/facts.ts";
 export {
     block,
     count,
@@ -57,22 +57,22 @@ export {
     spec,
     text,
     writeDuration,
-} from "../capability/settings.js";
+} from "../capability/settings.ts";
 export {
     describeSpec,
     type BlockOf,
     type FieldDescription,
     type SettingsOf,
     type Spec,
-} from "../config/spec.js";
-export { LABEL_DEFAULTS } from "../config/label-defaults.js";
-export type { Command, MappableMeaning, RepositoryConfig, Skill } from "../config/schema.js";
-export { effectiveMode, type EffectiveMode } from "../config/mode.js";
-export type { ConfigError, ConfigResult } from "../config/results.js";
-export { MIN_GRACE_HOURS, MIN_REAP_HOURS } from "../safety/destructive.js";
-export type { ClaimedFacts } from "../safety/world.js";
-export type { DestructiveGrace } from "../intents/intent.js";
-export { commandWord } from "../intents/managed.js";
+} from "../config/spec.ts";
+export { LABEL_DEFAULTS } from "../config/label-defaults.ts";
+export type { Command, MappableMeaning, RepositoryConfig, Skill } from "../config/schema.ts";
+export { effectiveMode, type EffectiveMode } from "../config/mode.ts";
+export type { ConfigError, ConfigResult } from "../config/results.ts";
+export { MIN_GRACE_HOURS, MIN_REAP_HOURS } from "../safety/destructive.ts";
+export type { ClaimedFacts } from "../safety/world.ts";
+export type { DestructiveGrace } from "../intents/intent.ts";
+export { commandWord } from "../intents/managed.ts";
 export {
     UNREAD,
     type AssigneeClock,
@@ -90,4 +90,4 @@ export {
     type ResolverOutput,
     type StructuredExplanation,
     type Unread,
-} from "../catalogue.js";
+} from "../catalogue.ts";

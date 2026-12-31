@@ -33,7 +33,7 @@ import {
     type RepositoryConfig,
 } from "@hiero-hackers/automation-core";
 import { CAPABILITIES, inactivity } from "@hiero-hackers/automation-capabilities";
-import { createFactsReader, orderingEvidenceSource } from "../../../src/adapter/index.js";
+import { createFactsReader, orderingEvidenceSource } from "../../../src/adapter/index.ts";
 import {
     createDeliveries,
     createItemDecider,
@@ -52,16 +52,16 @@ import {
     type SweepProcessor,
     type SweptItem,
     type SweptItems,
-} from "../../../src/shell/index.js";
-import { stubbedExternals } from "../stubbed-externals.js";
-import { Store, storedReads, type StoredReads } from "../../../src/store/index.js";
-import { spending, type Spending } from "../spending.js";
+} from "../../../src/shell/index.ts";
+import { stubbedExternals } from "../stubbed-externals.ts";
+import { Store, storedReads, type StoredReads } from "../../../src/store/index.ts";
+import { spending, type Spending } from "../spending.ts";
 import {
     httpHarness,
     installationToken,
     success,
     type ResponseStep,
-} from "../../adapter/harness.js";
+} from "../../adapter/harness.ts";
 
 const REPOSITORY = { owner: "hiero-hackers", repo: "sdk-automations" } as const;
 const SCHEDULE = sweepScheduleId(REPOSITORY);

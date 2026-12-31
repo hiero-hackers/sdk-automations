@@ -16,7 +16,7 @@ import {
     spec,
     type FieldDescription,
 } from "@hiero-hackers/automation-core";
-import { CAPABILITIES } from "../src/index.js";
+import { CAPABILITIES } from "../src/index.ts";
 
 /**
  * The shortest a `doc` may be and still be a sentence about a setting.

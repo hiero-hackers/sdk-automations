@@ -12,7 +12,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { DESIGN_TITLE, shippedCapabilities } from "./capabilities.js";
+import { DESIGN_TITLE, shippedCapabilities } from "./capabilities.ts";
 
 describe("every shipped capability's design page", () => {
     const shipped = shippedCapabilities();

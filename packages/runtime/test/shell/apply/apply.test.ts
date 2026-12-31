@@ -21,16 +21,16 @@ import {
     type LandedWrite,
     type LedgerState,
     type StoredWarning,
-} from "../../../src/store/index.js";
+} from "../../../src/store/index.ts";
 import {
     createApplier,
     type Applier,
     type EffectExternalsSource,
-} from "../../../src/shell/apply/apply.js";
-import type { EffectOutcome } from "../../../src/shell/effects.js";
-import { standing } from "../../../src/shell/observe/standing.js";
-import { stubbedExternals } from "../stubbed-externals.js";
-import { spending } from "../spending.js";
+} from "../../../src/shell/apply/apply.ts";
+import type { EffectOutcome } from "../../../src/shell/effects.ts";
+import { standing } from "../../../src/shell/observe/standing.ts";
+import { stubbedExternals } from "../stubbed-externals.ts";
+import { spending } from "../spending.ts";
 import {
     ACT_EFFECT_ID,
     appComment,
@@ -57,7 +57,7 @@ import {
     WARNING_BODY,
     warningEffect,
     type FakeGitHub,
-} from "./effect-harness.js";
+} from "./effect-harness.ts";
 
 let store: Store;
 

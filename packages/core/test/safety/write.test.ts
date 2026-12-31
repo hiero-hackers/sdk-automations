@@ -13,10 +13,10 @@ import {
     type ActionClass,
     type HumanChangeOrdering,
     type WriteContext,
-} from "../../src/safety/index.js";
-import { REPOSITORY_MODES, type RepositoryConfig } from "../../src/config/index.js";
-import { assertedWorld } from "../../src/safety/world.js";
-import { anyCapability, capabilityOff, config, context, evalWrite, request } from "./builders.js";
+} from "../../src/safety/index.ts";
+import { REPOSITORY_MODES, type RepositoryConfig } from "../../src/config/index.ts";
+import { assertedWorld } from "../../src/safety/world.ts";
+import { anyCapability, capabilityOff, config, context, evalWrite, request } from "./builders.ts";
 
 /**
  * The exhaustive sweep, where everything below it checks examples. It
