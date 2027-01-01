@@ -1,5 +1,5 @@
 {
-    "probedAt": "2026-12-31T17:00:09.301Z",
+    "probedAt": "2027-01-01T09:07:42.224Z",
     "sandbox": "exploreriii/automation-sandbox",
     "results": [
         {
@@ -32,10 +32,6 @@
         },
         {
             "name": "reapableSince",
-            "ok": true
-        },
-        {
-            "name": "reviewActivity",
             "ok": true
         },
         {
