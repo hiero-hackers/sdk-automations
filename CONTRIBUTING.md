@@ -31,10 +31,10 @@ SSH signing (`-S`) is separate and not required.
 
 Every issue carries exactly one difficulty label. Start at `good first issue`:
 
-[`good first issue`](https://github.com/hiero-hackers/hammock/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-→ [`beginner`](https://github.com/hiero-hackers/hammock/issues?q=is%3Aissue+is%3Aopen+label%3A%22beginner%22)
-→ [`intermediate`](https://github.com/hiero-hackers/hammock/issues?q=is%3Aissue+is%3Aopen+label%3A%22intermediate%22)
-→ [`advanced`](https://github.com/hiero-hackers/hammock/issues?q=is%3Aissue+is%3Aopen+label%3A%22advanced%22)
+[`good first issue`](https://github.com/hiero-hackers/sdk-automations/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+→ [`beginner`](https://github.com/hiero-hackers/sdk-automations/issues?q=is%3Aissue+is%3Aopen+label%3A%22beginner%22)
+→ [`intermediate`](https://github.com/hiero-hackers/sdk-automations/issues?q=is%3Aissue+is%3Aopen+label%3A%22intermediate%22)
+→ [`advanced`](https://github.com/hiero-hackers/sdk-automations/issues?q=is%3Aissue+is%3Aopen+label%3A%22advanced%22)
 
 ## Working together
 
