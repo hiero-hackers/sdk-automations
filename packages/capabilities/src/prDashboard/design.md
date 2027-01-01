@@ -1,6 +1,6 @@
 # prDashboard — one dashboard comment that tells a contributor what stops their pull request from being ready to review
 
-Not built: phases 5–6
+Not built: phase 6
 
 ## What the output looks like
 
@@ -50,6 +50,23 @@ The other headlines, each alone:
 > **Still checking** — A check could not run this time. It runs again on the next update to this pull request.
 
 > **Still checking** — The reviews could not be read this time. They are read again on the next update to this pull request.
+
+With `remindReviewers` on, the Waiting on reviewers headline tells the author when the reviewers
+are reminded:
+
+> **Waiting on reviewers** — Every check passes. Reviewers are reminded every 14 days it waits.
+
+The reminder is a comment of its own, naming the people the repository listed:
+
+> 👀 @alice, @bob — this pull request has been waiting on reviewers for 14 days. Every check passes, and there has been no review, review request or new commit since 2026-12-05.
+
+The next one, `remindEvery` later, is a new comment — a rewrite notifies nobody — and names its own
+window's wait:
+
+> 👀 @alice, @bob — this pull request has been waiting on reviewers for 28 days. Every check passes, and there has been no review, review request or new commit since 2026-12-05.
+
+With nobody listed it opens "👀 This pull request"; with no check enabled it leaves out "Every check
+passes, and".
 
 A check GitHub could not answer renders undetermined — never pass or fail; with nothing linked, the
 assignment check fails and says what to do first:
@@ -113,7 +130,19 @@ capabilities:
         enabled: true
 ```
 
-All five checks and `applyLabels` are in the shipped spec. `applyLabels` lists the positions the
+The reviewers' reminder, beside any checks or alone:
+
+```yaml
+capabilities:
+  prDashboard:
+    enabled: true
+    remindReviewers:
+      enabled: true
+      remindEvery: 14d # default 14d — one reminder each time it has waited this long; at least 1d
+      notify: [alice, bob] # the people each reminder names; empty names nobody
+```
+
+All five checks, `applyLabels` and `remindReviewers` are in the shipped spec. `applyLabels` lists the positions the
 verdict may set: a listed position is written at the file's spelling, the default where the file
 maps none, and defined in the repository when it lacks the label; one prDashboard never sets
 (anything but the two) is reported on the operator surface at every evaluation.
@@ -130,6 +159,8 @@ along the workflow map's edge; a pull request the map cannot move (already there
 position) keeps its position, and the operator is told. `needsReview` is asked only from no
 position or `needsRevision`: a pull request a maintainer moved to `readyToMerge` is theirs, and
 neither passing checks nor a change request pulls it back — only a failing check moves it.
+`remindReviewers` names people by login, never the author in their own reminder. With no check
+enabled it still runs, and no dashboard is posted.
 
 ## How it works
 
@@ -137,7 +168,8 @@ A comment containing a dashboard reporting on basic quality checks that a mainta
 essential, and saying whose move the pull request is. Updates in-place as the PR changes, and on
 every hourly sweep — so a base branch that moved, an assignment made on the issue, or a review is
 reflected within the hour without a pull request event. Advisory only: it explains, it never closes
-and never reminds (closing stale work belongs to the inactivity capability).
+and never reminds the author (stale work belongs to the inactivity capability). The one reminder it
+posts is to the reviewers, while the wait is theirs.
 
 ```mermaid
 flowchart LR
@@ -152,6 +184,10 @@ flowchart LR
     V --> H["the first verdict row that holds"]
     H --> I["postManagedComment — update in place"]
     H -->|"applyLabels lists it"| L["applyMappedLabel — needsRevision or needsReview, with its cause"]
+    H -->|"Waiting on reviewers, remindReviewers on"| W{"paused, conflicted, or held at needsRevision?"}
+    W -->|yes| N3["nothing"]
+    W -->|no| Q["resolve reviewActivity — the reviewers' clock"]
+    Q -->|"the wait has reached a window"| M["postManagedComment — that window's reminder, a notice"]
 ```
 
 One guard is the platform's: a closed or merged item never reaches a capability that has not
@@ -187,6 +223,24 @@ The first verdict row that holds gives the headline and the position together:
 | 5 | the pull request is a draft | Draft | none | — |
 | 6 | otherwise | Waiting on reviewers | `needsReview` | `checksPassed` from no position · `revisionResolved` from `needsRevision` |
 
+The reviewers' reminder follows row 6 alone (D278). While it holds, and the pull request is not
+paused, conflicted or held at `needsRevision`, the capability asks `reviewActivity` last, so a pull
+request waiting on its author never pays for it, and reads core's `reviewersClock`:
+
+| Clock | Starts at the newest of | Read from |
+|---|---|---|
+| waiting on reviewers | the opening · a ready-for-review mark · a review request · a submitted review by anyone but the author or a bot · a commit · the file's `since` (D255) | `readiness` · `reviewActivity` · `commitAttestations` |
+
+A review restarts the clock and never stops it, so no branch rule is read: an approved pull request
+nobody merged is still waiting. A commit restarts it as it restarts `inactivity`'s, so reviewers are
+not reminded about time the author spent fixing a check. A window opens every `remindEvery` after
+the clock's start. A reminder's topic and occasion are its window's opening
+instant (D190): two sweeps inside one window build the same effect, and a restarted clock opens a
+new comment. A pull request reached several windows in earns the current one alone. A wait nobody
+could read reminds nobody (D51), and the dashboard is still posted. A check fixed without a commit
+— an issue linked in the description, an assignment, `blocked` lifted — leaves the clock where it
+was, so the first reminder can come sooner than `remindEvery` after the fix.
+
 | Check | Pass | Fail | Undetermined |
 |---|---|---|---|
 | DCO sign-off | every non-merge commit `signedOff` | failing commits listed | commit list unreadable, or at GitHub's 250 ceiling |
@@ -199,8 +253,8 @@ The first verdict row that holds gives the headline and the position together:
 |---|---|
 | `triggers` | `pull_request` (opened, edited, synchronize, reopened, ready_for_review) · `schedule` — the hourly sweep re-evaluates every open pull request; the sweep's own reads are shared, and each pull request costs the resolvers it asks (commits, mergeability, links, one read per linked issue, the reviews list), bounded by the sweep's allowance |
 | `facts` / `needs` | a `pullRequest` record with the `readiness` group (draft or ready, and when it was opened), which the `pull_request` producer reads. Not the `review` group: only the sweep reads it, so the change request is a resolver's answer, the same on both triggers |
-| `resolvers` | `isAutomationActor` (the author; no request) · `linkedIssues` · `commitAttestations` (read once, for both commit checks and the touch `since` judges) · `mergeability` · `assigneesOf` (one read per linked issue; an ISSUE number) — every read a confirmed matrix row (protocol 6.9) · `changesRequested` (the reviews list, the matrix's confirmed List PR reviews row, folded as the sweep folds it) |
-| `intents` | `postManagedComment` (`summary`) · `applyMappedLabel` (`needsReview`/`needsRevision`), naming its cause where the edge draws two |
+| `resolvers` | `isAutomationActor` (the author; no request) · `linkedIssues` · `commitAttestations` (read once, for both commit checks and the touch `since` judges) · `mergeability` · `assigneesOf` (one read per linked issue; an ISSUE number) — every read a confirmed matrix row (protocol 6.9) · `changesRequested` (the reviews list, the matrix's confirmed List PR reviews row, folded as the sweep folds it) · `reviewActivity` (the same list and the item timeline's ready marks and review requests; asked only for a pull request waiting on reviewers) |
+| `intents` | `postManagedComment` (`summary`; `notice` for a reminder, its topic the window's opening) · `applyMappedLabel` (`needsReview`/`needsRevision`), naming its cause where the edge draws two |
 | `requiredMappings` | none — `applyLabels` demands the mapping of each position it lists |
 | Permissions | repository: `pull_requests:read`, `issues:read`, `issues:write` · organization: none |
 
@@ -210,7 +264,7 @@ The first verdict row that holds gives the headline and the position together:
 | 2 | labels, opt-in — `needsRevision` if any check fails · `needsReview` when all pass and the PR is marked ready for review — built | nothing |
 | 3 | recheck after the base moves — the hourly sweep, not fan-out — built | nothing. A push-triggered recheck (the sweep row made due by a `push` to the base) is the refinement, once the read side's schedule lands; `mergeable` as a fact would make the merge row free on the sweep |
 | 4 | the review on the dashboard — the headline, in place of a closing line about the checks alone; the review row; `needsRevision` while a change request stands — built (D270) | nothing. It added the `changesRequested` resolver, the cause `reviewRequestedChanges` from no position to `needsRevision`, and inactivity's reason order (`packages/capabilities/src/inactivity/design.md`). One more request per pull request per evaluation, free on a sweep that already read the reviews |
-| 5 (candidate) | how long the pull request has waited for a review, and the approvals so far, on the review row; a review request answers a change request as a commit does | the fields `packages/capabilities/proposals/reviews.md` adds to the `review` group and the widened outstanding rule it names — a fact-shape change, and sweep-only, so a resolver's answer here too |
+| 5 | the reviewers' reminder — `remindReviewers`, a new comment per window, and the headline's line for the author — built (D278) | nothing. It added the `reviewActivity` resolver and core's `reviewersClock`. Naming the reviewers GitHub requested, teams, approval counts and a review request answering a change request stay in `packages/capabilities/proposals/reviews.md` |
 | 6 (candidate) | approved, a merge row, and `readyToMerge` as a position the verdict may set | lab protocol 6.11 run with the Action's token: what GitHub reports as the review decision where no branch rule requires review. Then the rule that keeps a maintainer's own `readyToMerge` |
 
 ## Verified by
@@ -270,3 +324,20 @@ The first verdict row that holds gives the headline and the position together:
 | A maintainer's "Update branch" merge after a change request | answered — headed Waiting on reviewers; nothing closes on it |
 | One pull request on a `pull_request` event and on the sweep | one answer — the change request is asked on both |
 | A pull request on `inactivity`'s changes-requested ladder | headed Waiting on you here — one rule, core's (D241) |
+| Waiting on reviewers, quiet for `remindEvery` | one reminder naming `notify`, dated at its window's opening; `reviewActivity` asked last |
+| Quiet an hour short of `remindEvery` | nothing |
+| `notify` empty, or holding only the author | the reminder names nobody; the author is never named |
+| A ready mark, a review request, a review or a commit inside `remindEvery` | nothing — each restarts the clock |
+| A reviewer answered `remindEvery` ago and nothing followed | the reminder — a review restarts the clock and never stops it |
+| The author replied inline, creating a review of their own | the clock is not restarted |
+| Quiet 13, 14 and 21 days on a weekly clock | the first window, then the second, then the third alone — each its own comment |
+| Two sweeps inside one window | one effect — the same topic, body and idempotency key |
+| A draft, a failing check, a standing change request, `readyToMerge`, `needsRevision`, `blocked` | nothing, and `reviewActivity` never asked |
+| A check undetermined, or a conflicted position | nothing |
+| `reviewActivity` or the commits unreadable | no reminder, an operator line, the dashboard still posted |
+| Quiet began before the file's `since` | the clock starts at `since` (D255) |
+| `remindReviewers` off, or absent | nothing asked for it, and the headline unchanged |
+| No check enabled, `remindReviewers` on | the reminder alone — no dashboard, no label, no skip |
+| A bot-authored pull request | nothing |
+| `remindEvery` under a day, or a `notify` entry that is no login | rejected with the file |
+| The reminder beside `inactivity` on one sweep | the reviews list and the timeline are each charged once |

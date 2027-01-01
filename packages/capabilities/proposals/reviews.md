@@ -1,6 +1,6 @@
 # reviews — when a pull request has waited on its reviewers, say so
 
-Not built: phase 1. `principal` and `closed` left the settings toolkit unused; this design brings them back.
+Not built: phase 1. `prDashboard`'s `remindReviewers` took the reminder to listed people (D278); what is here beyond it is teams, priority and type clocks, the review decision and the community stage.
 
 ## What the output looks like
 

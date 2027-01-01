@@ -101,6 +101,7 @@ describe("the matrix gate over the resolver surface", () => {
             "linkedIssues",
             "mergeability",
             "openAssignments",
+            "reviewActivity",
         ]);
     });
 
@@ -112,6 +113,7 @@ describe("the matrix gate over the resolver surface", () => {
             { item: ITEM },
             "commitAttestations requires a valid pull request item",
         ],
+        ["reviewActivity", { item: ITEM }, "reviewActivity requires a valid pull request item"],
     ] as const)(
         "refuses %s an item of the wrong kind, and sends nothing",
         async (query, input, detail) => {
@@ -710,6 +712,146 @@ describe("changesRequested", () => {
         expect(await resolve("changesRequested", { item: PULL })).toMatchObject({
             ok: false,
             reason: "unavailable",
+        });
+    });
+});
+
+describe("reviewActivity", () => {
+    const review = (login: string | null, state: string, at?: string) => ({
+        id: 1,
+        state,
+        user: login === null ? null : { login },
+        ...(at === undefined ? {} : { submitted_at: at }),
+    });
+    const event = (kind: string, at?: string) => ({
+        event: kind,
+        ...(at === undefined ? {} : { created_at: at }),
+    });
+
+    it("answers the newest ready mark and review request, and each reviewer's newest review", async () => {
+        const { resolve, calls } = source([
+            list([
+                review("ana", "COMMENTED", "2026-08-25T00:00:00Z"),
+                review("ana", "APPROVED", "2026-08-21T00:00:00Z"),
+                review("bo", "CHANGES_REQUESTED", "2026-08-22T00:00:00Z"),
+                review("bo", "DISMISSED", "2026-08-23T00:00:00Z"),
+            ]),
+            list([
+                event("review_requested", "2026-08-19T00:00:00Z"),
+                event("ready_for_review", "2026-08-18T00:00:00Z"),
+                event("convert_to_draft", "2026-08-17T00:00:00Z"),
+                event("ready_for_review", "2026-08-16T00:00:00Z"),
+                event("review_requested", "2026-08-20T00:00:00Z"),
+                event("labeled", "2026-08-27T00:00:00Z"),
+            ]),
+        ]);
+
+        expect(await resolve("reviewActivity", { item: PULL })).toEqual({
+            ok: true,
+            value: {
+                readyAt: new Date("2026-08-18T00:00:00Z"),
+                requestedAt: new Date("2026-08-20T00:00:00Z"),
+                reviewed: [
+                    { login: "ana", at: new Date("2026-08-25T00:00:00Z") },
+                    { login: "bo", at: new Date("2026-08-23T00:00:00Z") },
+                ],
+            },
+        });
+        expect(calls.map(({ url }) => new URL(url).pathname)).toEqual([
+            "/repos/Hiero-Hackers/SDK-Automations/pulls/34/reviews",
+            "/repos/Hiero-Hackers/SDK-Automations/issues/34/timeline",
+        ]);
+    });
+
+    it("answers nothing handed over and nobody reviewing for a pull request left alone", async () => {
+        const { resolve } = source([list([]), list([event("labeled", "2026-08-27T00:00:00Z")])]);
+
+        expect(await resolve("reviewActivity", { item: PULL })).toEqual({
+            ok: true,
+            value: { readyAt: null, requestedAt: null, reviewed: [] },
+        });
+    });
+
+    it("leaves out a bot's review and a pending one, and keeps a deleted account's", async () => {
+        const { resolve } = source([
+            list([
+                review("dependabot[bot]", "APPROVED", "2026-08-25T00:00:00Z"),
+                // Unsubmitted: GitHub shows it to its writer alone, and dates it nowhere.
+                review("ana", "PENDING"),
+                review(null, "COMMENTED", "2026-08-24T00:00:00Z"),
+            ]),
+            list([]),
+        ]);
+
+        expect(await resolve("reviewActivity", { item: PULL })).toEqual({
+            ok: true,
+            value: {
+                readyAt: null,
+                requestedAt: null,
+                reviewed: [{ login: null, at: new Date("2026-08-24T00:00:00Z") }],
+            },
+        });
+    });
+
+    it.each([
+        [
+            "a submitted review GitHub did not date",
+            [review("ana", "COMMENTED")],
+            "#34 reviews: a review was undated",
+        ],
+        [
+            "a review with no state",
+            [{ id: 1, user: { login: "ana" } }],
+            "#34 reviews: a review was unreadable",
+        ],
+        [
+            "a review whose login is not text",
+            [
+                {
+                    id: 1,
+                    state: "COMMENTED",
+                    user: { login: 7 },
+                    submitted_at: "2026-08-24T00:00:00Z",
+                },
+            ],
+            "#34 reviews: a review was unreadable",
+        ],
+    ])("answers unavailable for %s, and never reads the timeline", async (_, reviews, detail) => {
+        const { resolve, calls } = source([list(reviews), list([])]);
+
+        expect(await resolve("reviewActivity", { item: PULL })).toEqual({
+            ok: false,
+            reason: "unavailable",
+            detail,
+        });
+        expect(calls).toHaveLength(1);
+    });
+
+    it("answers unavailable for a handover event GitHub did not date", async () => {
+        for (const kind of ["ready_for_review", "review_requested"]) {
+            const { resolve } = source([list([]), list([event(kind)])]);
+
+            expect(await resolve("reviewActivity", { item: PULL })).toEqual({
+                ok: false,
+                reason: "unavailable",
+                detail: "#34 timeline: a review event was undated",
+            });
+        }
+    });
+
+    it("answers unavailable, in the read's own words, when either list cannot be read", async () => {
+        const reviews = source([failure(403, "no")]);
+        expect(await reviews.resolve("reviewActivity", { item: PULL })).toEqual({
+            ok: false,
+            reason: "unavailable",
+            detail: expect.stringContaining("#34 reviews page 1"),
+        });
+
+        const timeline = source([list([]), failure(403, "no")]);
+        expect(await timeline.resolve("reviewActivity", { item: PULL })).toEqual({
+            ok: false,
+            reason: "unavailable",
+            detail: expect.stringContaining("#34 timeline page 1"),
         });
     });
 });

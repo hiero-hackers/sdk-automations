@@ -274,6 +274,48 @@
                                 ]
                             },
                             "description": "The positions the dashboard may set: needsRevision on any failure or while a reviewer's change request stands, needsReview when every check passes on a pull request that is ready for review."
+                        },
+                        "remindReviewers": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "enabled": {
+                                            "const": true,
+                                            "description": "Run this block."
+                                        },
+                                        "remindEvery": {
+                                            "type": "string",
+                                            "pattern": "^[1-9][0-9]*[hd]$|^0[hd]$",
+                                            "description": "How long a pull request waits on reviewers, with no review, review request or new commit, before each reminder. A length of time: a whole number and a unit, `4h` or `14d`. No minutes, no weeks, no mixed units.",
+                                            "default": "14d"
+                                        },
+                                        "notify": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+                                            },
+                                            "description": "The people each reminder names; with none listed it names nobody."
+                                        }
+                                    },
+                                    "required": [
+                                        "enabled"
+                                    ]
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "enabled": {
+                                            "const": false,
+                                            "description": "Leave this block parked and unread.",
+                                            "default": false
+                                        }
+                                    }
+                                }
+                            ],
+                            "description": "Remind reviewers, in a new comment, about a pull request that has waited on them."
                         }
                     }
                 },

@@ -20,6 +20,7 @@ export const prDashboardDeclaration = declareCapability({
         "mergeability",
         "assigneesOf",
         "changesRequested",
+        "reviewActivity",
     ],
     intents: ["postManagedComment", "applyMappedLabel"],
 });

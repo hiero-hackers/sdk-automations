@@ -1,6 +1,6 @@
 /** Everything prDashboard says to a contributor, and the words it says it in. */
 
-import { mentions } from "@hiero-hackers/automation-core/author";
+import { lasting, mentions } from "@hiero-hackers/automation-core/author";
 import { type CheckName, type Row } from "./checks.ts";
 import { type Review, type Verdict } from "./verdict.ts";
 
@@ -86,7 +86,10 @@ function sentence(row: Row): string {
 }
 
 /** Whose move it is; an undetermined verdict names the checks first, else the reviews. */
-function headline(verdict: Verdict, rows: readonly Row[]): string {
+function headline(verdict: Verdict, rows: readonly Row[], remindEvery: number | null): string {
+    if (verdict === "awaitingReview" && remindEvery !== null) {
+        return `${HEADLINE.awaitingReview} Reviewers are reminded every ${lasting(remindEvery)} it waits.`;
+    }
     if (verdict !== "undetermined") return HEADLINE[verdict];
     return rows.every((row) => row.outcome === "pass") ? REVIEW_UNREAD : CHECK_UNDETERMINED;
 }
@@ -109,20 +112,39 @@ function reviewRows(review: Review): string[] {
     }
 }
 
-/** The whole dashboard: a greeting, the headline, one paragraph per enabled check, the review row. */
+/**
+ * The whole dashboard: a greeting, the headline, one paragraph per enabled check, the review row.
+ * `remindEvery` is the reviewers' reminder clock in hours, `null` while that block is off.
+ */
 export function dashboard(
     author: string,
     rows: readonly Row[],
     verdict: Verdict,
     review: Review,
+    remindEvery: number | null,
 ): string {
     const paragraphs = rows.map(
         (row) => `${MARK[row.outcome]} **${TITLE[row.check]}** — ${sentence(row)}`,
     );
     return [
         `Hey ${mentions([author])} 👋 Thanks for the PR!`,
-        headline(verdict, rows),
+        headline(verdict, rows, remindEvery),
         ...paragraphs,
         ...reviewRows(review),
     ].join("\n\n");
+}
+
+/** The reviewers' reminder: who it names, the wait its window stands for, and what was last seen. */
+export function reviewReminder(
+    notify: readonly string[],
+    waitedHours: number,
+    quietSince: Date,
+    checked: boolean,
+): string {
+    const opening = notify.length === 0 ? "👀 This" : `👀 ${mentions(notify)} — this`;
+    const seen = `no review, review request or new commit since ${day(quietSince)}`;
+    const account = checked
+        ? `Every check passes, and there has been ${seen}.`
+        : `There has been ${seen}.`;
+    return `${opening} pull request has been waiting on reviewers for ${lasting(waitedHours)}. ${account}`;
 }

@@ -20,6 +20,7 @@ const declaration = declareCapability({
         "completedAssignments",
         "configAtHead",
         "changesRequested",
+        "reviewActivity",
     ],
     intents: [],
 });
@@ -70,6 +71,7 @@ const VALID = [
     ["completedAssignments", [{ item: { kind: "issue", number: 2 }, skills: ["beginner"] }]],
     ["changesRequested", null],
     ["changesRequested", new Date("2026-07-02T00:00:00.000Z")],
+    ["reviewActivity", { readyAt: null, requestedAt: null, reviewed: [] }],
     ["configAtHead", { touched: false }],
     ["configAtHead", proposed],
     ["configAtHead", rejected],
