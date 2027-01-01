@@ -43,8 +43,8 @@ jobs:
           name: hammock-cursor
           run-id: ${{ steps.previous.outputs.run-id }}
           github-token: ${{ github.token }}
-      # Pin the built Action SHA from the release notes. The version tag points to source.
-      - uses: hiero-hackers/sdk-automations@02e1936137c3a6b9c561b4a9ff6052dede39fa86 # v0.2.1
+      # The major tag tracks the built Action. Patch tags point to source.
+      - uses: hiero-hackers/sdk-automations@02e1936137c3a6b9c561b4a9ff6052dede39fa86 # v0
         with:
           arm-writes: "false"
           sweep-cursor: hammock-cursor.json
