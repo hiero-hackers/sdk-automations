@@ -113,6 +113,15 @@ describe("intent", () => {
         );
     });
 
+    it("adds a tagged subject only to a scoped sweep", () => {
+        const handle = new EngineHandle(declaration, sweptIssue(), undefined);
+        const plain = handle.intent({ ...comment, explain: "s" });
+        const named = handle.intent({ ...comment, explain: "s", subject: "ada" });
+        expect(plain.cause).not.toHaveProperty("subject");
+        expect(plain.idempotencyKey).not.toContain('"subject"');
+        expect(named.idempotencyKey).toMatch(/,"subject","ada"\]$/);
+    });
+
     it("claims what the record showed: closure and every meaning present", () => {
         const intent = new EngineHandle(declaration, positioned("ready"), undefined).intent({
             ...comment,

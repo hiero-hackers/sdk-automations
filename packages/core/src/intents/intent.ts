@@ -78,6 +78,8 @@ export function deriveIdempotencyKey(intent: {
         intent.cause.observedAt.toISOString(),
     ];
     if (intent.cause.deliveryId !== undefined) parts.push(intent.cause.deliveryId);
+    // A tagged subject cannot collide with a delivery ID on an unscoped occasion.
+    if (intent.cause.subject !== undefined) parts.push("subject", intent.cause.subject);
     return JSON.stringify(parts);
 }
 

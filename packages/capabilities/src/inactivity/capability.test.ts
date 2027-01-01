@@ -645,7 +645,7 @@ describe("the issue ladder judges each assignment on its own clock", () => {
                 operation: "releaseAssignment",
                 desired: { login: "alice" },
                 claims: { meaningsPresent: [], meaningsAbsent: [], closed: false },
-                cause: { cause: "assignmentWentStale", observedAt: ago(15) },
+                cause: { cause: "assignmentWentStale", subject: "alice", observedAt: ago(15) },
                 explanation: {
                     capability: "inactivity",
                     summary:
@@ -707,7 +707,7 @@ describe("the issue ladder judges each assignment on its own clock", () => {
             expect.objectContaining({
                 operation: "releaseAssignment",
                 desired: { login: "alice" },
-                cause: { cause: "assignmentWentStale", observedAt: ago(40) },
+                cause: { cause: "assignmentWentStale", subject: "alice", observedAt: ago(40) },
                 explanation: {
                     capability: "inactivity",
                     summary:
@@ -766,17 +766,24 @@ describe("the file's since starts every older clock, and exempts none", () => {
         ]);
     });
 
-    it("is warned by the platform, never recorded as before `since`", async () => {
+    it("warns each assignee separately when `since` gives them the same clock", async () => {
+        const facts = issueRecord({ assignees: [assignee("alice", 40), assignee("bob", 30)] });
         const decision = await engineDecide(
-            { kind: "facts", facts: issueRecord() },
+            { kind: "facts", facts },
             { ...CONFIG, since: ago(14).toISOString().slice(0, 10) },
             ENGINE,
             externals({}),
         );
 
-        expect(decision.approved).toMatchObject([
-            { intent: { operation: "postManagedComment", desired: { kind: "warning" } } },
-        ]);
+        const warnings = decision.approved;
+        expect(warnings).toMatchObject(
+            ["alice", "bob"].map((topic) => ({
+                intent: { operation: "postManagedComment", desired: { kind: "warning", topic } },
+                records: { effectId: expect.any(String) },
+            })),
+        );
+        expect(new Set(warnings.map(({ intent }) => intent.idempotencyKey)).size).toBe(2);
+        expect(new Set(warnings.map(({ records }) => records?.effectId)).size).toBe(2);
         expect(decision.report.findings.map(({ code }) => code)).not.toContain("beforeSince");
     });
 });
@@ -792,6 +799,17 @@ describe("a ladder with no reap block reminds and never releases", () => {
         },
     });
 
+    it("keeps simultaneous reminders distinct and stable in either order", async () => {
+        const assignees = [assignee("alice", 40), assignee("bob", 40)];
+        const keys = async (people: AssigneeClock[]) => {
+            const intents = await decide(issueRecord({ assignees: people }), remindOnly);
+            return intents.map((intent) => intent.idempotencyKey);
+        };
+        const [alice, bob] = await keys(assignees);
+        expect(alice).not.toBe(bob);
+        expect(await keys(assignees.reverse())).toEqual([bob, alice]);
+    });
+
     it("posts the reminder itself, with no release beside it and no date promised", async () => {
         expect(await decide(issueRecord(), remindOnly)).toEqual([
             {
@@ -805,7 +823,7 @@ describe("a ladder with no reap block reminds and never releases", () => {
                     body: "Hi @alice, we found no open pull request linked to your issue after 14 days. Still working on it? Comment <command:working> to let us know development is active.",
                 },
                 claims: { meaningsPresent: [], meaningsAbsent: [], closed: false },
-                cause: { cause: "assignmentWentStale", observedAt: ago(40) },
+                cause: { cause: "assignmentWentStale", subject: "alice", observedAt: ago(40) },
                 explanation: {
                     capability: "inactivity",
                     summary:

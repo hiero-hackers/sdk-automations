@@ -5,6 +5,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+    deriveIdempotencyKey,
     deriveManagedMarker,
     type CommentFact,
     type ReadBack,
@@ -59,6 +60,37 @@ const hydrate = (comments: readonly CommentFact[]) =>
     });
 
 describe("warnings read back from an item's comments", () => {
+    it("keeps a legacy warning only for the person it named", async () => {
+        const observedAt = new Date(record.causeObservedAt);
+        const key = (subject?: string, cause = record.cause) =>
+            deriveIdempotencyKey({
+                capability: record.capability,
+                repository: REPOSITORY,
+                item: ITEM,
+                operation: "releaseAssignment",
+                cause:
+                    subject === undefined ? { cause, observedAt } : { cause, observedAt, subject },
+            });
+        const legacy = { ...record, effectId: key(), change: "release ada" };
+        const other = key(undefined, "anotherCause");
+        await hydrate([
+            warning({}, { ...legacy, cause: "anotherCause", effectId: other }),
+            warning({}, { ...legacy, effectId: "another-effect" }),
+            warning({}, { ...legacy, causeObservedAt: "undated" }),
+            warning({}, { ...legacy, change: "do not release ada" }),
+            warning({}, { ...legacy, change: "release ada and bob" }),
+        ]);
+        expect(store.ledger.warningFor(other)).not.toBeNull();
+        expect(store.ledger.warningFor(key("ada"))).toBeNull();
+        await hydrate([
+            warning({}, legacy),
+            // The marker still names Ada. A conflicting change cannot transfer her grace.
+            warning({ id: 2 }, { ...legacy, change: "release bob" }),
+        ]);
+        expect(store.ledger.warningFor(key("ada"))?.warnedAt).toBe(new Date(CREATED).toISOString());
+        expect(store.ledger.warningFor(key("bob"))).toBeNull();
+    });
+
     it("records the act's warning, dated when GitHub says the comment appeared", async () => {
         expect(await hydrate([warning()])).toBe(1);
         expect(store.ledger.warningFor(record.effectId)).toEqual({

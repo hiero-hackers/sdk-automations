@@ -36,6 +36,8 @@ export interface DatedCause {
     readonly cause: string;
     readonly observedAt: Date;
     readonly deliveryId?: string;
+    /** Who or what the occasion concerns when several share a clock. */
+    readonly subject?: string;
 }
 
 // ─── The facts a capability reads ────────────────────────────────────
