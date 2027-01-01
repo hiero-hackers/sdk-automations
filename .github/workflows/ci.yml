@@ -292,7 +292,7 @@ jobs:
       - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           version: 1.32.0
-          inputs: .github/workflows docs/examples/sdk-automations.workflow.yml
+          inputs: .github/workflows docs/examples/hammock.workflow.yml
           advanced-security: false
           annotations: true
       # The runner image ships shellcheck, which actionlint runs over every `run:` script.
@@ -306,7 +306,7 @@ jobs:
           curl -fsSL -o "${ARCHIVE}" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           echo "${ACTIONLINT_SHA256}  ${ARCHIVE}" | sha256sum -c -
           tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}" actionlint
-          "${RUNNER_TEMP}/actionlint" .github/workflows/*.yml docs/examples/sdk-automations.workflow.yml
+          "${RUNNER_TEMP}/actionlint" .github/workflows/*.yml docs/examples/hammock.workflow.yml
 
   smoke:
     name: action smoke

@@ -1,6 +1,6 @@
 # Security
 
-SDK Automations is a configuration-driven automation engine, pre-1.0 and in a pilot. It runs as a
+Hammock is a configuration-driven automation engine, pre-1.0 and in a pilot. It runs as a
 GitHub Action inside a consuming repository's own workflow. This document states the current posture honestly rather than aspirationally.
 
 ## Key posture

@@ -32,7 +32,7 @@ interface Workflow {
     readonly jobs?: Readonly<Record<string, Job | null>>;
 }
 
-const PATH = "docs/examples/sdk-automations.workflow.yml";
+const PATH = "docs/examples/hammock.workflow.yml";
 
 const load = (text: string): Workflow => (parse(text) as Workflow | null) ?? {};
 

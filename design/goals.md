@@ -8,9 +8,9 @@ takes their time away from the repository's own goals.
 
 ## Vision
 
-A configuration-driven GitHub Action. A repository adds one workflow and switches on and configures
-the features it wants. Nothing is hosted. Done is two repositories in `active` for 30 days, every
-Python SDK bot migrated or declined in writing, and `v1.0.0` attested.
+Hammock is a configuration-driven GitHub Action. A repository adds one workflow and switches on and
+configures the features it wants. Nothing is hosted. Done is two repositories in `active` for 30
+days, every Python SDK bot migrated or declined in writing, and `v1.0.0` attested.
 
 ## Goals
 

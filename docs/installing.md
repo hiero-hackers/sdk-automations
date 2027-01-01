@@ -2,10 +2,10 @@
 
 ## What to add
 
-Two files, both merged to your default branch:
+Hammock is two files, both merged to your default branch:
 
-1. `.github/workflows/sdk-automations.yml`, a copy of
-   [`examples/sdk-automations.workflow.yml`](examples/sdk-automations.workflow.yml).
+1. `.github/workflows/hammock.yml`, a copy of
+   [`examples/hammock.workflow.yml`](examples/hammock.workflow.yml).
 2. `sdk-automations.yml` in the repository root:
 
 ```yaml
@@ -60,7 +60,7 @@ On a public repository GitHub
 [refuses that event by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target),
 and every pull-request run ends as a startup failure. Allow it first: under **Settings → Actions →
 Policies**, for the repository or its organization, add a policy that allows `pull_request_target`
-for `.github/workflows/sdk-automations.yml`. A private or internal repository needs no policy.
+for `.github/workflows/hammock.yml`. A private or internal repository needs no policy.
 
 ## Arming writes
 
@@ -83,7 +83,7 @@ To arm one capability at a time, let the configuration report write first:
 ## The sweep's place in a long list
 
 In a large repository one run can stop before the end of its list. The example carries where it
-stopped to the next scheduled run in `sdk-automations-cursor.json`, an artifact kept a week, which
+stopped to the next scheduled run in `hammock-cursor.json`, an artifact kept a week, which
 is why it grants `actions: read`. Without those steps every sweep starts from the first item, and
 items past what one run reaches are never swept. Do not swap the artifact for a cache: any workflow
 in the repository can write a cache entry. A cursor the run cannot read is a warning and the sweep
@@ -126,6 +126,6 @@ Either stops every run at once; nothing else needs undoing.
 
 GitHub switches off `schedule` workflows in a public repository with no activity for 60 days, and
 the sweep stops without a failed run.
-`gh api repos/<owner>/<repo>/actions/workflows/sdk-automations.yml --jq .state` answers
-`disabled_inactivity` once it is off, and `gh workflow enable sdk-automations.yml -R <owner>/<repo>`,
+`gh api repos/<owner>/<repo>/actions/workflows/hammock.yml --jq .state` answers
+`disabled_inactivity` once it is off, and `gh workflow enable hammock.yml -R <owner>/<repo>`,
 or the Actions tab, turns it back on.

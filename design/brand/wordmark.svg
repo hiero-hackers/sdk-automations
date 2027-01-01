@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2200 560" role="img" aria-label="Hammock">
+  <rect width="2200" height="560" fill="#0B4A5A"/>
+  <g transform="translate(205 160)">
+    <path d="M0 64Q85 125 170 64Q85 282 0 64Z" fill="#FFB52E"/>
+    <path d="M0 64Q85 178 170 64Q85 229 0 64Z" fill="#BA194A"/>
+    <g fill="none" stroke="#E4F5F2" stroke-width="42" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 0V240M170 0V240"/>
+      <path d="M236 240L328 0L420 240M268 160Q328 196 388 160"/>
+      <path d="M486 240V0Q591 250 696 0V240"/>
+      <path d="M784 240V0Q889 250 994 0V240"/>
+      <ellipse cx="1184" cy="120" rx="112" ry="120"/>
+      <path d="M1559 35A112 120 0 1 0 1559 205"/>
+      <path d="M1632 0V240M1784 0L1632 146M1696 85L1790 240"/>
+    </g>
+  </g>
+</svg>

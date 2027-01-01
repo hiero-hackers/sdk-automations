@@ -1,13 +1,16 @@
 <p align="center">
-  <img src="docs/readme-wordmark.png" alt="SDK AUTOMATIONS" width="100%">
+  <img src="design/brand/wordmark.svg" alt="Hammock" width="100%">
 </p>
 <p align="center"><b>Repository-owned configuration. Recorded, explainable decisions. No server to host.</b></p>
 <p align="center"><a href="https://github.com/hiero-hackers/sdk-automations/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hiero-hackers/sdk-automations/actions/workflows/ci.yml/badge.svg"></a> <a href="https://github.com/hiero-hackers/sdk-automations/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/hiero-hackers/sdk-automations/actions/workflows/codeql.yml/badge.svg"></a> <a href="https://scorecard.dev/viewer/?uri=github.com/hiero-hackers/sdk-automations"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/hiero-hackers/sdk-automations/badge"></a> <a href="https://github.com/hiero-hackers/sdk-automations/releases"><img alt="Release" src="https://img.shields.io/github/v/release/hiero-hackers/sdk-automations?include_prereleases&sort=semver"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache%202.0-blue.svg"></a> <a href="https://discord.com/invite/hyperledger"><img alt="Discord" src="https://img.shields.io/badge/Discord-Hiero%20on%20LFDT-5865F2?logo=discord&logoColor=white"></a></p>
 <p align="center"><a href="docs/installing.md">Install</a> · <a href="docs/">Docs</a> · <a href="docs/capabilities.md">Capabilities</a> · <a href="design/architecture.md">Architecture</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="SECURITY.md">Security</a></p>
 
-A GitHub Action that does the contributor-facing work Hiero SDK repositories repeat, from one
-reviewed `sdk-automations.yml` on the default branch. It writes nothing until a maintainer arms it,
-and records every decision with its reason. Pre-1.0, piloting on [hiero-hackers/analytics](https://github.com/hiero-hackers/analytics).
+Hammock is a GitHub Action that takes the repetitive contributor-facing work off a repository's
+maintainers: triage, pull-request checks, claimed issues, stalled work. One reviewed
+`sdk-automations.yml` on the default branch configures it. It writes nothing until a maintainer arms
+it, and records every decision with its reason. Pre-1.0, piloting on [hiero-hackers/analytics](https://github.com/hiero-hackers/analytics).
+
+The repository, the Action's path and the configuration file keep the name `sdk-automations`.
 
 <p align="center"><img src="docs/readme-dashboard.png" alt="A prDashboard comment on a pull request: merge conflicts pass, the issue link check fails" width="760"></p>
 

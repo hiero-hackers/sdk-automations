@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hammock">
+  <rect width="512" height="512" rx="112" fill="#0B4A5A"/>
+  <path d="M56 140L140 230M56 140L118 270M56 140L96 310M456 140L372 230M456 140L394 270M456 140L416 310" stroke="#E4F5F2" stroke-width="13" stroke-linecap="round"/>
+  <path d="M140 230Q256 304 372 230L416 310Q256 474 96 310Z" fill="#FFB52E"/>
+  <path d="M126 256Q256 358 386 256L402 284Q256 420 110 284Z" fill="#BA194A"/>
+  <path d="M140 230L96 310M372 230L416 310" stroke="#E4F5F2" stroke-width="32" stroke-linecap="round"/>
+  <circle cx="56" cy="140" r="20" fill="#E4F5F2"/>
+  <circle cx="456" cy="140" r="20" fill="#E4F5F2"/>
+</svg>

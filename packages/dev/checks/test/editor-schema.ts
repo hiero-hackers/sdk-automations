@@ -213,7 +213,7 @@ function fieldSchema(field: FieldDescription): Subschema {
  * has to carry away.
  */
 const DISCLAIMER = [
-    "Every key the sdk-automations engine reads, with the sentence each capability's own",
+    "Every key Hammock reads, with the sentence each capability's own",
     "settings spec carries. Shape and spelling only: that label, command, skill and alert",
     "mappings are injective and share one namespace, that a settings value naming a meaning or",
     "a principal names one this same file maps, that a `duration` is inside the platform's",
@@ -356,7 +356,7 @@ function schemaDocument(): Subschema {
     return {
         $schema: "https://json-schema.org/draft/2020-12/schema",
         $id: SCHEMA_URL,
-        title: "Hiero SDK automations configuration",
+        title: "Hammock configuration",
         description: DISCLAIMER,
         ...documentShape(),
     };
