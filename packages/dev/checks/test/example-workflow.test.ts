@@ -88,7 +88,8 @@ const isCursorArtifact = (step: Step): boolean =>
 const pinsTheAction = (workflow: Workflow): boolean => {
     const uses = usesOf(workflow).filter((ref) => !CURSOR_ARTIFACT.test(ref));
     return (
-        uses.length === 1 && /^hiero-hackers\/hammock@(v[0-9]+|[0-9a-f]{40})$/.test(uses[0] ?? "")
+        uses.length === 1 &&
+        /^hiero-hackers\/sdk-automations@(v[0-9]+|[0-9a-f]{40})$/.test(uses[0] ?? "")
     );
 };
 
@@ -225,11 +226,13 @@ describe("the example workflow stays safe to copy", () => {
         expect(stopsAStuckRun(bad("jobs:\n  a:\n    timeout-minutes: 360\n"))).toBe(false);
         expect(stopsAStuckRun(bad("jobs:\n  a:\n    timeout-minutes: 20\n"))).toBe(true);
         expect(stopsAStuckRun(bad("name: x\n"))).toBe(false);
-        expect(pinsTheAction(job("      - uses: hiero-hackers/hammock@main"))).toBe(false);
-        expect(pinsTheAction(job("      - uses: hiero-hackers/hammock@abc123"))).toBe(false);
-        expect(pinsTheAction(job("      - uses: hiero-hackers/hammock@v1"))).toBe(true);
+        expect(pinsTheAction(job("      - uses: hiero-hackers/sdk-automations@main"))).toBe(false);
+        expect(pinsTheAction(job("      - uses: hiero-hackers/sdk-automations@abc123"))).toBe(
+            false,
+        );
+        expect(pinsTheAction(job("      - uses: hiero-hackers/sdk-automations@v1"))).toBe(true);
         const upload = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9";
-        const action = "      - uses: hiero-hackers/hammock@v1";
+        const action = "      - uses: hiero-hackers/sdk-automations@v1";
         expect(pinsTheAction(job(`${action}\n      - uses: ${upload}`))).toBe(true);
         expect(pinsTheAction(job(`${action}\n      - uses: actions/upload-artifact@v7`))).toBe(
             false,
