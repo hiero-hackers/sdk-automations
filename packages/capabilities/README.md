@@ -14,7 +14,8 @@ own claim the same way. What each triggers on, maps, reads and may write is the 
 [`docs/capabilities.md`](../../docs/capabilities.md) — read that when this page and it disagree.
 
 Writing one is [`authoring.md`](authoring.md), an afternoon's walk that ends green at every step.
-Designs not yet built are in [`proposals/`](proposals/). The route behind a capability is
+A new design starts in [`proposals/`](proposals/); those set aside are in
+[`proposals/archived/`](proposals/archived/), each with its reason. The route behind a capability is
 [`design/architecture.md`](../../design/architecture.md) §4, and the tree is §1.
 
 ```bash

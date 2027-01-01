@@ -126,7 +126,7 @@ const VALID_TAIL = `capabilities: {}\n`;
 
 /**
  * The largest wrong file there is: every UNBUILT design's `capabilities:`
- * block, pasted as `packages/capabilities/proposals/` writes it, in one document.
+ * block, pasted as `packages/capabilities/proposals/archived/` writes it, in one document.
  *
  * A maintainer who reads the design pages and copies what they promise writes
  * this file, and what they must get back is five lines they can act on — one

@@ -34,7 +34,7 @@ labels: "advanced"
 **Research is most of the work at this tier.** What bites experienced contributors here is not the
 code — it is carefully considering what we have and building from it, or if needed, improving or changing it.
 
-- [architecture](https://github.com/hiero-hackers/sdk-automations/blob/main/design/architecture.md) — what exists, drawn; [reference](https://github.com/hiero-hackers/sdk-automations/blob/main/design/reference.md) — the closed vocabularies the code must keep satisfying; [proposals](https://github.com/hiero-hackers/sdk-automations/tree/main/packages/capabilities/proposals) — what is not built yet
+- [architecture](https://github.com/hiero-hackers/sdk-automations/blob/main/design/architecture.md) — what exists, drawn; [reference](https://github.com/hiero-hackers/sdk-automations/blob/main/design/reference.md) — the closed vocabularies the code must keep satisfying; [proposals](https://github.com/hiero-hackers/sdk-automations/tree/main/packages/capabilities/proposals) — designs proposed, and those set aside
 - [decision register](https://github.com/hiero-hackers/sdk-automations/blob/main/design/decisions.md) — every non-obvious choice, its costs, and what would reopen it
 - [endpoint matrix](https://github.com/hiero-hackers/sdk-automations/blob/main/packages/dev/lab/endpoint-permission-matrix.md) — what was measured against real GitHub, and therefore what you cannot assume
 
