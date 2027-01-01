@@ -100,6 +100,7 @@ function release(
         operation: "releaseAssignment",
         desired: { login: assignee.login },
         cause: "assignmentWentStale",
+        subject: assignee.login,
         // Dated at the clock's start, not the sweep: the occasion is the idle run.
         occasion: clock.idleSince,
         explain: {
@@ -141,6 +142,7 @@ function remind(
             body: issueReminder([assignee.login], ladder, observedAt, offersWorking),
         },
         cause: "assignmentWentStale",
+        subject: assignee.login,
         occasion: clock.idleSince,
         explain: {
             summary: `Reminded ${assignee.login} about a stale assignment; this ladder releases nothing.`,

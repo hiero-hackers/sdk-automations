@@ -6,7 +6,11 @@
  */
 
 import {
+    deriveIdempotencyKey,
+    managedMarkerPayload,
+    matchesManagedComment,
     parseManagedMarker,
+    type WarningRecord,
     type CommentFact,
     type ItemRef,
     type ReadBack,
@@ -28,6 +32,30 @@ function instantOf(value: string | undefined): string | null {
     if (value === undefined) return null;
     const time = Date.parse(value);
     return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
+/** Older releases shared a clock key. Keep the original grace only for the named assignee. */
+function warningKey(
+    record: WarningRecord,
+    comment: CommentFact,
+    { repository, item }: HydrateOptions,
+): string {
+    if (item.kind !== "issue" || record.cause !== "assignmentWentStale") return record.effectId;
+    const subject = /^release (\S+)$/.exec(record.change)?.[1];
+    const observedAt = new Date(record.causeObservedAt);
+    if (!subject || !Number.isFinite(observedAt.getTime())) return record.effectId;
+    const cause = { cause: record.cause, observedAt };
+    const operation = "releaseAssignment" as const;
+    const act = { capability: record.capability, repository, item, operation };
+    if (record.effectId !== deriveIdempotencyKey({ ...act, cause })) return record.effectId;
+    const marker = managedMarkerPayload({
+        capability: record.capability,
+        item,
+        kind: "warning",
+        topic: subject,
+    });
+    if (!matchesManagedComment(comment, marker).matches) return record.effectId;
+    return deriveIdempotencyKey({ ...act, cause: { ...cause, subject } });
 }
 
 /** When the warning was last written: a rewrite in place restarts the grace, never shortens it. */
@@ -67,7 +95,7 @@ export async function hydrateWarnings(options: HydrateOptions): Promise<number> 
             change: record.change,
         };
         ledger.record({
-            effectId: record.effectId,
+            effectId: warningKey(record, comment, options),
             seq: 0,
             kind: "warned",
             at: warnedAt,

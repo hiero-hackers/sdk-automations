@@ -19,6 +19,7 @@ export interface IntentOccasion {
     readonly item: ItemRef;
     readonly observedAt: Date;
     readonly deliveryId?: string;
+    readonly subject?: string;
 }
 
 /** What a capability says; the factory supplies the rest of the intent. */
@@ -50,6 +51,8 @@ export interface IntentRequest<K extends IntentOperation> {
     readonly occasion?: Date;
     /** A named field narrows the derived claim; an omitted one is derived from the record. */
     readonly claims?: Partial<ClaimedFacts>;
+    /** A stable subject of the occasion, such as the assignee whose clock ran out. */
+    readonly subject?: string;
     readonly explain: string | { readonly summary: string; readonly detail?: readonly string[] };
     readonly grace?: DestructiveGrace;
     /** When the item's author last touched it, where that is not the occasion; never part of the effect id. */
@@ -82,6 +85,7 @@ export function intentFactory(capability: string, occasion: IntentOccasion): Int
                 cause: spec.cause,
                 observedAt: occasion.observedAt,
                 ...(occasion.deliveryId === undefined ? {} : { deliveryId: occasion.deliveryId }),
+                ...(occasion.subject === undefined ? {} : { subject: occasion.subject }),
             },
             explanation: {
                 capability,
@@ -146,6 +150,7 @@ export function buildIntent<K extends IntentOperation>(
         repository: facts.repository,
         item: facts.item,
         observedAt: request.occasion ?? facts.observedAt,
+        ...(request.subject === undefined ? {} : { subject: request.subject }),
         ...(facts.trigger.kind === "event" && facts.trigger.deliveryId !== undefined
             ? { deliveryId: facts.trigger.deliveryId }
             : {}),
