@@ -98,8 +98,10 @@ export type SettingsOf<S extends Spec> = {
     readonly [K in keyof S]: S[K] extends Field<infer T> ? T : never;
 };
 
+/** `lacksEnabled` marks a block parked with keys written and no `enabled` beside them (D285). */
 export type BlockOf<F extends Spec> =
-    { readonly enabled: false } | ({ readonly enabled: true } & SettingsOf<F>);
+    | { readonly enabled: false; readonly lacksEnabled?: true }
+    | ({ readonly enabled: true } & SettingsOf<F>);
 
 // ─── Reading one ─────────────────────────────────────────────────────
 

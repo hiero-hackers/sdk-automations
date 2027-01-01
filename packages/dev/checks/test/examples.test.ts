@@ -55,6 +55,7 @@ describe("the shipped examples", () => {
             "inactivity.yml",
             "minimal.yml",
             "observe-only.yml",
+            "report-first.yml",
         ]);
     });
 
@@ -152,6 +153,25 @@ describe("the shipped examples", () => {
         expect(Object.keys(active.config.mappings.labels)).toEqual(
             Object.keys(observe.config.mappings.labels),
         );
+    });
+
+    /** The recipe in installing.md: armed and active, and only the report writes. */
+    it("report-first.yml holds every capability but the report to dry-run", () => {
+        const example = parse("report-first.yml");
+        expect(example.ok).toBe(true);
+        if (!example.ok) return;
+        const { mode, capabilities } = example.config;
+        const held = Object.entries(capabilities).filter(([, block]) => block.mode === "dry-run");
+
+        expect(mode).toBe("active");
+        expect(capabilities.configReport).toMatchObject({ enabled: true });
+        expect(capabilities.configReport?.mode).toBeUndefined();
+        expect(held.map(([name]) => name).sort()).toEqual(
+            Object.keys(capabilities)
+                .filter((name) => name !== "configReport")
+                .sort(),
+        );
+        expect(held.length).toBeGreaterThan(0);
     });
 
     it("a shipped capability may be configured while disabled", () => {

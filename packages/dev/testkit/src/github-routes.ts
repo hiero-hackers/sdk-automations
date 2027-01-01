@@ -1,7 +1,7 @@
 /**
  * GitHub as a script: the open items, their timelines and reviews, the dashboard's pull request
- * 38 linked to issue 37, one person's search counts, and the configuration file, each answered
- * with rate-limit headers and an ETag. One table behind both the in-process `fetch` script and the fake served over HTTP.
+ * 38 linked to issue 37, one person's search counts, the configuration file and a pull request's
+ * test merge of it, each answered with rate-limit headers and an ETag. One table behind both the in-process `fetch` script and the fake served over HTTP.
  * `calls` is what was charged.
  */
 
@@ -33,6 +33,8 @@ export interface GitHubScript {
     readonly refusesWrites?: () => boolean;
     /** While true, the configuration file is absent. */
     readonly noConfig?: () => boolean;
+    /** The file a pull request's test merge was made on; absent is `config`, so nothing differs. */
+    readonly configBefore?: () => string;
     /** The items whose writes land and read back; the route table answers everything else. */
     readonly world?: World;
     /** While true for a write, the world applies it and the gateway answers 502 instead. */
@@ -55,6 +57,49 @@ export interface GitHubReply {
 }
 
 const WRITE_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+const BLOB = (text: string): string => createHash("sha1").update(text).digest("hex");
+
+/** One `file` field of a commit, as GraphQL answers a text file or a path that is not there. */
+const fileOf = (text: string | null) =>
+    text === null
+        ? null
+        : { object: { oid: BLOB(text), isTruncated: false, isBinary: false, text } };
+
+/**
+ * The answer to `TestMerge` for the pull request asked about: a clean merge onto `main`, holding
+ * `config` over `configBefore`. A missing file is `null` beside its `NOT_FOUND` error, as GitHub's.
+ */
+function testMerge(script: GitHubScript, requestBody: string): unknown {
+    const asked = (JSON.parse(requestBody) as { variables?: { number?: unknown } }).variables;
+    const absent = script.noConfig?.() === true;
+    const after = absent ? null : script.config();
+    const before = absent ? null : (script.configBefore?.() ?? script.config());
+    const pull = ["repository", "pullRequest", "potentialMergeCommit"];
+    const missing = [
+        ["repository", "defaultBranchRef", "target", "file"],
+        [...pull, "file"],
+        [...pull, "parents", "nodes", 0, "file"],
+    ].map((path) => ({ type: "NOT_FOUND", path, message: "Could not resolve file for path" }));
+    return {
+        data: {
+            rateLimit: { cost: 1 },
+            repository: {
+                defaultBranchRef: { name: "main", target: { file: fileOf(before) } },
+                pullRequest: {
+                    number: asked?.number,
+                    baseRefName: "main",
+                    headRefOid: "a".repeat(40),
+                    mergeable: "MERGEABLE",
+                    potentialMergeCommit: {
+                        file: fileOf(after),
+                        parents: { nodes: [{ oid: "b".repeat(40), file: fileOf(before) }] },
+                    },
+                },
+            },
+        },
+        ...(absent ? { errors: missing } : {}),
+    };
+}
 const BOT = { login: "github-actions[bot]", type: "Bot" } as const;
 
 const items = [12, 34].map((number) => ({
@@ -344,16 +389,20 @@ export function githubScript(script: GitHubScript) {
                 body: JSON.stringify({ message: "Not Found" }),
             };
         }
-        const body = config
-            ? {
-                  type: "file",
-                  encoding: "base64",
-                  sha: "a".repeat(40),
-                  content: Buffer.from(text).toString("base64"),
-              }
-            : closedList
-              ? CLOSED
-              : (ROUTES[route] ?? (/^\/issues\/\d+\/timeline$/.test(route) ? [] : undefined));
+        const merging =
+            route === "/graphql" && request.body.includes('"operationName":"TestMerge"');
+        const body = merging
+            ? testMerge(script, request.body)
+            : config
+              ? {
+                    type: "file",
+                    encoding: "base64",
+                    sha: "a".repeat(40),
+                    content: Buffer.from(text).toString("base64"),
+                }
+              : closedList
+                ? CLOSED
+                : (ROUTES[route] ?? (/^\/issues\/\d+\/timeline$/.test(route) ? [] : undefined));
         const etag = `"${config ? createHash("sha1").update(text).digest("hex") : "unchanged"}"`;
         const status = request.ifNoneMatch === etag ? 304 : 200;
         calls.push({ method: request.method, path, status, pool, window });

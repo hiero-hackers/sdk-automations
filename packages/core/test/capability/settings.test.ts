@@ -863,15 +863,17 @@ describe("block", () => {
     });
 
     it.each([
-        ["absent", undefined],
-        ["off", { enabled: false, skillTier: "nonsense" }],
-        ["kept without consent at all", { skillTier: 7 }],
-    ])("reads a block %s as parked, and never reads its fields", (_why, checklist) => {
+        ["absent", undefined, { enabled: false }],
+        ["off", { enabled: false, skillTier: "nonsense" }, { enabled: false }],
+        ["written empty", {}, { enabled: false }],
+        // Marked, so a report can say why it is off (D285).
+        ["kept without consent at all", { skillTier: 7 }, { enabled: false, lacksEnabled: true }],
+    ])("reads a block %s as parked, and never reads its fields", (_why, checklist, parked) => {
         // The malformed inner field is the proof: a parked block is not read,
         // so a check nobody enabled cannot make a file unusable.
         expect(readFrom(fields, view(checklist === undefined ? {} : { checklist }))).toEqual({
             ok: true,
-            value: { checklist: { enabled: false } },
+            value: { checklist: parked },
         });
     });
 

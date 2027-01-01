@@ -59,7 +59,7 @@ export const configReport: Capability<ConfigReportDeclaration> = {
                 operation: "postManagedComment",
                 desired: {
                     kind: "summary",
-                    body: renderReport(proposed.revision, proposed.result),
+                    body: renderReport(proposed.revision, proposed.result, proposed.before),
                 },
                 cause: "pullRequestChangesConfiguration",
                 touchedAt: await touchOf(facts, platform),

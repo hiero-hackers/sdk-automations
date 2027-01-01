@@ -86,6 +86,8 @@ export {
     UNREAD,
     type AssigneeClock,
     type CommitAttestation,
+    type ConfigAtHead,
+    type ConfigBefore,
     type ContributionCounts,
     type FactGroup,
     type FactKind,

@@ -1,14 +1,13 @@
 # automation-lab — the standing instrument
 
-One job: **facts about GitHub's behaviour that only contact with GitHub can verify.** Tests verify
-our code; the lab verifies our beliefs about someone else's system. Conclusions migrate to
-`design/` as register rows (D32), what each endpoint was measured to do is
-[`endpoint-permission-matrix.md`](endpoint-permission-matrix.md), and the protocols stay with the instrument that
-executes them: `src/scrub.ts` is the capture rules, `src/capture.ts` the receiver, `src/action/` 9.1 to 9.10
-(`pnpm lab:action --only 9.1,9.2 [--arm] [--long] [--engine <sha>]`: writes need `--arm`, 9.3 and 9.9's
-ladders `--long`; `GITHUB_TOKEN` or the App's `APP_ID`, `INSTALLATION_ID`, `PRIVATE_KEY_PATH`; a refused
-token runs as the App and exits 1), and `src/probes/` the conformance instrument whose stamped results
-[`conformance.test.ts`](../checks/test/conformance.test.ts) holds to every confirmed read.
+One job: **facts about GitHub's behaviour that only contact with GitHub can verify.** Tests verify our code; the
+lab verifies our beliefs about someone else's system. Conclusions migrate to `design/` as register rows (D32),
+what each endpoint was measured to do is [`endpoint-permission-matrix.md`](endpoint-permission-matrix.md), and
+the protocols stay with the instrument that executes them: `src/scrub.ts` is the capture rules, `src/capture.ts`
+the receiver, `src/action/` 9.1 to 9.10 (`pnpm lab:action --only 9.1,9.2 [--arm] [--long] [--engine <sha>]`:
+writes need `--arm`, 9.3 and 9.9's ladders `--long`; `GITHUB_TOKEN` or the App's `APP_ID`, `INSTALLATION_ID`,
+`PRIVATE_KEY_PATH`; a refused token runs as the App and exits 1), and `src/probes/` the conformance instrument
+whose stamped results [`conformance.test.ts`](../checks/test/conformance.test.ts) holds to every confirmed read.
 
 Ground rules: a personal sandbox repository only, never a Hiero one (P8, D22); bounded hostility —
 we measure GitHub's behaviour, we do not hammer it; and fork code is never executed with App write
@@ -42,6 +41,7 @@ A protocol under `protocols/closed/` records a run nothing repeats; it is never 
 | [6.16](protocols/closed/6.16-assign-issue.md) | assigning one login, and what GitHub answers for a login it cannot assign |
 | [6.17](protocols/6.17-contribution-counts.md) | one person's pull requests merged and reviewed, counted through search: the token, the cost, and what an unreadable repository answers |
 | [6.18](protocols/6.18-issue-body-edit.md) | writing an issue's body: what else the write touches, whether GitHub guards it, and what records the edit |
+| [6.19](protocols/6.19-test-merge-read.md) | a pull request's test merge: whether one request reads the merged file and the one it was merged onto, and what a moved base, a conflict and an absent file answer |
 | [7.1](protocols/7.1-capture.md) | capturing webhook payloads as normalizer fixtures |
 | [7.2](protocols/7.2-webhook-conformance.md) | re-provoking every captured webhook and holding its delivery to the normalizer's reads |
 | [8.2](protocols/8.2-first-effects.md) | the first effects sent for real |

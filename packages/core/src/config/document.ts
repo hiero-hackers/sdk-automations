@@ -22,6 +22,9 @@ import type { ParseConfigOptions } from "./schema.ts";
 /** Aliases can expand quadratically; no honest configuration uses one. */
 const MAX_ALIAS_COUNT = 10;
 
+/** Parsing costs time quadratic in a file's keys, so a longer text is refused unread (D284). */
+export const MAX_CONFIG_CHARS = 64 * 1024;
+
 /** A value that contains itself through an alias: `toJS` returns it, `JSON.stringify` never will. */
 function refersToItself(value: unknown, ancestors: Set<object>): boolean {
     if (typeof value !== "object" || value === null) return false;
@@ -113,6 +116,19 @@ function withLine(
 
 /** Parse a configuration file. A document that will not parse is never handed onward. */
 export function parseConfigDocument(text: string, options: ParseConfigOptions): ConfigResult {
+    if (text.length > MAX_CONFIG_CHARS) {
+        return {
+            ok: false,
+            errors: [
+                err(
+                    "documentUnparseable",
+                    `the file is ${String(text.length)} characters long and was not read; a configuration file may hold ${String(MAX_CONFIG_CHARS)}`,
+                    null,
+                ),
+            ],
+        };
+    }
+
     const lines = new LineCounter();
     const document = parseDocument(text, { lineCounter: lines });
 

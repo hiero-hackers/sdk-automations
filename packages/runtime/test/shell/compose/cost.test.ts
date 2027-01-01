@@ -188,11 +188,11 @@ describe("request cost through the composed client and reader", () => {
             item: { kind: "pullRequest", number: 38 } as const,
             repository: FIXTURE_REPOSITORY,
             settings: "",
+            // The file list, then the test merge and the file it was merged onto in one query.
             paths: [
                 "/contents/sdk-automations.yml",
                 "/pulls/38/files",
-                "/pulls/38",
-                "/contents/sdk-automations.yml",
+                "/graphql",
                 "/pulls/38/commits",
                 "/issues/38/timeline",
             ],

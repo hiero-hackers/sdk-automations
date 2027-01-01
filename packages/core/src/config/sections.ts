@@ -293,6 +293,9 @@ export function readCapabilities(
             name,
             {
                 enabled,
+                ...(value.enabled === undefined && Object.keys(value).length > 0
+                    ? { lacksEnabled: true as const }
+                    : {}),
                 ...(mode.ok && mode.value !== undefined ? { mode: mode.value } : {}),
                 settings: read?.ok === true ? read.value : stated,
                 ...(labels.length === 0 ? {} : { labels }),

@@ -1,16 +1,14 @@
 /**
  * `configAtHead` — the read behind the pull-request configuration report.
  *
- * Three confirmed endpoints in one answer, and the economy is part of the
- * contract: a pull request that leaves `sdk-automations.yml` alone costs the files
- * list and nothing else. The other subject running through the file is what the
- * arm refuses to guess. A file list it could not walk to the end of, a head
- * commit it could not read, and a 404 the list did not explain are all
- * `unavailable` — "the file is not in there" and "nobody read the rest" are
- * different answers (`design/architecture.md` §2).
+ * A pull request that leaves `sdk-automations.yml` alone costs the files list and
+ * nothing else. One that touches it costs one GraphQL read more: the test merge,
+ * with the file at the merge and at the base it was made on (protocol 6.19).
+ * Where GitHub holds no merge, the pull request's own copy is read instead.
  *
- * Absence is the ONE case the list explains: a pull request whose own file list
- * says `removed` gets the parser's no-file result, never a 404 read as consent.
+ * The arm never guesses. A list it could not walk, a merge it could not read and a
+ * missing file the list did not explain are all `unavailable`
+ * (`design/architecture.md` §2).
  */
 
 import { describe, expect, it } from "vitest";
@@ -21,6 +19,7 @@ import {
     spec,
     type AdmittedCapability,
     type ConfigAtHead,
+    type PermissionGrant,
     type ResolverAnswer,
     type ResolverSource,
 } from "@hiero-hackers/automation-core";
@@ -28,12 +27,15 @@ import {
     CONFIRMED_RESOLVER_READS,
     createResolverSource,
 } from "../../../src/adapter/reads/resolvers.ts";
+import { VERDICT_GAP_MS } from "../../../src/adapter/reads/test-merge.ts";
 import { httpHarness, installationToken, success, type ResponseStep } from "../harness.ts";
 
 const REPOSITORY = { owner: "Hiero-Hackers", repo: "SDK-Automations" } as const;
 const PULL = { kind: "pullRequest", number: 34 } as const;
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
+const BASE = "ba5e".repeat(10);
 const REPO_URL = "https://api.github.com/repos/Hiero-Hackers/SDK-Automations";
+const GRAPHQL_URL = "https://api.github.com/graphql";
 
 /**
  * The declarations a proposed document is judged against.
@@ -51,18 +53,33 @@ const KNOWN: readonly AdmittedCapability[] = [
     },
 ];
 
-function source(steps: readonly ResponseStep[]) {
+/** What the documented workflow grants that these reads need. */
+const GRANTS: readonly PermissionGrant[] = ["contents:read", "pull_requests:read"];
+
+/** A resolver source over scripted responses; `sleep` records each pause and ends it at once. */
+function source(
+    steps: readonly ResponseStep[],
+    grants = GRANTS,
+    sleep: (milliseconds: number) => Promise<void> = () => Promise.resolve(),
+) {
     const harness = httpHarness(steps, {
-        outcomes: [{ ok: true, token: installationToken("resolver-token") }],
+        outcomes: [{ ok: true, token: { ...installationToken("resolver-token"), grants } }],
     });
+    const waits: number[] = [];
     return {
         resolve: createResolverSource({
             http: harness.client,
             repository: REPOSITORY,
             config: NO_CONFIG,
             knownCapabilities: KNOWN,
+            sleep: async (milliseconds) => {
+                waits.push(milliseconds);
+                await sleep(milliseconds);
+            },
         }),
         urls: () => harness.scripted.calls.map((call) => call.url),
+        bodies: () => harness.scripted.calls.map((call) => String(call.init.body)),
+        waits,
     };
 }
 
@@ -86,12 +103,74 @@ const contents = (text: string) =>
         }),
     );
 
+/** The file as the test merge's query answers it at one commit; `null` is a commit without it. */
+const blob = (text: string | null, over: Record<string, unknown> = {}) =>
+    text === null
+        ? null
+        : {
+              object: {
+                  oid: Buffer.from(text).toString("hex").padEnd(40, "0").slice(0, 40),
+                  isTruncated: false,
+                  isBinary: false,
+                  text,
+                  ...over,
+              },
+          };
+
+/** GraphQL's own error for a `file` a commit does not hold, sent beside the data. */
+const notFound = (...path: string[]) => ({ type: "NOT_FOUND", path: [...path, "file"] });
+
+interface Merge {
+    readonly before: string | null;
+    readonly after: string | null;
+    /** The file at the default branch's tip, where that is no longer `before`. */
+    readonly tip?: string | null;
+    readonly baseRefName?: string;
+}
+
 /**
- * A `Response` body is a one-shot stream, so every step is BUILT per test
- * rather than shared: a reused fixture is consumed by whichever test ran first
- * and arrives empty at the next one.
+ * One test-merge answer; `null` is a pull request GitHub holds no merge for. A step is BUILT
+ * per test, since a `Response` body is a stream that reads once.
  */
-const pullRequest = () => success(JSON.stringify({ number: 34, head: { sha: HEAD } }));
+function testMerge(merge: Merge | null, pull: Record<string, unknown> = {}) {
+    const tip = merge?.tip === undefined ? (merge?.before ?? null) : merge.tip;
+    const missing = [
+        ...(tip === null ? [notFound("repository", "defaultBranchRef", "target")] : []),
+        ...(merge !== null && merge.after === null ? [notFound("potentialMergeCommit")] : []),
+        ...(merge !== null && merge.before === null ? [notFound("parents", "nodes", "0")] : []),
+    ];
+    return success(
+        JSON.stringify({
+            data: {
+                rateLimit: { cost: 1 },
+                repository: {
+                    defaultBranchRef: { name: "main", target: { file: blob(tip) } },
+                    pullRequest: {
+                        number: 34,
+                        baseRefName: merge?.baseRefName ?? "main",
+                        headRefOid: HEAD,
+                        mergeable: merge === null ? "CONFLICTING" : "MERGEABLE",
+                        potentialMergeCommit:
+                            merge === null
+                                ? null
+                                : {
+                                      file: blob(merge.after),
+                                      parents: {
+                                          nodes: [{ oid: BASE, file: blob(merge.before) }],
+                                      },
+                                  },
+                        ...pull,
+                    },
+                },
+            },
+            ...(missing.length === 0 ? {} : { errors: missing }),
+        }),
+    );
+}
+
+const BEFORE = `schemaVersion: 2
+mode: dry-run
+`;
 
 const PROPOSED = `schemaVersion: 2
 mode: active
@@ -133,14 +212,13 @@ describe("configAtHead", () => {
                 link: `<${REPO_URL}/pulls/34/files?per_page=100&page=2>; rel="last"`,
             }),
             success(JSON.stringify([fileEntry()])),
-            pullRequest(),
-            contents(PROPOSED),
+            testMerge({ before: BEFORE, after: PROPOSED }),
         ]);
 
         const answer = await ask(resolve);
 
         expect(answer.ok && answer.value.touched).toBe(true);
-        expect(urls()).toHaveLength(4);
+        expect(urls()).toHaveLength(3);
     });
 
     it("walks on through next-only headers, the shape cursor pagination sends", async () => {
@@ -154,14 +232,13 @@ describe("configAtHead", () => {
             success(JSON.stringify([fileEntry()]), {
                 link: `<${REPO_URL}/pulls/34/files?page=2>; rel="prev"`,
             }),
-            pullRequest(),
-            contents(PROPOSED),
+            testMerge({ before: BEFORE, after: PROPOSED }),
         ]);
 
         const answer = await ask(resolve);
 
         expect(answer.ok && answer.value.touched).toBe(true);
-        expect(urls()).toHaveLength(5);
+        expect(urls()).toHaveLength(4);
     });
 
     it("refuses a next-only list that runs past the walk", async () => {
@@ -210,11 +287,18 @@ describe("configAtHead", () => {
         expect(await ask(resolve)).toMatchObject({ ok: false, reason: "unavailable" });
     });
 
-    it("reads the proposed file at the head commit and parses it against the shipped list", async () => {
+    it("carries a refused file-list call through as the resolver's own failure", async () => {
+        const { resolve } = source([new Response("no", { status: 403 })]);
+
+        expect(await ask(resolve)).toMatchObject({ ok: false });
+    });
+});
+
+describe("configAtHead, where GitHub holds a test merge", () => {
+    it("answers the file as merged and the file it was merged onto, in one read more", async () => {
         const { resolve, urls } = source([
             success(JSON.stringify([fileEntry()])),
-            pullRequest(),
-            contents(PROPOSED),
+            testMerge({ before: BEFORE, after: PROPOSED }),
         ]);
 
         const answer = await ask(resolve);
@@ -224,6 +308,13 @@ describe("configAtHead", () => {
             value: {
                 touched: true,
                 result: { ok: true, config: { mode: "active" } },
+                before: {
+                    compared: true,
+                    branch: "main",
+                    commit: BASE.slice(0, 7),
+                    stale: false,
+                    result: { ok: true, config: { mode: "dry-run" } },
+                },
             },
         });
         // The settings resolved against the spec that admitted them.
@@ -232,24 +323,55 @@ describe("configAtHead", () => {
                 ? answer.value.result.config.capabilities["triageQueue"]
                 : null,
         ).toEqual({ enabled: true, settings: { announce: true } });
-        expect(urls()[2]).toBe(`${REPO_URL}/contents/sdk-automations.yml?ref=${HEAD}`);
+        expect(urls()).toEqual([`${REPO_URL}/pulls/34/files?per_page=100&page=1`, GRAPHQL_URL]);
     });
 
-    it("carries a rejection back as the parser's own errors, not as a failure", async () => {
+    it.each([
+        ["the file as merged", { before: BEFORE, after: "mode: loud\n" }, "result"],
+        ["the file it was merged onto", { before: "mode: loud\n", after: PROPOSED }, "before"],
+    ] as const)(
+        "carries a rejection of %s back as the parser's own errors",
+        async (_what, merge, side) => {
+            const { resolve } = source([success(JSON.stringify([fileEntry()])), testMerge(merge)]);
+
+            const rejection = { ok: false, errors: [{ code: "modeInvalid" }] };
+            expect(await ask(resolve)).toMatchObject({
+                ok: true,
+                value:
+                    side === "result" ? { result: rejection } : { before: { result: rejection } },
+            });
+        },
+    );
+
+    it("marks the comparison stale once the default branch holds another file", async () => {
         const { resolve } = source([
             success(JSON.stringify([fileEntry()])),
-            pullRequest(),
-            contents("schemaVersion: 2\ncapabilities:\n  triageQueue:\n    enabled: yes please\n"),
+            testMerge({ before: BEFORE, after: PROPOSED, tip: "mode: observe\n" }),
         ]);
 
-        const answer = await ask(resolve);
+        expect(await ask(resolve)).toMatchObject({ value: { before: { stale: true } } });
+    });
 
-        expect(answer.ok && answer.value.touched && answer.value.result.ok).toBe(false);
-        expect(
-            answer.ok && answer.value.touched && !answer.value.result.ok
-                ? answer.value.result.errors.map((error) => error.code)
-                : [],
-        ).toEqual(["capabilityEnabledNotBoolean"]);
+    it.each([
+        ["a file the pull request adds", "added"],
+        ["a file renamed to the path", "renamed"],
+    ])("reads %s against the parser's no-file result", async (_what, status) => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry({ status })])),
+            testMerge({ before: null, after: PROPOSED }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: {
+                result: { ok: true, config: { mode: "active" } },
+                before: {
+                    compared: true,
+                    stale: false,
+                    result: { ok: true, config: { revision: ABSENT_CONFIG_REVISION } },
+                },
+            },
+        });
     });
 
     it.each([
@@ -262,45 +384,113 @@ describe("configAtHead", () => {
                 previous_filename: "sdk-automations.yml",
             },
         ],
-    ])("reads %s as the parser's no-file result, and reads no file", async (_what, entry) => {
-        const { resolve, urls } = source([success(JSON.stringify([entry]))]);
+    ])("reads %s as the parser's no-file result against the file before", async (_what, entry) => {
+        const { resolve, urls } = source([
+            success(JSON.stringify([entry])),
+            testMerge({ before: BEFORE, after: null }),
+        ]);
 
-        expect(await ask(resolve)).toEqual({
+        expect(await ask(resolve)).toMatchObject({
             ok: true,
             value: {
                 touched: true,
                 revision: ABSENT_CONFIG_REVISION,
                 result: { ok: true, config: { ...NO_CONFIG, revision: ABSENT_CONFIG_REVISION } },
+                before: { compared: true, result: { ok: true, config: { mode: "dry-run" } } },
             },
         });
-        expect(urls()).toHaveLength(1);
-    });
-
-    it.each([
-        [
-            "an answer about a different pull request",
-            JSON.stringify({ number: 9, head: { sha: HEAD } }),
-        ],
-        ["a body that is not an object", "[]"],
-        ["no head commit at all", JSON.stringify({ number: 34 })],
-        ["a head sha that is not one", JSON.stringify({ number: 34, head: { sha: "../../etc" } })],
-    ])("refuses %s", async (_what, body) => {
-        const { resolve, urls } = source([success(JSON.stringify([fileEntry()])), success(body)]);
-
-        expect(await ask(resolve)).toMatchObject({ ok: false, reason: "unavailable" });
         expect(urls()).toHaveLength(2);
     });
 
-    it("carries a refused file-list call through as the resolver's own failure", async () => {
-        const { resolve } = source([new Response("no", { status: 403 })]);
+    it("says so, and compares nothing, for a pull request into another branch", async () => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry()])),
+            testMerge({ before: BEFORE, after: PROPOSED, baseRefName: "release/1.x" }),
+        ]);
 
-        expect(await ask(resolve)).toMatchObject({ ok: false });
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: {
+                result: { ok: true, config: { mode: "active" } },
+                before: { compared: false, why: "notDefaultBranch", branch: "release/1.x" },
+            },
+        });
+    });
+
+    /** Absence is the one answer the file list must explain (D51, D122). */
+    it.each([
+        ["a file the list says is there, missing from the merge", "modified", BEFORE, null],
+        ["a file the list says was there, missing before", "modified", null, PROPOSED],
+        ["a file the list says was removed, still in the merge", "removed", BEFORE, PROPOSED],
+    ])("refuses %s", async (_what, status, before, after) => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry({ status })])),
+            testMerge({ before, after }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: false,
+            reason: "unavailable",
+            detail: expect.stringContaining("disagree"),
+        });
+    });
+});
+
+describe("configAtHead, where GitHub holds no test merge", () => {
+    it.each([
+        ["a conflict", "CONFLICTING", "conflicting"],
+        ["a merge GitHub calls clean and does not hold", "MERGEABLE", "mergeUnknown"],
+    ])(
+        "reads the pull request's own copy at its head commit for %s, and says which",
+        async (_what, mergeable, why) => {
+            const { resolve, urls, waits } = source([
+                success(JSON.stringify([fileEntry()])),
+                testMerge(null, { mergeable }),
+                contents(PROPOSED),
+            ]);
+
+            expect(await ask(resolve)).toMatchObject({
+                ok: true,
+                value: {
+                    touched: true,
+                    result: { ok: true, config: { mode: "active" } },
+                    before: { compared: false, why },
+                },
+            });
+            expect(urls()[2]).toBe(`${REPO_URL}/contents/sdk-automations.yml?ref=${HEAD}`);
+            expect(waits).toEqual([]);
+        },
+    );
+
+    it("names the other branch first, where the pull request also targets one", async () => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry()])),
+            testMerge(null, { baseRefName: "release/1.x" }),
+            contents(PROPOSED),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            value: { before: { compared: false, why: "notDefaultBranch", branch: "release/1.x" } },
+        });
+    });
+
+    it("reads a deletion as the parser's no-file result, and reads no file", async () => {
+        const { resolve, urls } = source([
+            success(JSON.stringify([fileEntry({ status: "removed" })])),
+            testMerge(null),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { revision: ABSENT_CONFIG_REVISION, before: { compared: false } },
+        });
+        expect(urls()).toHaveLength(2);
     });
 
     it("refuses a file the list said was there and the contents read could not give", async () => {
         const { resolve } = source([
             success(JSON.stringify([fileEntry()])),
-            pullRequest(),
+            testMerge(null),
             new Response("{}", { status: 404 }),
         ]);
 
@@ -308,14 +498,203 @@ describe("configAtHead", () => {
     });
 
     it.each([
-        ["a shape that is not GitHub's", success("{}")],
+        ["a shape that is not GitHub's", () => success("{}")],
         [
             "content it will not serve inline",
-            success(JSON.stringify({ sha: "a".repeat(40), type: "file", encoding: "none" })),
+            () => success(JSON.stringify({ sha: "a".repeat(40), type: "file", encoding: "none" })),
         ],
     ])("refuses %s", async (_what, step) => {
-        const { resolve } = source([success(JSON.stringify([fileEntry()])), pullRequest(), step]);
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry()])),
+            testMerge(null),
+            step(),
+        ]);
 
         expect(await ask(resolve)).toMatchObject({ ok: false, reason: "unavailable" });
+    });
+});
+
+/** GitHub judges a merge when first asked, so the first answer after a push is `UNKNOWN` (protocol 6.19). */
+describe("configAtHead, where GitHub has not judged the merge yet", () => {
+    const listed = () => success(JSON.stringify([fileEntry()]));
+    const unjudged = () => testMerge(null, { mergeable: "UNKNOWN" });
+
+    it("asks once more after the gap, and compares with the merge GitHub then holds", async () => {
+        const { resolve, urls, waits } = source([
+            listed(),
+            unjudged(),
+            testMerge({ before: BEFORE, after: PROPOSED }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: true, commit: BASE.slice(0, 7) } },
+        });
+        expect(waits).toEqual([VERDICT_GAP_MS]);
+        expect(urls().slice(1)).toEqual([GRAPHQL_URL, GRAPHQL_URL]);
+    });
+
+    it("says it is a conflict where the second answer says so", async () => {
+        const { resolve, urls } = source([
+            listed(),
+            unjudged(),
+            testMerge(null),
+            contents(PROPOSED),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: false, why: "conflicting" } },
+        });
+        expect(urls()).toHaveLength(4);
+    });
+
+    it("asks no third time: a verdict still unknown is said to be unknown", async () => {
+        const { resolve, urls, waits } = source([
+            listed(),
+            unjudged(),
+            unjudged(),
+            contents(PROPOSED),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: {
+                result: { ok: true, config: { mode: "active" } },
+                before: { compared: false, why: "mergeUnknown" },
+            },
+        });
+        expect(waits).toEqual([VERDICT_GAP_MS]);
+        expect(urls()).toHaveLength(4);
+    });
+
+    it("does not wait where GitHub holds a merge it has not re-judged", async () => {
+        const merge = testMerge({ before: BEFORE, after: PROPOSED }, { mergeable: "UNKNOWN" });
+        const { resolve, urls, waits } = source([listed(), merge]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: true } },
+        });
+        expect(waits).toEqual([]);
+        expect(urls()).toHaveLength(2);
+    });
+
+    it("keeps the first answer where the pause itself fails", async () => {
+        const { resolve, urls } = source([listed(), unjudged(), contents(PROPOSED)], GRANTS, () =>
+            Promise.reject(new Error("no timer")),
+        );
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: false, why: "mergeUnknown" } },
+        });
+        expect(urls()).toHaveLength(3);
+    });
+
+    it("refuses where the second ask is refused, and reads no file", async () => {
+        const denied = success(
+            JSON.stringify({ errors: [{ type: "FORBIDDEN", path: ["repository"] }] }),
+        );
+        const { resolve, urls } = source([listed(), unjudged(), denied]);
+
+        expect(await ask(resolve)).toMatchObject({ ok: false });
+        expect(urls()).toHaveLength(3);
+    });
+});
+
+describe("the test-merge read", () => {
+    const refused = async (step: ResponseStep) => {
+        const { resolve, urls } = source([success(JSON.stringify([fileEntry()])), step]);
+        return { answer: await ask(resolve), calls: urls().length };
+    };
+
+    it("never leaves the process without both read grants", async () => {
+        for (const grants of [["contents:read"], ["pull_requests:read"]] as const) {
+            const { resolve, urls } = source(
+                [success(JSON.stringify([fileEntry()])), testMerge(null)],
+                grants,
+            );
+
+            expect(await ask(resolve)).toMatchObject({ ok: false, reason: "noPermission" });
+            expect(urls()).not.toContain(GRAPHQL_URL);
+        }
+    });
+
+    it("asks for one pull request and one path, by variables", async () => {
+        const harness = source([
+            success(JSON.stringify([fileEntry()])),
+            testMerge({ before: BEFORE, after: PROPOSED }),
+        ]);
+        await ask(harness.resolve);
+
+        expect(JSON.parse(harness.bodies()[1] ?? "{}")).toMatchObject({
+            operationName: "TestMerge",
+            variables: {
+                owner: "Hiero-Hackers",
+                repo: "SDK-Automations",
+                number: 34,
+                path: "sdk-automations.yml",
+            },
+        });
+    });
+
+    it.each([
+        ["a body that is not an object", () => success("[]")],
+        ["an answer about a different pull request", () => testMerge(null, { number: 9 })],
+        ["a head commit that is not one", () => testMerge(null, { headRefOid: "../../etc" })],
+        ["no base branch", () => testMerge(null, { baseRefName: null })],
+        ["errors that are not a list", () => success(JSON.stringify({ data: {}, errors: "no" }))],
+        [
+            "a verdict that is not one of GitHub's three",
+            () => testMerge(null, { mergeable: "MAYBE" }),
+        ],
+        ["no verdict at all", () => testMerge(null, { mergeable: null })],
+        [
+            "a merge with no parent",
+            () => testMerge(null, { potentialMergeCommit: { file: null, parents: { nodes: [] } } }),
+        ],
+    ])("refuses %s", async (_what, step) => {
+        expect(await refused(step())).toMatchObject({
+            answer: { ok: false, reason: "unavailable" },
+            calls: 2,
+        });
+    });
+
+    it.each([
+        ["text GitHub cut short", { isTruncated: true }],
+        ["a binary file", { isBinary: true, text: null }],
+    ])("refuses %s, and says the file is not readable", async (_what, over) => {
+        const step = testMerge(null, {
+            potentialMergeCommit: {
+                file: blob(PROPOSED, over),
+                parents: { nodes: [{ oid: BASE, file: blob(BEFORE) }] },
+            },
+        });
+
+        expect((await refused(step)).answer).toMatchObject({
+            ok: false,
+            reason: "unavailable",
+            detail: expect.stringContaining("not text GitHub sends whole"),
+        });
+    });
+
+    it.each([
+        [
+            "an error that is not a missing file",
+            { type: "INTERNAL", path: ["repository"] },
+            "unavailable",
+        ],
+        [
+            "a missing pull request",
+            { type: "NOT_FOUND", path: ["repository", "pullRequest"] },
+            "unavailable",
+        ],
+        ["a denied query", { type: "FORBIDDEN", path: ["repository"] }, "noPermission"],
+        ["a spent limit", { type: "RATE_LIMITED" }, "rateLimited"],
+    ])("reads %s as no answer, whatever data came beside it", async (_what, error, reason) => {
+        const step = success(JSON.stringify({ data: { repository: null }, errors: [error] }));
+
+        expect((await refused(step)).answer).toMatchObject({ ok: false, reason });
     });
 });

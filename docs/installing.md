@@ -71,6 +71,15 @@ once you have read the dry-run records ([Troubleshooting](troubleshooting.md#rea
 `arm-writes` covers the whole file; hold one capability back with its own
 [`mode`](configuration.md#capabilitiesnamemode).
 
+To arm one capability at a time, let the configuration report write first:
+
+1. Unarmed, with the file at `dry-run`: read the dry-run records.
+2. Set `arm-writes: "true"` and the file's `mode: active`, with `mode: dry-run` on every block but
+   `configReport` ([`examples/report-first.yml`](examples/report-first.yml)). Only the report
+   writes.
+3. Promote one capability per pull request by deleting its `mode: dry-run`. The report on that pull
+   request lists what starts, a close or a release first.
+
 ## The sweep's place in a long list
 
 In a large repository one run can stop before the end of its list. The example carries where it

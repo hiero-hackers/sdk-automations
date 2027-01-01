@@ -204,10 +204,34 @@ export interface ContributionCounts {
     readonly reviewed: number;
 }
 
-/** What a pull request does to `sdk-automations.yml`: the PARSED result, never the text. */
+/** The file a pull request's test merge was made on, parsed, or why there is none to compare (D283). */
+export type ConfigBefore =
+    /** GitHub judged the merge a conflict, so it holds no test merge. */
+    | { readonly compared: false; readonly why: "conflicting" }
+    /** GitHub has not judged the merge yet: the seconds after a push to either branch. */
+    | { readonly compared: false; readonly why: "mergeUnknown" }
+    /** The pull request targets `branch`, and the file is read on the default branch. */
+    | { readonly compared: false; readonly why: "notDefaultBranch"; readonly branch: string }
+    | {
+          readonly compared: true;
+          /** The default branch, and the commit of it the test merge was made on. */
+          readonly branch: string;
+          readonly commit: string;
+          /** The default branch has since moved to a different file from the one compared. */
+          readonly stale: boolean;
+          readonly result: ConfigResult;
+      };
+
+/** What a pull request does to `sdk-automations.yml`: the PARSED results, never the text. */
 export type ConfigAtHead =
     | { readonly touched: false }
-    | { readonly touched: true; readonly revision: string; readonly result: ConfigResult };
+    | {
+          readonly touched: true;
+          readonly revision: string;
+          /** The file as merged where `before` compares, else the pull request's own copy. */
+          readonly result: ConfigResult;
+          readonly before: ConfigBefore;
+      };
 
 /** Every resolver's question and answer shape; the catalogue table is generated from it. */
 export interface ResolverCatalogue extends Record<ResolverName, unknown> {

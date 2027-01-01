@@ -16,7 +16,7 @@ import {
 } from "../../src/config/index.ts";
 // Not via the barrel: `lineOfPath` is the rule `line` is resolved by, and the
 // only caller that matters is `parseConfigDocument` in the same file.
-import { lineOfPath } from "../../src/config/document.ts";
+import { lineOfPath, MAX_CONFIG_CHARS } from "../../src/config/document.ts";
 import {
     DOCUMENT_ADMISSIONS,
     DOCUMENT_REJECTIONS,
@@ -376,5 +376,33 @@ describe("no document, however hostile, escapes as an exception", () => {
         expect(result.ok).toBe(false);
         if (result.ok) return;
         expect(result.errors.map((e) => e.code)).toEqual(["unknownKey"]);
+    });
+
+    /** One key under a comment as long as asked: the limit is on length, whatever the text holds (D284). */
+    const padded = (length: number): string => {
+        const key = "mode: active\n# ";
+        return `${key}${"-".repeat(length - key.length - 1)}\n`;
+    };
+
+    it("a file one character over the limit is refused without being read", () => {
+        const text = padded(MAX_CONFIG_CHARS + 1);
+        const result = parse(text);
+
+        expect(text).toHaveLength(MAX_CONFIG_CHARS + 1);
+        expect(result.ok ? [] : result.errors).toEqual([
+            {
+                code: "documentUnparseable",
+                message: expect.stringContaining(String(MAX_CONFIG_CHARS + 1)),
+                path: null,
+            },
+        ]);
+    });
+
+    it("a file at the limit is read", () => {
+        const text = padded(MAX_CONFIG_CHARS);
+        const result = parse(text);
+
+        expect(text).toHaveLength(MAX_CONFIG_CHARS);
+        expect(result.ok ? result.config.mode : result.errors).toBe("active");
     });
 });

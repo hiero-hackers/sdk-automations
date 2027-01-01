@@ -57,6 +57,8 @@ export const RESERVED_BLOCK_KEYS = {
 /** One capability's block. `settings` is spec-resolved (§3); no document writes that key. */
 export interface CapabilityConfig {
     readonly enabled: boolean;
+    /** The block holds keys and no `enabled`: off, and a report says why (D285). */
+    readonly lacksEnabled?: true;
     /** The mode the block STATED, never above the file's; absent inherits it (`effectiveMode`). */
     readonly mode?: CapabilityMode;
     readonly settings: Readonly<Record<string, unknown>>;
