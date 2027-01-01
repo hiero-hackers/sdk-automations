@@ -242,7 +242,7 @@ function writeReply(
     route: string,
     text: string,
     id: () => number,
-): { status: number; body: unknown } {
+): { status: number; body: unknown } | undefined {
     const sent = jsonRecord(text);
     const now = UPDATED;
     if (method === "POST" && /^\/issues\/\d+\/comments$/.test(route)) {
@@ -269,7 +269,7 @@ function writeReply(
     if (method === "POST" && route === "/labels") {
         return { status: 201, body: { id: id(), name: sent["name"] } };
     }
-    if (method === "DELETE" && /^\/issues\/\d+\/labels\//.test(route)) {
+    if (method === "DELETE" && /^\/issues\/\d+\/labels\/[^/]+$/.test(route)) {
         return { status: 200, body: [] };
     }
     if (method === "POST" && /^\/issues\/\d+\/assignees$/.test(route)) {
@@ -282,8 +282,13 @@ function writeReply(
     if (method === "PATCH" && /^\/pulls\/\d+$/.test(route)) {
         return { status: 200, body: { state: sent["state"] ?? "closed" } };
     }
-    if (/^\/issues\/\d+\/lock$/.test(route)) return { status: 204, body: null };
-    return { status: 200, body: {} };
+    if (method === "PATCH" && /^\/issues\/\d+$/.test(route)) {
+        return { status: 200, body: { body: sent["body"] } };
+    }
+    if ((method === "PUT" || method === "DELETE") && /^\/issues\/\d+\/lock$/.test(route)) {
+        return { status: 204, body: null };
+    }
+    return undefined;
 }
 
 /** One page of a world's list as GitHub pages it: `per_page` entries and a Link to the last. */
@@ -376,8 +381,13 @@ export function githubScript(script: GitHubScript) {
                 body: JSON.stringify(page.body),
             };
         }
+        const notFound = (message: string): GitHubReply => {
+            calls.push({ method: request.method, path, status: 404, pool, window });
+            return { status: 404, headers: limits(), body: JSON.stringify({ message }) };
+        };
         if (writing) {
             const written = writeReply(request.method, route, request.body, () => (ids += 1));
+            if (written === undefined) return notFound("no route");
             calls.push({ method: request.method, path, status: written.status, pool, window });
             return {
                 status: written.status,
@@ -393,14 +403,7 @@ export function githubScript(script: GitHubScript) {
             route === `/contents/${configFileOf(script)}` && script.noConfig?.() !== true;
         const closedList =
             route === "/issues" && new URLSearchParams(request.query).get("state") === "closed";
-        if (named && !config) {
-            calls.push({ method: request.method, path, status: 404, pool, window });
-            return {
-                status: 404,
-                headers: limits(),
-                body: JSON.stringify({ message: "Not Found" }),
-            };
-        }
+        if (named && !config) return notFound("Not Found");
         const merging =
             route === "/graphql" && request.body.includes('"operationName":"TestMerge"');
         const body = merging
@@ -415,13 +418,14 @@ export function githubScript(script: GitHubScript) {
               : closedList
                 ? CLOSED
                 : (ROUTES[route] ?? (/^\/issues\/\d+\/timeline$/.test(route) ? [] : undefined));
+        if (body === undefined) return notFound("no route");
         const etag = `"${config ? createHash("sha1").update(text).digest("hex") : "unchanged"}"`;
         const status = request.ifNoneMatch === etag ? 304 : 200;
         calls.push({ method: request.method, path, status, pool, window });
         return {
-            status: body === undefined ? 404 : status,
+            status,
             headers: limits(pool === "core" ? etag : undefined),
-            body: status === 304 ? null : JSON.stringify(body ?? { message: "no route" }),
+            body: status === 304 ? null : JSON.stringify(body),
         };
     };
     return { calls, answer };

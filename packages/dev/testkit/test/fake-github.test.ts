@@ -61,13 +61,24 @@ describe("the fake GitHub answers reads", () => {
         const graphql = await fetch(`${github.origin}/graphql`, { method: "POST", body: "{}" });
         expect(graphql.headers.get("x-ratelimit-resource")).toBe("graphql");
         expect(graphql.headers.get("etag")).toBeNull();
-        const missing = await fetch(`${github.origin}/repos/o/r/nothing`);
+        const missing = await fetch(`${github.origin}/repos/o/r/nothing`, {
+            headers: { "if-none-match": '"unchanged"' },
+        });
         expect(missing.status).toBe(404);
+        expect(await missing.json()).toEqual({ message: "no route" });
+        expect(github.calls.at(-1)?.status).toBe(404);
         expect(github.calls.map(({ pool }) => pool)).toEqual(["graphql", "core"]);
     });
 });
 
 describe("the fake GitHub answers writes", () => {
+    it.each(["/nothing", "/issues/12/lock"])("rejects an unsupported POST to %s", async (path) => {
+        const github = await started();
+        const response = await fetch(`${github.origin}/repos/o/r${path}`, { method: "POST" });
+        expect(response.status).toBe(404);
+        expect(github.calls[0]?.status).toBe(404);
+    });
+
     it("answers a comment with an id and the body sent", async () => {
         const github = await started();
         const response = await fetch(`${github.origin}/repos/o/r/issues/12/comments`, {
