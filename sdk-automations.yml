@@ -25,6 +25,12 @@ capabilities:
     autoAssign:
       enabled: true
       maxOpen: 1
+      newcomerWelcome:
+        enabled: true
+        resources:
+          - "[Hammock setup and contribution guide](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md)"
+          - "[How to submit a pull request](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/contributor-workflow.md#5-submitting-a-pull-request)"
+          - "[Ask for help on Discord](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/discord.md)"
     unassign:
       enabled: true
   inactivity:
