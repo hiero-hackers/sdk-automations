@@ -191,8 +191,8 @@ describe("restoring on every exit", () => {
     it("fails a protocol whose change could not be read back as undone, naming it", async () => {
         const fake = new FakeSandbox();
         fake.stuck = ["close issue #7: it reads back open"];
-        const [outcome] = await execute(
-            [protocol("9.2", () => Promise.resolve(), fake)],
+        const [outcome, next] = await execute(
+            ["9.2", "9.4"].map((id) => protocol(id, () => Promise.resolve(), fake)),
             controlsOver(fake),
             contexts,
             () => false,
@@ -201,6 +201,8 @@ describe("restoring on every exit", () => {
         expect(outcome?.notes).toContain(
             "NOT RESTORED, do by hand: close issue #7: it reads back open",
         );
+        expect(next?.result).toBe("skipped");
+        expect(fake.restores).toBe(1);
     });
 
     it("restores when the restore itself throws, and when a signal arrives between protocols", async () => {

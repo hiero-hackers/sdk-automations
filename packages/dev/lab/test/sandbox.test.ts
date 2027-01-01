@@ -136,9 +136,11 @@ describe("the sandbox's variable read-back", () => {
 
 /** One sandbox whose variables read as written, answered as GitHub answers and as `accept` allows. */
 function variableStore() {
+    const refused = new Set<string>();
     const held = new Map<string, string>();
     const reply = (method: string, path: string, body?: { name: string; value: string }) => {
         const name = body?.name ?? path.split("/").at(-1) ?? "";
+        if (refused.has(name)) throw new Error("write failed");
         const exists = held.has(name);
         if (method === "GET") return exists ? answer(200, { value: held.get(name) }) : answer(404);
         if (method === "POST" && !path.endsWith("/actions/variables")) return answer(404);
@@ -153,10 +155,36 @@ function variableStore() {
         if (!(options?.accept ?? [200]).includes(answered.status)) throw new Error("not accepted");
         return answered;
     };
-    return { sandbox: createSandbox(call, "me", "sandbox"), held };
+    return { sandbox: createSandbox(call, "me", "sandbox"), held, refused };
 }
 
 describe("the sandbox's variable writes", () => {
+    it("defers the engine and fixtures until disarming reads back", async () => {
+        const { sandbox, held, refused } = variableStore();
+        await sandbox.setVariable(REF_VARIABLE, "candidate");
+        await sandbox.setVariable(ARM_VARIABLE, "true");
+        sandbox.adoptIssue(7);
+        refused.add(ARM_VARIABLE);
+
+        expect(await sandbox.restore()).toEqual([
+            "restore the repository variables: write failed",
+            "confirm ARM_WRITES=false before cleaning up fixtures",
+        ]);
+        expect(held.get(REF_VARIABLE)).toBe("candidate");
+    });
+
+    it("leaves a replacement label with the same name alone", async () => {
+        const call = vi
+            .fn<Call>()
+            .mockResolvedValueOnce(answer(200, []))
+            .mockResolvedValueOnce(answer(201, { id: 1 }))
+            .mockResolvedValueOnce(answer(200, { id: 2 }));
+        const sandbox = createSandbox(call, "me", "sandbox");
+        await sandbox.ensureLabel("trial");
+        expect((await sandbox.restore()).join(" ")).toContain("cannot verify");
+        expect(call.mock.calls.map(([method]) => method)).toEqual(["GET", "POST", "GET"]);
+    });
+
     it("creates a variable the sandbox lacks", async () => {
         const { sandbox, held } = variableStore();
 
