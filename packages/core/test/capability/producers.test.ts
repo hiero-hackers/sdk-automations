@@ -25,8 +25,10 @@ import {
     producerReads,
     producersReading,
     producesKind,
+    resolverAsked,
     spec,
     WEBHOOK_PRODUCERS,
+    type AskingCapability,
     type DeclaredTrigger,
     type DeclaringCapability,
     type ProducedFacts,
@@ -159,6 +161,38 @@ describe("the groups a repository's enabled set needs", () => {
     it("takes nothing from a capability that makes no record of this kind", () => {
         expect(groupsNeeded(enabling("prOnly"), SHIPPED, "issue")).toEqual([]);
         expect(groupsNeeded(enabling("prOnly"), SHIPPED, "pullRequest")).toEqual(["assignees"]);
+    });
+});
+
+describe("whether a repository's enabled set asks a resolver", () => {
+    const ON_PULL_REQUEST: DeclaredTrigger = { kind: "event", event: "pull_request" };
+    const asking = (
+        name: string,
+        resolvers: readonly string[],
+        triggers: readonly DeclaredTrigger[],
+    ): AskingCapability => ({ declaration: { name, triggers, resolvers } });
+    // The first is swept and also answers an event, as the dashboard is.
+    const ASKERS = [
+        asking("reviews", ["isAutomationActor", "mergeability"], [ON_PULL_REQUEST, ...HOURLY]),
+        asking("stale", ["isAutomationActor"], HOURLY),
+        asking("onComment", ["mergeability"], [ON_PULL_REQUEST]),
+    ];
+
+    it("is yes when an enabled schedule capability declares it", () => {
+        expect(resolverAsked(enabling("reviews", "stale"), ASKERS, "mergeability")).toBe(true);
+    });
+
+    it("is no when the capability that declares it is not enabled", () => {
+        expect(resolverAsked(enabling("stale"), ASKERS, "mergeability")).toBe(false);
+        expect(resolverAsked(NO_CONFIG, ASKERS, "mergeability")).toBe(false);
+    });
+
+    it("is no when the capability that declares it has no schedule trigger", () => {
+        expect(resolverAsked(enabling("onComment"), ASKERS, "mergeability")).toBe(false);
+    });
+
+    it("is no for a resolver the enabled capability does not declare", () => {
+        expect(resolverAsked(enabling("reviews"), ASKERS, "linkedIssues")).toBe(false);
     });
 });
 

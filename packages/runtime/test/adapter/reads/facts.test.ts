@@ -35,8 +35,10 @@ import {
     SWEEP_READS,
     type ClosedIssues,
     type FactsReader,
+    type FactsReaderOptions,
     type OpenItem,
 } from "../../../src/adapter/reads/facts.ts";
+import { VERDICT_GAP_MS } from "../../../src/adapter/reads/test-merge.ts";
 import {
     httpHarness,
     failure,
@@ -132,19 +134,23 @@ const CLOSES_12 = {
 };
 
 /** That answer in whichever shape the query asked for — aliased, or one pull request. */
-const linkAnswer: ResponseStep = (_url, init) =>
-    success(
-        JSON.stringify({
-            data: {
-                repository: String(init.body).includes('"LinkedIssuesBatch"')
-                    ? { p0: { number: 34, closingIssuesReferences: CLOSES_12 } }
-                    : {
-                          nameWithOwner: `${TEST_REPOSITORY.owner}/${TEST_REPOSITORY.repo}`,
-                          pullRequest: { number: 34, closingIssuesReferences: CLOSES_12 },
-                      },
-            },
-        }),
-    );
+const linkAnswerJudged =
+    (mergeable: string): ResponseStep =>
+    (_url, init) =>
+        success(
+            JSON.stringify({
+                data: {
+                    repository: String(init.body).includes('"LinkedIssuesBatch"')
+                        ? { p0: { number: 34, mergeable, closingIssuesReferences: CLOSES_12 } }
+                        : {
+                              nameWithOwner: `${TEST_REPOSITORY.owner}/${TEST_REPOSITORY.repo}`,
+                              pullRequest: { number: 34, closingIssuesReferences: CLOSES_12 },
+                          },
+                },
+            }),
+        );
+
+const linkAnswer = linkAnswerJudged("MERGEABLE");
 
 /** The whole happy repository: one issue, one pull request that closes it. */
 function wholeRepository(): Readonly<Record<string, ResponseStep>> {
@@ -215,6 +221,7 @@ function readerOver(
     routes: Readonly<Record<string, ResponseStep>>,
     config = configWith(),
     groups: NeededGroups = EVERY_GROUP,
+    merges: Pick<FactsReaderOptions, "mergesAsked" | "sleep"> = {},
 ): Harness {
     const http = httpHarness([routed(routes)], { outcomes: SWEEP_GRANTS });
     return {
@@ -224,6 +231,7 @@ function readerOver(
             config,
             clock: () => NOW,
             groups,
+            ...merges,
         }),
         urls: () => http.scripted.calls.map((call) => call.url),
         operations: () =>
@@ -653,6 +661,110 @@ describe("the links group", () => {
         await reader.issueFacts(items[0]!, []);
 
         expect(urls().filter((url) => url.includes("/issues/12/timeline"))).toHaveLength(1);
+    });
+});
+
+describe("the merges the batch has GitHub judge before the walk (D286)", () => {
+    /** Nothing enabled needs links: what a repository running the dashboard alone asks for. */
+    const NO_LINKS: NeededGroups = { issue: [], pullRequest: ["readiness"] };
+
+    /** A reader whose waits are recorded, over a batch that answers `mergeable`. */
+    function judging(mergeable: string, groups: NeededGroups, mergesAsked: boolean) {
+        const waits: number[] = [];
+        const harness = readerOver(
+            { ...wholeRepository(), "/graphql": linkAnswerJudged(mergeable) },
+            configWith(),
+            groups,
+            {
+                mergesAsked,
+                sleep: (milliseconds) => {
+                    waits.push(milliseconds);
+                    return Promise.resolve();
+                },
+            },
+        );
+        return { ...harness, waits };
+    }
+
+    it("sends the batch for the merges alone, keeps no link from it, and waits once", async () => {
+        const { reader, operations, waits } = judging("UNKNOWN", NO_LINKS, true);
+
+        const answered = await reader.linksFor([34]);
+
+        expect(operations()).toEqual(["LinkedIssuesBatch"]);
+        expect(answered.get(34)).toBe(UNREAD);
+        expect(waits).toEqual([VERDICT_GAP_MS]);
+    });
+
+    it("does not wait when GitHub had judged every merge", async () => {
+        const { reader, operations, waits } = judging("MERGEABLE", NO_LINKS, true);
+
+        await reader.linksFor([34]);
+
+        expect(operations()).toEqual(["LinkedIssuesBatch"]);
+        expect(waits).toEqual([]);
+    });
+
+    it("answers the links and waits, in the one POST, where both are wanted", async () => {
+        const { reader, operations, waits } = judging("UNKNOWN", EVERY_GROUP, true);
+
+        const answered = await reader.linksFor([34]);
+
+        expect(operations()).toEqual(["LinkedIssuesBatch"]);
+        expect(answered.get(34)).toEqual([{ kind: "issue", number: 12 }]);
+        expect(waits).toEqual([VERDICT_GAP_MS]);
+    });
+
+    it("does not wait for a merge no enabled capability asks about", async () => {
+        const { reader, waits } = judging("UNKNOWN", EVERY_GROUP, false);
+
+        const answered = await reader.linksFor([34]);
+
+        expect(answered.get(34)).toEqual([{ kind: "issue", number: 12 }]);
+        expect(waits).toEqual([]);
+    });
+
+    it("sends nothing when there is no pull request to ask about", async () => {
+        const { reader, urls, waits } = judging("UNKNOWN", NO_LINKS, true);
+
+        await reader.linksFor([]);
+
+        expect(urls()).toEqual([]);
+        expect(waits).toEqual([]);
+    });
+
+    it("does not wait on a batch GitHub refused", async () => {
+        const waits: number[] = [];
+        const { reader } = readerOver(
+            { ...wholeRepository(), "/graphql": refuses(502) },
+            configWith(),
+            NO_LINKS,
+            {
+                mergesAsked: true,
+                sleep: (milliseconds) => {
+                    waits.push(milliseconds);
+                    return Promise.resolve();
+                },
+            },
+        );
+
+        const answered = await reader.linksFor([34]);
+
+        expect(answered.get(34)).toBe(UNREAD);
+        expect(waits).toEqual([]);
+    });
+
+    it("goes on with the links when the wait itself breaks", async () => {
+        const { reader } = readerOver(
+            { ...wholeRepository(), "/graphql": linkAnswerJudged("UNKNOWN") },
+            configWith(),
+            EVERY_GROUP,
+            { mergesAsked: true, sleep: () => Promise.reject(new Error("no timer")) },
+        );
+
+        const answered = await reader.linksFor([34]);
+
+        expect(answered.get(34)).toEqual([{ kind: "issue", number: 12 }]);
     });
 });
 

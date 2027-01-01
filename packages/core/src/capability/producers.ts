@@ -10,6 +10,7 @@ import {
     type FactGroup,
     type FactKind,
     type Facts,
+    type ResolverName,
     type Unread,
 } from "../catalogue.ts";
 import type { RepositoryConfig } from "../config/schema.ts";
@@ -114,6 +115,29 @@ export function groupsNeeded(
     // `PRODUCERS`, not `ROWS`: the sweep's row makes both kinds, so there is no null arm.
 
     return PRODUCERS.sweep[kind].filter((group) => needed.has(group));
+}
+
+/** A capability as the question below reads it; `EngineCapability` is one, unimported (D91). */
+export interface AskingCapability {
+    readonly declaration: {
+        readonly name: string;
+        readonly triggers: readonly { readonly kind: string }[];
+        readonly resolvers: readonly string[];
+    };
+}
+
+/** Does an enabled schedule capability of this repository ask `resolver`? */
+export function resolverAsked(
+    config: RepositoryConfig,
+    capabilities: readonly AskingCapability[],
+    resolver: ResolverName,
+): boolean {
+    return capabilities.some(
+        ({ declaration }) =>
+            config.capabilities[declaration.name]?.enabled === true &&
+            declaration.triggers.some((trigger) => trigger.kind === "schedule") &&
+            declaration.resolvers.includes(resolver),
+    );
 }
 
 /** One record with the named groups read, every other group `Unread`. */

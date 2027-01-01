@@ -28,6 +28,7 @@ import {
 } from "@hiero-hackers/automation-core";
 import type { Allowance } from "../client/allowance.ts";
 import type { GitHubHttpClient } from "../client/contract.ts";
+import { wait } from "../client/http.ts";
 import { GROUP_READS, SWEEP_GROUPS, type GroupScope } from "./groups/index.ts";
 import {
     isConfirmed,
@@ -45,6 +46,7 @@ import {
     type ReadContext,
 } from "./items.ts";
 import { readLinkedIssuesBatch } from "./links.ts";
+import { VERDICT_GAP_MS } from "./test-merge.ts";
 
 export { GROUP_READS } from "./groups/index.ts";
 export {
@@ -77,6 +79,10 @@ export interface FactsReaderOptions {
     readonly clock: () => Date;
     /** What an enabled capability needs, per kind; every other group is `UNREAD` (D195). */
     readonly groups: NeededGroups;
+    /** An enabled capability asks whether a pull request merges, so the batch asks GitHub first. */
+    readonly mergesAsked?: boolean;
+    /** How the reader waits for GitHub to judge a merge; the client's own wait when unset. */
+    readonly sleep?: (milliseconds: number) => Promise<void>;
 }
 
 /** The seam the sweep driver reads through — architecture.md §3. Both builders take what only the DRIVER holds. */
@@ -129,6 +135,15 @@ export function createFactsReader(options: FactsReaderOptions): FactsReader {
     const clocks = new Map<number, Promise<Read<readonly AssigneeClock[]>>>();
     const timelines = new Map<number, Promise<Read<readonly unknown[]>>>();
     const pulls = new Map<number, Promise<Read<Record<string, unknown>>>>();
+
+    /** GitHub's time to judge the merges it was just asked about; a wait that breaks is no wait. */
+    const judged = async (): Promise<void> => {
+        try {
+            await (options.sleep ?? wait)(VERDICT_GAP_MS);
+        } catch {
+            // The walk goes on: an unjudged merge is the asking check's undetermined row.
+        }
+    };
 
     /** Each page this firing folds more than one fact from, read once per item. */
     const walk: ItemWalk = {
@@ -208,17 +223,29 @@ export function createFactsReader(options: FactsReaderOptions): FactsReader {
         (needed("issue", "links") || needed("pullRequest", "links")) &&
         GROUP_READS.links.every(isConfirmed);
 
-    /** The issues each listed pull request closes, read for the whole list at once (D194). */
+    /** Is the batch also GitHub's first ask about each merge? A capability must ask the question. */
+    const wantsMerges = (): boolean =>
+        options.mergesAsked === true && isConfirmed("linkedIssuesBatch");
+
+    /**
+     * The issues each listed pull request closes, read for the whole list at once (D194).
+     * GitHub judges a merge when first asked (D286), and the walk leaves it no time: the batch
+     * asks every merge before the walk, and waits once where one was unjudged.
+     */
     const linksFor = async (
         numbers: readonly number[],
     ): Promise<ReadonlyMap<number, ClosedIssues>> => {
         const nobodyAnswered = (): ReadonlyMap<number, ClosedIssues> =>
             new Map(numbers.map((number) => [number, UNREAD]));
-        if (numbers.length === 0 || !wantsLinks()) return nobodyAnswered();
+        const links = wantsLinks();
+        const merges = wantsMerges();
+        if (numbers.length === 0 || !(links || merges)) return nobodyAnswered();
         // One malformed alias refuses the batch, so no pull request keeps a half answer.
 
         const read = await readLinkedIssuesBatch(context, numbers);
-        return read.ok ? read.value : nobodyAnswered();
+        if (!read.ok) return nobodyAnswered();
+        if (merges && read.value.unjudged) await judged();
+        return links ? read.value.closes : nobodyAnswered();
     };
 
     /**

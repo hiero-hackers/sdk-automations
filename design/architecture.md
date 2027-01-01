@@ -121,7 +121,10 @@ cursor the last run carried (D261).
 
 1. It lists open items once, with conditional reads.
 2. It reads the links of every listed pull request before the item walk, one aliased query per
-   hundred (D194). An issue's open linked pull requests are the inverse of that one read.
+   hundred (D194). An issue's open linked pull requests are the inverse of that one read. Where an
+   enabled capability asks `mergeability`, the same query asks each merge's verdict, and the sweep
+   waits five seconds once if any was unjudged: GitHub judges a merge when first asked (D286), and
+   the walk leaves it no time.
 3. It walks the items in number order. For each it reads the groups an enabled capability needs
    (D195). A read that failed, is unconfirmed, or that nothing enabled needs is marked `unread`,
    never guessed.

@@ -122,8 +122,8 @@ export function liveGitHub({
     };
 
     const seams: RepositorySeams = {
-        facts: (config, groups) =>
-            createFactsReader({ http, repository, config, clock, groups, ...charged }),
+        facts: (config, groups, mergesAsked) =>
+            createFactsReader({ http, repository, config, clock, groups, mergesAsked, ...charged }),
         configSource: githubConfigSource({
             client: http,
             repository,

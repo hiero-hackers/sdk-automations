@@ -23,9 +23,11 @@ function alias(
     number: number,
     nodes: readonly unknown[] = [],
     pageInfo: unknown = { hasNextPage: false, endCursor: null },
+    mergeable: unknown = "MERGEABLE",
 ) {
     return {
         number,
+        mergeable,
         closingIssuesReferences: { nodes, pageInfo },
     };
 }
@@ -92,7 +94,7 @@ describe("the batched link read", () => {
         expect(first!.operationName).toBe("LinkedIssuesBatch");
         // The charge is GitHub's own figure for the whole aliased batch (D194).
         expect(first!.query).toContain("rateLimit { cost }");
-        expect(first!.query).toContain("p0: pullRequest(number: $n0)");
+        expect(first!.query).toContain("p0: pullRequest(number: $n0) { number mergeable ");
         expect(first!.query).toContain("p99: pullRequest(number: $n99)");
         expect(first!.query).not.toContain("p100:");
         expect(first!.query).not.toContain(REPOSITORY.owner);
@@ -117,11 +119,48 @@ describe("the batched link read", () => {
 
         expect(answer).toEqual({
             ok: true,
-            value: new Map([
-                [34, [{ kind: "issue", number: 12 }]],
-                [35, [{ kind: "issue", number: 12 }]],
-            ]),
+            value: {
+                closes: new Map([
+                    [34, [{ kind: "issue", number: 12 }]],
+                    [35, [{ kind: "issue", number: 12 }]],
+                ]),
+                unjudged: false,
+            },
         });
+    });
+
+    it.each([
+        ["MERGEABLE", false],
+        ["CONFLICTING", false],
+        ["UNKNOWN", true],
+        // A verdict GitHub did not send decides no wait; the links stand either way.
+        [undefined, false],
+    ])("says whether GitHub had yet to judge a merge: %s", async (verdict, unjudged) => {
+        const { calls: _calls, ...reads } = context([
+            batch([alias(34), alias(35, [], undefined, verdict)]),
+        ]);
+
+        const answer = await readLinkedIssuesBatch(reads, [34, 35]);
+
+        expect(answer).toMatchObject({ ok: true, value: { unjudged } });
+    });
+
+    it("carries an unjudged merge from any chunk", async () => {
+        const numbers = Array.from({ length: MAX_BATCH_ALIASES + 1 }, (_, index) => index + 1);
+        const { calls: _calls, ...reads } = context([
+            batch(
+                numbers
+                    .slice(0, MAX_BATCH_ALIASES)
+                    .map((number) =>
+                        alias(number, [], undefined, number === 7 ? "UNKNOWN" : "MERGEABLE"),
+                    ),
+            ),
+            batch([alias(MAX_BATCH_ALIASES + 1)]),
+        ]);
+
+        const answer = await readLinkedIssuesBatch(reads, numbers);
+
+        expect(answer).toMatchObject({ ok: true, value: { unjudged: true } });
     });
 
     it.each([
@@ -168,16 +207,19 @@ describe("the batched link read", () => {
 
         expect(answer).toEqual({
             ok: true,
-            value: new Map([
-                [
-                    34,
+            value: {
+                closes: new Map([
                     [
-                        { kind: "issue", number: 12 },
-                        { kind: "issue", number: 14 },
+                        34,
+                        [
+                            { kind: "issue", number: 12 },
+                            { kind: "issue", number: 14 },
+                        ],
                     ],
-                ],
-                [35, [{ kind: "issue", number: 13 }]],
-            ]),
+                    [35, [{ kind: "issue", number: 13 }]],
+                ]),
+                unjudged: false,
+            },
         });
         expect(calls).toHaveLength(2);
         expect(bodiesOf(calls)[1]!.operationName).toBe("LinkedIssues");
@@ -201,7 +243,7 @@ describe("the batched link read", () => {
 
         await expect(readLinkedIssuesBatch(reads, [])).resolves.toEqual({
             ok: true,
-            value: new Map(),
+            value: { closes: new Map(), unjudged: false },
         });
         expect(calls).toHaveLength(0);
     });

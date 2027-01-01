@@ -1092,6 +1092,36 @@ describe("one item at a time", () => {
     });
 });
 
+// ─── The merge question ──────────────────────────────────────────────
+
+describe("what the reader is told of the merge question", () => {
+    /** What each firing's reader was handed, under a repository configured as `text`. */
+    async function toldUnder(text: string): Promise<boolean[]> {
+        const { processor } = scriptedProcessor(configFrom(text, CAPABILITIES));
+        const reader = scriptedReader();
+        const told: boolean[] = [];
+        const sweep = sweepOver(
+            sweeping(processor, (given, _groups, mergesAsked) => {
+                told.push(mergesAsked);
+                return reader.facts(given);
+            }),
+        );
+        await sweep.fire(FIRING);
+        return told;
+    }
+
+    it("is asked by an enabled dashboard, so GitHub judges every merge before the walk", async () => {
+        const dashboard =
+            "schemaVersion: 2\nmode: dry-run\ncapabilities:\n  prDashboard:\n    enabled: true\n";
+
+        await expect(toldUnder(dashboard)).resolves.toEqual([true]);
+    });
+
+    it("is asked by nobody where inactivity runs alone", async () => {
+        await expect(toldUnder(CONFIG_TEXT)).resolves.toEqual([false]);
+    });
+});
+
 // ─── The snapshot ────────────────────────────────────────────────────
 
 /** One listed issue, with the change date a case gives it (D193). */

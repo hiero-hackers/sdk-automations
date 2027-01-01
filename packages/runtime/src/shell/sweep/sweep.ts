@@ -7,6 +7,7 @@ import {
     factGroupUnread,
     groupsNeeded,
     keptOn,
+    resolverAsked,
     UNREAD,
     type Allowance,
     type EngineCapability,
@@ -81,7 +82,12 @@ export interface SweepFacts {
  * A reader built FRESH for each firing.
  * Never one for the process: it memoises each item's clocks for one sweep only.
  */
-export type SweepFactsSource = (config: RepositoryConfig, groups: NeededGroups) => SweepFacts;
+export type SweepFactsSource = (
+    config: RepositoryConfig,
+    groups: NeededGroups,
+    /** An enabled capability asks `mergeability`, so the reader has GitHub judge every merge first. */
+    mergesAsked: boolean,
+) => SweepFacts;
 
 /** How ONE repository is swept: its reader, the shared box, and the file both lanes gate on. */
 export interface SweepProcessor {
@@ -316,7 +322,11 @@ export function createSweep(options: SweepOptions): Sweep {
     ): Promise<Fired> => {
         const spent = (): Spent => since(before, allowance.charged());
         const groups = groupsFor(config);
-        const reader = processor.facts(config, groups);
+        const reader = processor.facts(
+            config,
+            groups,
+            resolverAsked(config, capabilities, "mergeability"),
+        );
         const listed = await reader.openItems();
         if (!listed.ok) {
             const { detail } = listed;

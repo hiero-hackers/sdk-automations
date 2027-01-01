@@ -1,7 +1,8 @@
 /**
  * Which issues a pull request closes, read one pull request at a time or a hundred
- * to a POST. Same-repository references only: an invisible cross-repository target
- * comes back as a clean empty connection (`packages/dev/lab/endpoint-permission-matrix.md`).
+ * to a POST; the batch also asks each merge's verdict. Same-repository references only:
+ * an invisible cross-repository target comes back as a clean empty connection
+ * (`packages/dev/lab/endpoint-permission-matrix.md`).
  * The join to a sweep's own items is `facts.ts`; the arm a capability asks through
  * is `resolvers.ts`.
  */
@@ -65,7 +66,7 @@ function batchQuery(count: number): string {
         .map(
             (index) =>
                 `${aliasOf(index)}: pullRequest(number: $${variableOf(index)}) ` +
-                `{ number ${BATCH_CONNECTION} }`,
+                `{ number mergeable ${BATCH_CONNECTION} }`,
         )
         .join(" ");
     return (
@@ -159,7 +160,12 @@ function parsePage(response: GitHubSuccess, repository: RepositoryRef, number: n
 }
 
 type ParsedBatch =
-    { readonly ok: true; readonly pages: ReadonlyMap<number, LinkedIssuesPage> } | ResolverFailure;
+    | {
+          readonly ok: true;
+          readonly pages: ReadonlyMap<number, LinkedIssuesPage>;
+          readonly unjudged: boolean;
+      }
+    | ResolverFailure;
 
 /**
  * One batched answer, validated alias by alias the way `parsePage` validates one.
@@ -177,14 +183,18 @@ function parseBatch(
     const returnedRepository = field(field(root, "data"), "repository");
     const expected = expectedOf(repository);
     const pages = new Map<number, LinkedIssuesPage>();
+    let unjudged = false;
     for (const [index, number] of numbers.entries()) {
         const pullRequest = field(returnedRepository, aliasOf(index));
         if (field(pullRequest, "number") !== number) return malformed();
         const parsed = pageOf(field(pullRequest, "closingIssuesReferences"), expected);
         if (!parsed.ok) return parsed;
         pages.set(number, parsed.page);
+        // Only GitHub's own "not yet" counts: the verdict decides a wait, never a link.
+
+        if (field(pullRequest, "mergeable") === "UNKNOWN") unjudged = true;
     }
-    return { ok: true, pages };
+    return { ok: true, pages, unjudged };
 }
 
 /**
@@ -225,6 +235,13 @@ export async function readLinkedIssues(
     return unavailable("GitHub linked-issue pagination exceeded 10 pages");
 }
 
+/** What the batch answered for the pull requests it named. */
+export interface LinkedBatch {
+    readonly closes: ReadonlyMap<number, readonly ItemRef[]>;
+    /** GitHub had yet to judge a merge here. Asking is what starts it judging (D286). */
+    readonly unjudged: boolean;
+}
+
 /**
  * Every issue each pull request named closes, a hundred pull requests to a POST.
  * One unusable alias refuses every number, the ones in other chunks included.
@@ -232,10 +249,11 @@ export async function readLinkedIssues(
 export async function readLinkedIssuesBatch(
     context: LinkReads,
     numbers: readonly number[],
-): Promise<ResolverAnswer<ReadonlyMap<number, readonly ItemRef[]>>> {
+): Promise<ResolverAnswer<LinkedBatch>> {
     const { http, repository, allowance } = context;
     const answered = new Map<number, readonly ItemRef[]>();
     const heldBack: number[] = [];
+    let unjudged = false;
     for (let sent = 0; sent < numbers.length; sent += MAX_BATCH_ALIASES) {
         const chunk = numbers.slice(sent, sent + MAX_BATCH_ALIASES);
         const variables: Record<string, string | number> = {
@@ -260,6 +278,7 @@ export async function readLinkedIssuesBatch(
 
         const parsed = parseBatch(outcome, repository, chunk);
         if (!parsed.ok) return parsed;
+        unjudged ||= parsed.unjudged;
         for (const [number, page] of parsed.pages) {
             answered.set(number, page.issues);
             if (page.hasNextPage) heldBack.push(number);
@@ -272,5 +291,5 @@ export async function readLinkedIssuesBatch(
         if (!whole.ok) return whole;
         answered.set(number, whole.value);
     }
-    return { ok: true, value: answered };
+    return { ok: true, value: { closes: answered, unjudged } };
 }
