@@ -11,6 +11,7 @@ import {
     itemNamedBy,
     parseActionEnvironment,
     RUNNER_IDENTITY,
+    SWEEP_MINUTES,
 } from "../../../src/shell/compose/action/inputs.ts";
 import { environmentOf, runFor } from "./runner.ts";
 
@@ -24,6 +25,7 @@ describe("the runner's environment", () => {
             arm: _unasked,
             identity: _defaulted,
             apiUrl: _absent,
+            sweepMinutes: _unset,
             ...required
         } = ACTION_REFUSAL;
         expect(parsed).toEqual({ ok: false, errors: Object.values(required) });
@@ -163,6 +165,33 @@ describe("the runner's environment, at its edges", () => {
         expect(cursorOf("")).toBeNull();
         expect(cursorOf("sweep-cursor.json")).toBe("sweep-cursor.json");
     });
+
+    it("gives a sweep fifteen minutes unless the workflow names another whole number of them", () => {
+        const minutesOf = (spelled: string | undefined) => {
+            const parsed = parseActionEnvironment({
+                ...ENVIRONMENT,
+                "INPUT_SWEEP-MINUTES": spelled,
+            });
+            return parsed.ok ? parsed.run.sweepMinutes : parsed.errors;
+        };
+        expect(SWEEP_MINUTES).toBe(15);
+        expect(minutesOf(undefined)).toBe(SWEEP_MINUTES);
+        expect(minutesOf("")).toBe(SWEEP_MINUTES);
+        expect(minutesOf("1")).toBe(1);
+        expect(minutesOf("45")).toBe(45);
+        expect(minutesOf("350")).toBe(350);
+    });
+
+    it.each(["0", "351", "-5", "7.5", "15m", " 15", "1e2", "fifteen"])(
+        "refuses sweep-minutes spelled %j",
+        (spelled) => {
+            const parsed = parseActionEnvironment({
+                ...ENVIRONMENT,
+                "INPUT_SWEEP-MINUTES": spelled,
+            });
+            expect(parsed).toEqual({ ok: false, errors: [ACTION_REFUSAL.sweepMinutes] });
+        },
+    );
 });
 
 describe("the item a payload names", () => {

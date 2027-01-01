@@ -89,6 +89,10 @@ items past what one run reaches are never swept. Do not swap the artifact for a 
 in the repository can write a cache entry. A cursor the run cannot read is a warning and the sweep
 starts over; one it cannot write fails the run.
 
+A sweep stops itself after `sweep-minutes`, 15 unless the workflow sets another number, and the
+run's summary says how many items it left for the next run. Keep it under the job's
+`timeout-minutes`: a run the timeout stops keeps no place.
+
 ## Going active with a backlog
 
 The first active sweep acts on everything already open: a dashboard comment and label on every open

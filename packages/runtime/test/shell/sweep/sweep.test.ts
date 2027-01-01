@@ -397,6 +397,7 @@ describe("one firing", () => {
                 writes: 0,
                 heldBack: 0,
                 remaining: 0,
+                stoppedBy: null,
                 resumeAfter: null,
                 reused: 0,
                 spent: { core: 0, graphql: 0, mutations: 0 },
@@ -797,12 +798,20 @@ describe("the requests one firing may spend", () => {
                 scheduleId: SCHEDULE,
                 read: 2,
                 remaining: 3,
+                stoppedBy: "allowance",
                 resumeAfter: 12,
                 requests: 5,
             },
         ]);
         expect(events("sweepFinished")).toMatchObject([
-            { items: 5, decided: 2, remaining: 3, resumeAfter: 12, spent: CORE(5) },
+            {
+                items: 5,
+                decided: 2,
+                remaining: 3,
+                stoppedBy: "allowance",
+                resumeAfter: 12,
+                spent: CORE(5),
+            },
         ]);
         expect(carried()).toBe(12);
         // It stopped at the cap: the third item was never asked for, so nothing was turned away.
@@ -951,11 +960,22 @@ interface Walking {
 /** What deciding one item spends, and what came of its effects. */
 type DecideScript = (item: ItemRef, allowance: Spending) => readonly EffectOutcome[];
 
-/** FIVE under an allowance of `coreCap`, where deciding an item does what a case scripts. */
-function walking(coreCap: number, onDecide: DecideScript = () => []): Walking {
+/** What each read of an item costs the run's clock here. */
+const MINUTE_MS = 60_000;
+
+/**
+ * FIVE under an allowance of `coreCap`, where deciding an item does what a case scripts.
+ * Each read takes a minute of the run's clock; `timeBudgetMs` is how long a firing may walk.
+ */
+function walking(
+    coreCap: number,
+    onDecide: DecideScript = () => [],
+    timeBudgetMs?: number,
+): Walking {
     const config = configFrom(CONFIG_TEXT, CAPABILITIES);
     const allowance = spending({ core: coreCap });
     const order: string[] = [];
+    let now = NOW;
     const scripted = scriptedReader({ items: { ok: true, items: FIVE } });
     const sweep = sweepOver(
         sweeping(
@@ -973,12 +993,13 @@ function walking(coreCap: number, onDecide: DecideScript = () => []): Walking {
                     ...facts,
                     issueFacts: (listed, links) => {
                         order.push(`read ${String(listed.item.number)}`);
+                        now = new Date(now.getTime() + MINUTE_MS);
                         return facts.issueFacts(listed, links);
                     },
                 };
             },
         ),
-        { allowance },
+        { allowance, clock: () => now, ...(timeBudgetMs === undefined ? {} : { timeBudgetMs }) },
     );
     return {
         order,
@@ -1089,6 +1110,77 @@ describe("one item at a time", () => {
 
         expect(walk.order.at(-1)).toBe("decide 15");
         expect(events("sweepFinished")).toMatchObject([{ decided: 5, remaining: 0 }]);
+    });
+});
+
+// ─── The time budget ─────────────────────────────────────────────────
+
+describe("the time one firing may walk for", () => {
+    const readsOf = (walk: Walking): string[] =>
+        walk.order.filter((step) => step.startsWith("read"));
+
+    it("stops once the budget is spent, keeps its place, and says time stopped it", async () => {
+        // Three reads take three minutes: the fourth item is met past the budget.
+        const walk = walking(100, () => [], 2.5 * MINUTE_MS);
+
+        const fired = await walk.fire();
+
+        expect(walk.order.at(-1)).toBe("decide 13");
+        expect(fired.swept).toMatchObject({
+            decided: 3,
+            remaining: 2,
+            stoppedBy: "time",
+            resumeAfter: 13,
+        });
+        expect(events("sweepPartial")).toMatchObject([
+            { read: 3, remaining: 2, stoppedBy: "time", resumeAfter: 13 },
+        ]);
+    });
+
+    it("gives the next firing a budget of its own, from the item the last one stopped before", async () => {
+        const walk = walking(100, () => [], 2.5 * MINUTE_MS);
+
+        await walk.fire();
+        const second = await walk.fire();
+
+        expect(readsOf(walk).slice(3)).toEqual(["read 14", "read 15"]);
+        expect(second.swept).toMatchObject({ remaining: 0, stoppedBy: null, resumeAfter: null });
+    });
+
+    it("stops at an item met exactly as the budget runs out", async () => {
+        const walk = walking(100, () => [], 2 * MINUTE_MS);
+
+        await walk.fire();
+
+        expect(readsOf(walk)).toEqual(["read 11", "read 12"]);
+    });
+
+    it("walks the whole list inside its budget, and any list with none", async () => {
+        const inside = walking(100, () => [], 6 * MINUTE_MS);
+        const unbounded = walking(100);
+
+        const fired = await inside.fire();
+        await unbounded.fire();
+
+        expect(readsOf(inside)).toHaveLength(5);
+        expect(fired.swept).toMatchObject({ remaining: 0, stoppedBy: null });
+        expect(readsOf(unbounded)).toHaveLength(5);
+    });
+
+    it("names the allowance, not the clock, when a pool stopped the walk inside the budget", async () => {
+        // Deciding 13 asks for one request more than the pool holds.
+        const walk = walking(
+            2,
+            onceOn13((_item, allowance) => {
+                allowance.charge("core", 3);
+                return [];
+            }),
+            6 * MINUTE_MS,
+        );
+
+        const fired = await walk.fire();
+
+        expect(fired.swept).toMatchObject({ stoppedBy: "allowance" });
     });
 });
 

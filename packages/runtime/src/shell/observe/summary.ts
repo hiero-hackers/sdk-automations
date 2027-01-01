@@ -36,6 +36,27 @@ const PULL_REQUEST_EVENTS = {
     unconfirmed: `This repository is public, where GitHub refuses \`pull_request_target\` runs unless an Actions policy allows them. If it does, ${ON_THE_SWEEP}.`,
 } as const;
 
+/** What stopped a sweep short of its list, as the run page names it. */
+const STOPPED_BY = {
+    time: "its time budget (`sweep-minutes`)",
+    allowance: "GitHub's request allowance",
+} as const;
+
+/** One sentence for a sweep that left items for the next run; nothing for one that finished. */
+function unfinished(swept: RunOutcome["swept"]): string[] {
+    if (swept === null || swept.stoppedBy === null) return [];
+    const { remaining, items, resumeAfter } = swept;
+    const next =
+        resumeAfter === null
+            ? "starts again at the first open item"
+            : `continues after #${String(resumeAfter)}`;
+    return [
+        `The sweep stopped at ${STOPPED_BY[swept.stoppedBy]} with ${String(remaining)} of ${String(items)} open items still to decide. ` +
+            `A workflow that carries \`sweep-cursor\` ${next} on its next scheduled run.`,
+        "",
+    ];
+}
+
 /** One table cell: backslashes first, then the pipe, so no input can close the cell. */
 const cell = (value: string | number | null): string =>
     value === null || value === ""
@@ -168,6 +189,7 @@ export function renderSummary(store: Store, run: SummaryRun, outcome: RunOutcome
     if (outcome.pullRequestEvents !== null) {
         lines.push(PULL_REQUEST_EVENTS[outcome.pullRequestEvents], "");
     }
+    lines.push(...unfinished(outcome.swept));
     const items = distinct(outcome.items);
     const read = items.map((item) => rowsOf(store, run.repository, item));
     const silent = read.filter(

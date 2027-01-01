@@ -48,12 +48,13 @@ export type ShellEvent =
           readonly rows: number;
       }
     | {
-          /** The allowance stopped a firing short; the next one continues from the cursor (D192). */
+          /** The allowance or the time budget stopped a firing short; the next one continues from the cursor (D192). */
           readonly event: "sweepPartial";
           readonly scheduleId: string;
-          /** Items this firing answered before the allowance stopped it, stored reads included. */
+          /** Items this firing answered before it stopped, stored reads included. */
           readonly read: number;
           readonly remaining: number;
+          readonly stoppedBy: "time" | "allowance";
           readonly resumeAfter: number;
           /** Core requests this firing's reading spent (D192). */
           readonly requests: number;
@@ -78,8 +79,10 @@ export type ShellEvent =
           readonly writes: number;
           /** Approved effects the cap held back; the next firing decides each again. */
           readonly heldBack: number;
-          /** Items the allowance left for the next firing (D192). */
+          /** Items the allowance or the time budget left for the next firing (D192). */
           readonly remaining: number;
+          /** What left them; null when none were left. */
+          readonly stoppedBy: "time" | "allowance" | null;
           /** Where the next firing starts reading; null starts the list again. */
           readonly resumeAfter: number | null;
           /** Items answered from their stored read rather than read again (D193). */

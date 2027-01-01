@@ -109,6 +109,8 @@ export interface SweepOptions {
     readonly allowance: Allowance;
     /** How long a stored read may be decided from; the default is `SNAPSHOT_MAX_AGE_MS` (D193). */
     readonly snapshotMaxAgeMs?: number;
+    /** How long one firing may walk before it stops and keeps its place; unset never stops it. */
+    readonly timeBudgetMs?: number;
     readonly log: Log;
 }
 
@@ -140,8 +142,10 @@ export interface Swept {
     readonly unread: number;
     readonly writes: number;
     readonly heldBack: number;
-    /** Items the allowance left for the next firing (D192). */
+    /** Items the allowance or the time budget left for the next firing (D192). */
     readonly remaining: number;
+    /** What left them: the run's time budget, or GitHub's request allowance; null when none were left. */
+    readonly stoppedBy: "time" | "allowance" | null;
     /** Where the next firing starts reading; null reads the list again from the beginning. */
     readonly resumeAfter: number | null;
     /** Items answered from their stored read rather than read again (D193). */
@@ -187,6 +191,7 @@ const nothingRead = (firing: Firing, spent: Spent = NOTHING): Swept => ({
     writes: 0,
     heldBack: 0,
     remaining: 0,
+    stoppedBy: null,
     resumeAfter: firing.resumeAfter,
     reused: 0,
     spent,
@@ -250,6 +255,7 @@ export function createSweep(options: SweepOptions): Sweep {
         writeCap,
         allowance,
         snapshotMaxAgeMs = SNAPSHOT_MAX_AGE_MS,
+        timeBudgetMs,
         log,
     } = options;
 
@@ -260,6 +266,10 @@ export function createSweep(options: SweepOptions): Sweep {
         const lane = allowance.exhausted();
         return lane === "core" || lane === "graphql";
     };
+
+    /** Has a firing that began at `startedAt` walked for its whole time budget? */
+    const outOfTime = (startedAt: number): boolean =>
+        timeBudgetMs !== undefined && clock().getTime() - startedAt >= timeBudgetMs;
 
     /** Has a pool turned a request away since `turnedAway` refusals? The write cap is not a pool. */
     const refusedSince = (turnedAway: number): boolean =>
@@ -319,6 +329,7 @@ export function createSweep(options: SweepOptions): Sweep {
         firing: Firing,
         config: RepositoryConfig,
         before: Spent,
+        startedAt: number,
     ): Promise<Fired> => {
         const spent = (): Spent => since(before, allowance.charged());
         const groups = groupsFor(config);
@@ -410,11 +421,17 @@ export function createSweep(options: SweepOptions): Sweep {
         let decided = 0;
         let unread = 0;
         let heldBack = 0;
+        let timedOut = false;
         for (const listedItem of eligible) {
             // In number order, one item at a time: what a firing finished is then a prefix
             // of the list, which is what the cursor below hands to the next one.
 
             if (readsStalled()) break;
+            // Stopped here, the run still ends in its own time and keeps its place; killed by
+            // the workflow's timeout, it would keep none.
+
+            timedOut = outOfTime(startedAt);
+            if (timedOut) break;
             const turnedAway = allowance.refusals();
             const { kind, number } = listedItem.item;
             const stored = standing.held.get(number);
@@ -459,12 +476,14 @@ export function createSweep(options: SweepOptions): Sweep {
         const remaining = eligible.length - finished;
         const resumeAfter =
             remaining === 0 ? null : (eligible[finished - 1]?.item.number ?? firing.resumeAfter);
+        const stoppedBy = timedOut ? "time" : "allowance";
         if (resumeAfter !== null) {
             log({
                 event: "sweepPartial",
                 scheduleId,
                 read,
                 remaining,
+                stoppedBy,
                 resumeAfter,
                 requests: total.core,
             });
@@ -476,6 +495,7 @@ export function createSweep(options: SweepOptions): Sweep {
             writes: total.mutations,
             heldBack,
             remaining,
+            stoppedBy: remaining === 0 ? null : stoppedBy,
             resumeAfter,
             reused,
             spent: total,
@@ -488,6 +508,7 @@ export function createSweep(options: SweepOptions): Sweep {
      * Contained: a reading that failed still ends in the firing's last line.
      */
     const readingOf = async (firing: Firing): Promise<Fired> => {
+        const startedAt = clock().getTime();
         if (allowance.exhausted() !== null) return ran(deferred(firing));
         const before = allowance.charged();
         const spent = (): Spent => since(before, allowance.charged());
@@ -506,7 +527,7 @@ export function createSweep(options: SweepOptions): Sweep {
                 };
             }
             if (wantsSweeping(read.config, capabilities)) {
-                return await walkItems(firing, read.config, before);
+                return await walkItems(firing, read.config, before, startedAt);
             }
             return ran(nothingRead(firing, spent()));
         } catch (error) {

@@ -131,8 +131,10 @@ cursor the last run carried (D261).
 4. It hands `decide()` that item's record, with `sweep:{owner}/{repo}` as the cause (D173), before
    it reads the next.
 5. It says what it read in `sweepFinished`. A firing that did not finish its list hands its cursor
-   to the next run (D248), which starts at the first item the allowance cut. The example workflow
-   fires hourly, because `MIN_REAP_HOURS` is two hours.
+   to the next run (D248), which starts at the first item the allowance or the time budget cut.
+   The budget is the workflow's `sweep-minutes`, fifteen by default and under the job's timeout: a
+   run the timeout stops keeps no cursor. The example workflow fires hourly, because
+   `MIN_REAP_HOURS` is two hours.
 
 An item unchanged since a stored read is decided from that read (D193). The Action hands the sweep
 no stored reads, so every firing pays the cold price (D263): an assigned issue costs its timeline
