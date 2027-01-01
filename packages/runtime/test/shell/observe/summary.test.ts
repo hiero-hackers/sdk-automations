@@ -340,10 +340,10 @@ describe("a sweep that stopped short of its list", () => {
         renderSummary(new Store(), RUN, outcomeOf({ kind: "sweep", swept: swept(over) }));
 
     it("says the time budget stopped it, how much is left, and where the next run continues", () => {
-        expect(rendered({})).toContain(
+        expect(prose(rendered({}))).toEqual([
             "The sweep stopped at its time budget (`sweep-minutes`) with 412 of 900 open items still to decide. " +
-                "A workflow that carries `sweep-cursor` continues after #1204 on its next scheduled run.\n",
-        );
+                "A workflow that carries `sweep-cursor` continues after #1204 on its next scheduled run.",
+        ]);
     });
 
     it("names the request allowance when that is what stopped it", () => {

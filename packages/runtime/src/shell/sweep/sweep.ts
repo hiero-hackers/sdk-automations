@@ -255,7 +255,7 @@ export function createSweep(options: SweepOptions): Sweep {
         writeCap,
         allowance,
         snapshotMaxAgeMs = SNAPSHOT_MAX_AGE_MS,
-        timeBudgetMs,
+        timeBudgetMs = Number.POSITIVE_INFINITY,
         log,
     } = options;
 
@@ -268,8 +268,7 @@ export function createSweep(options: SweepOptions): Sweep {
     };
 
     /** Has a firing that began at `startedAt` walked for its whole time budget? */
-    const outOfTime = (startedAt: number): boolean =>
-        timeBudgetMs !== undefined && clock().getTime() - startedAt >= timeBudgetMs;
+    const outOfTime = (startedAt: number): boolean => clock().getTime() - startedAt >= timeBudgetMs;
 
     /** Has a pool turned a request away since `turnedAway` refusals? The write cap is not a pool. */
     const refusedSince = (turnedAway: number): boolean =>
@@ -421,7 +420,7 @@ export function createSweep(options: SweepOptions): Sweep {
         let decided = 0;
         let unread = 0;
         let heldBack = 0;
-        let timedOut = false;
+        let stoppedBy: "time" | "allowance" = "allowance";
         for (const listedItem of eligible) {
             // In number order, one item at a time: what a firing finished is then a prefix
             // of the list, which is what the cursor below hands to the next one.
@@ -430,8 +429,10 @@ export function createSweep(options: SweepOptions): Sweep {
             // Stopped here, the run still ends in its own time and keeps its place; killed by
             // the workflow's timeout, it would keep none.
 
-            timedOut = outOfTime(startedAt);
-            if (timedOut) break;
+            if (outOfTime(startedAt)) {
+                stoppedBy = "time";
+                break;
+            }
             const turnedAway = allowance.refusals();
             const { kind, number } = listedItem.item;
             const stored = standing.held.get(number);
@@ -476,7 +477,6 @@ export function createSweep(options: SweepOptions): Sweep {
         const remaining = eligible.length - finished;
         const resumeAfter =
             remaining === 0 ? null : (eligible[finished - 1]?.item.number ?? firing.resumeAfter);
-        const stoppedBy = timedOut ? "time" : "allowance";
         if (resumeAfter !== null) {
             log({
                 event: "sweepPartial",
