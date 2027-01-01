@@ -536,4 +536,14 @@ describe("the release workflow keeps every published bundle", () => {
         expect(script).toContain("branch:process.env.TAG_BRANCH");
         expect(script).not.toContain("DELETE");
     });
+
+    /** A tag on unreviewed code would reach every consumer of the major tag. */
+    it("refuses a tag the default branch does not hold, before any other step", () => {
+        const [first] = steps(text);
+        expect(first?.run).toContain("compare/${GITHUB_SHA}...${DEFAULT_BRANCH}");
+        expect(first?.run).toContain("exit 1");
+        expect(first?.env?.["DEFAULT_BRANCH"]).toBe(
+            "${{ github.event.repository.default_branch }}",
+        );
+    });
 });

@@ -564,7 +564,7 @@ describe("the words a warning is written in", () => {
 describe("inert — what the platform will not render", () => {
     it("keeps the words and takes the power out of every one of them", () => {
         expect(inert("fix [the thing](http://evil) *now*")).toBe(
-            "fix \\[the thing\\]\\(http://evil\\) \\*now\\*",
+            "fix \\[the thing\\]\\(http:\u200b//evil\\) \\*now\\*",
         );
         expect(inert("<!-- hiero-automation:v2 -->")).toBe("\\<\\!-- hiero-automation:v2 --\\>");
         expect(inert("a | b ~c~ #d `e` &amp; _f_")).toBe(
@@ -586,6 +586,17 @@ describe("inert — what the platform will not render", () => {
 
     it("notifies nobody: every @ gains a zero-width space", () => {
         expect(inert("thanks @alice and @bob")).toBe("thanks @​alice and @​bob");
+    });
+
+    it("links nowhere: a bare address is broken where GitHub would start one", () => {
+        expect(inert("see https://evil.example/a or HTTP://evil.example")).toBe(
+            "see https:\u200b//evil.example/a or HTTP:\u200b//evil.example",
+        );
+        expect(inert("www.evil.example, WWW.evil.example")).toBe(
+            "www\u200b.evil.example, WWW\u200b.evil.example",
+        );
+        // Neither half starts an address alone.
+        expect(inert("a // b, awww nice, evil.example")).toBe("a // b, awww nice, evil.example");
     });
 
     it("caps what is worth quoting, and says it was capped", () => {

@@ -21,6 +21,12 @@ const ASSERTION_SECONDS = 540;
 /** GitHub names a token's expiry in this response header; a token that never expires sends none. */
 const EXPIRY_HEADER = "github-authentication-token-expiration";
 
+/** GitHub names a classic token's scopes in this response header. */
+const SCOPES_HEADER = "x-oauth-scopes";
+
+/** The classic scope that writes to every repository its owner can. */
+const EVERY_REPOSITORY = "repo";
+
 /** How long before its expiry a token is called out, in days. */
 export const EXPIRY_NOTICE_DAYS = 14;
 
@@ -37,7 +43,12 @@ export type Credentials = { readonly kind: "token"; readonly token: string } | A
 
 /** How GitHub answers a person's token: refused as bad credentials, or good until `expiresAt`. */
 export type Standing =
-    { readonly refused: true } | { readonly refused: false; readonly expiresAt: Date | null };
+    | { readonly refused: true }
+    | {
+          readonly refused: false;
+          readonly expiresAt: Date | null;
+          readonly scopes: readonly string[];
+      };
 
 const held = (env: NodeJS.ProcessEnv, name: string): string | undefined => {
     const value = env[name]?.trim();
@@ -75,7 +86,18 @@ export async function standingOf(token: string, send: typeof fetch = fetch): Pro
     }).catch(() => null);
     if (response?.status === 401) return { refused: true };
     const expiry = Date.parse(response?.headers.get(EXPIRY_HEADER) ?? "");
-    return { refused: false, expiresAt: Number.isNaN(expiry) ? null : new Date(expiry) };
+    const scopes = (response?.headers.get(SCOPES_HEADER) ?? "")
+        .split(",")
+        .map((scope) => scope.trim())
+        .filter((scope) => scope !== "");
+    return { refused: false, expiresAt: Number.isNaN(expiry) ? null : new Date(expiry), scopes };
+}
+
+/** The line for a token that reaches past the sandbox: one a workflow's secret should never hold. */
+export function reachNotice(scopes: readonly string[]): string | null {
+    return scopes.includes(EVERY_REPOSITORY)
+        ? `GITHUB_TOKEN is a classic token with the ${EVERY_REPOSITORY} scope: it writes to every repository its owner can, not the sandbox alone`
+        : null;
 }
 
 /** The line that names a token's expiry, and whether it is close enough to call out. */

@@ -73,10 +73,10 @@ required key, `docs/examples/full.yml` included.
   such as `"2d"`, a boolean and `null` are each a problem. It has no ceiling and does not cascade:
   an absent key reads its own `default`. `0` means nothing the reader knows of; when a capability
   gives it a meaning such as "uncapped", the field's `doc` says so.
-- **`text`** — for guide links and references. Never parsed, never followed. A capability that
-  prints one puts it through `inert()` first (`packages/core/src/capability/facts.ts`): a plain
-  `https://host/path` survives unchanged and GitHub still links it, while `_`, `(`, `)`, `#`, `&`,
-  `~` and `!` come back backslash-escaped and the address stops being a link. A configured address
+- **`text`** — for guide links and references. Never parsed, never followed. It is the
+  maintainer's own, so a capability prints it as written, or through `quiet()` where it may name
+  people, and GitHub links a plain `https://host/path`. `inert()` is for what an outsider wrote, and
+  breaks an address (`packages/core/src/capability/facts.ts`). A configured address
   is never rendered as a markdown link with the title as its text: a design writes "the Signing
   Guide (configured link)" and the comment prints title and address as text.
 - **`meanings`** — each entry must be one this repository mapped in that family, and an unmapped

@@ -271,6 +271,9 @@ const ACTIVE_MARKDOWN = /[\\`*_[\]()<>&|~#!]/g;
 /** GitHub stops linking a mention when anything at all sits after the `@`. */
 const ZERO_WIDTH_SPACE = "​";
 
+/** Where GitHub links a bare address from: a scheme's `//`, and the dot of `www.`. */
+const ADDRESS_START = /(?<=:)(?=\/\/)|(?<=www)(?=\.)/gi;
+
 const QUOTED_LIMIT = 120;
 
 /** Untrusted text, rendered so that it says something and does nothing. */
@@ -279,6 +282,7 @@ export function inert(text: string): string {
     const capped = oneLine.length > QUOTED_LIMIT ? `${oneLine.slice(0, QUOTED_LIMIT)}…` : oneLine;
     return capped
         .replace(ACTIVE_MARKDOWN, (char) => `\\${char}`)
+        .replace(ADDRESS_START, ZERO_WIDTH_SPACE)
         .replaceAll("@", `@${ZERO_WIDTH_SPACE}`);
 }
 

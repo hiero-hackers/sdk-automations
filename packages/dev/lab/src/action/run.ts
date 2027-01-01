@@ -18,7 +18,7 @@ import {
     sandboxOwner,
     type Call,
 } from "../github.ts";
-import { appOf, credentialsOf, expiryNotice, standingOf, tokenOf } from "./auth.ts";
+import { appOf, credentialsOf, expiryNotice, reachNotice, standingOf, tokenOf } from "./auth.ts";
 import { keepAwake } from "./awake.ts";
 import { parseArgs, planOf, type Options } from "./cli.ts";
 import { createPerson } from "./person.ts";
@@ -45,9 +45,11 @@ const REFUSED_TOKEN = "GITHUB_TOKEN was refused as bad credentials (401)";
 /** The last line of a run that fell back to the App, and why it exits 1. */
 const REFUSAL = `${REFUSED_TOKEN}: this ran as the App, without the protocols that need a person`;
 
+const IN_ACTIONS = process.env["GITHUB_ACTIONS"] === "true";
+
 /** A line the Actions runner lifts into the run's summary, and a plain one anywhere else. */
 const annotated = (level: "warning" | "error", text: string): string =>
-    process.env["GITHUB_ACTIONS"] === "true" ? `::${level}::${text}` : `${level}: ${text}`;
+    IN_ACTIONS ? `::${level}::${text}` : `${level}: ${text}`;
 
 const interrupted = new AbortController();
 
@@ -118,6 +120,9 @@ async function main(argv: readonly string[]): Promise<number> {
     const expiry =
         standing?.refused === false ? expiryNotice(standing.expiresAt, new Date()) : null;
     if (expiry !== null) console.log(expiry.soon ? annotated("warning", expiry.text) : expiry.text);
+    // A person's own shell holds their own token; a workflow's secret is every writer's to run.
+    const reach = standing?.refused === false && IN_ACTIONS ? reachNotice(standing.scopes) : null;
+    if (reach !== null) console.log(annotated("warning", reach));
     if (refused) console.log(`${REFUSED_TOKEN}: running as the App`);
 
     const token = await tokenOf(acting);

@@ -5,6 +5,7 @@ import {
     credentialsOf,
     expiryNotice,
     EXPIRY_NOTICE_DAYS,
+    reachNotice,
     standingOf,
 } from "../src/action/auth.ts";
 import { countDifferences, countsOf, duplicateWrites } from "../src/action/judge.ts";
@@ -382,12 +383,15 @@ describe("the evidence and the credentials", () => {
 });
 
 describe("a person's token as GitHub answers it", () => {
-    /** GitHub answering `GET /user` with one status and, where given, the expiry header. */
-    const answering = (status: number, expiry?: string) => {
+    /** GitHub answering `GET /user` with one status and, where given, the expiry and scopes headers. */
+    const answering = (status: number, expiry?: string, scopes?: string) => {
         const asked: { url: string; authorization: string | null }[] = [];
         const send = ((url: string, init?: RequestInit) => {
             asked.push({ url, authorization: new Headers(init?.headers).get("authorization") });
-            const headers = expiry === undefined ? {} : { [EXPIRY_HEADER]: expiry };
+            const headers = {
+                ...(expiry === undefined ? {} : { [EXPIRY_HEADER]: expiry }),
+                ...(scopes === undefined ? {} : { "x-oauth-scopes": scopes }),
+            };
             return Promise.resolve(new Response("{}", { status, headers }));
         }) as typeof fetch;
         return { send, asked };
@@ -408,12 +412,13 @@ describe("a person's token as GitHub answers it", () => {
             expect(await standingOf("t", answering(200, header).send)).toEqual({
                 refused: false,
                 expiresAt: at,
+                scopes: [],
             });
         }
     });
 
     it("reads no expiry from a token that never expires, a date it cannot read, or no answer", async () => {
-        const unknown = { refused: false, expiresAt: null };
+        const unknown = { refused: false, expiresAt: null, scopes: [] };
         expect(await standingOf("t", answering(200).send)).toEqual(unknown);
         expect(await standingOf("t", answering(200, "soon").send)).toEqual(unknown);
         expect(await standingOf("t", answering(403).send)).toEqual(unknown);
@@ -435,5 +440,24 @@ describe("a person's token as GitHub answers it", () => {
             soon: true,
         });
         expect(expiryNotice(null, now)).toBeNull();
+    });
+
+    it("reads a classic token's scopes, and none from a token that names none", async () => {
+        const classic = await standingOf(
+            "t",
+            answering(200, undefined, "gist, repo,workflow").send,
+        );
+        expect(classic).toMatchObject({ scopes: ["gist", "repo", "workflow"] });
+        expect(await standingOf("t", answering(200, undefined, "").send)).toMatchObject({
+            scopes: [],
+        });
+    });
+
+    it("calls out a token that writes past the sandbox", () => {
+        expect(reachNotice(["gist", "repo"])).toBe(
+            "GITHUB_TOKEN is a classic token with the repo scope: it writes to every repository its owner can, not the sandbox alone",
+        );
+        expect(reachNotice(["public_repo", "repo:status"])).toBeNull();
+        expect(reachNotice([])).toBeNull();
     });
 });
