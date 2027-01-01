@@ -26,7 +26,7 @@ export interface Contexts {
     contextFor(protocol: Protocol): { readonly context: Context; readonly directory: string };
 }
 
-/** Each protocol run in turn; a throw is that protocol's failure, and the rest still run. */
+/** Continue after a protocol fails only if its sandbox was restored. */
 export async function execute(
     selected: readonly Protocol[],
     controls: Controls,
@@ -35,12 +35,13 @@ export async function execute(
     clock: () => number = Date.now,
 ): Promise<Outcome[]> {
     const outcomes: Outcome[] = [];
+    let restoreFailed = false;
     for (const protocol of selected) {
-        if (interrupted()) {
+        if (restoreFailed || interrupted()) {
             outcomes.push({
                 id: protocol.id,
                 result: "skipped",
-                notes: ["interrupted"],
+                notes: [restoreFailed ? "sandbox restore failed" : "interrupted"],
                 seconds: 0,
                 directory: null,
             });
@@ -61,13 +62,14 @@ export async function execute(
         } catch (error) {
             problems = [messageOf(error)];
         }
+        restoreFailed = problems.length > 0;
         const notes = [
             ...verdict.notes,
             ...problems.map((problem) => `NOT RESTORED, do by hand: ${problem}`),
         ];
         outcomes.push({
             id: protocol.id,
-            result: problems.length > 0 ? "failed" : verdict.result,
+            result: restoreFailed ? "failed" : verdict.result,
             notes,
             seconds: Math.round((clock() - began) / 1000),
             directory,
