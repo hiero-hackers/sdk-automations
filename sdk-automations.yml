@@ -8,12 +8,16 @@ capabilities:
     checks:
       dcoSignoff:
         enabled: true
+        guide: "https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md#sign-your-commits-dco"
       gpgSignature:
         enabled: true
+        guide: "https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md#step-by-step-setup"
       mergeConflicts:
         enabled: true
+        guide: "https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/merge_conflicts.md#step-by-step-guide-to-resolve-merge-conflicts-locally"
       linkedIssues:
         enabled: true
+        guide: "https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/contributor-workflow.md#5-submitting-a-pull-request"
   configReport:
     enabled: true
   assignment:
