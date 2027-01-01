@@ -170,6 +170,7 @@ export const RESOLVER_NAMES = [
     "configAtHead",
     "changesRequested",
     "reviewActivity",
+    "contributionCounts",
 ] as const;
 
 export type ResolverName = (typeof RESOLVER_NAMES)[number];
@@ -194,6 +195,13 @@ export interface ReviewActivity {
     readonly requestedAt: Date | null;
     /** Each reviewer's newest submitted review; a bot's is left out, a deleted account's login is `null`. */
     readonly reviewed: readonly { readonly login: string | null; readonly at: Date }[];
+}
+
+/** One person's pull requests in this repository, as search counts them (D280). */
+export interface ContributionCounts {
+    readonly merged: number;
+    /** Pull requests someone else opened that carry a submitted review of theirs. */
+    readonly reviewed: number;
 }
 
 /** What a pull request does to `sdk-automations.yml`: the PARSED result, never the text. */
@@ -256,6 +264,11 @@ export interface ResolverCatalogue extends Record<ResolverName, unknown> {
     readonly reviewActivity: {
         readonly input: { readonly item: ItemRef };
         readonly output: ReviewActivity;
+    };
+    /** One login's pull requests merged and reviewed here; a login with none here is a failure to read. */
+    readonly contributionCounts: {
+        readonly input: { readonly login: string };
+        readonly output: ContributionCounts;
     };
 }
 type _ResolverCatalogueNamesAreExact = AssertNever<Exclude<keyof ResolverCatalogue, ResolverName>>;

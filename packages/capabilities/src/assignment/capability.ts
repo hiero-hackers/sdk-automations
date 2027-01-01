@@ -5,6 +5,7 @@
 
 import {
     declareCapability,
+    highest,
     meaningsOf,
     type Capability,
     type CapabilityView,
@@ -12,7 +13,7 @@ import {
     type PlatformHandle,
     type Skill,
 } from "@hiero-hackers/automation-core/author";
-import { highest, measure, nextAbove, requirementOf, type TierProgress } from "./gate.ts";
+import { measure, nextAbove, requirementOf, type TierProgress } from "./gate.ts";
 import {
     alreadyClaimed,
     atCap,

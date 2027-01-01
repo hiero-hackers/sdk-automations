@@ -17,6 +17,7 @@ import {
     assigneeClock,
     CANCELLED_BY,
     changesOutstanding,
+    highest,
     HOUR_MS,
     inert,
     isConflicted,
@@ -37,6 +38,7 @@ import {
     quiet,
     REVERSES_WITH,
     reviewersClock,
+    tallyCompletions,
     UNREAD,
     type ActorLookup,
     type AssigneeClock,
@@ -48,6 +50,7 @@ import {
     type PullRequestFacts,
     type ResolverAnswer,
     type ReviewActivity,
+    type Skill,
 } from "../../src/index.ts";
 
 const AT = new Date("2026-09-09T00:00:00.000Z");
@@ -233,6 +236,53 @@ describe("whether a change request is outstanding", () => {
     it("never holds with no request standing", () => {
         expect(at(null, null)).toBe(false);
         expect(at(null, ago(1))).toBe(false);
+    });
+});
+
+describe("counting completions (D272)", () => {
+    const closed = (...issues: (readonly Skill[])[]) => issues.map((skills) => ({ skills }));
+
+    it("names the hardest tier in a list, wherever it sits, and none in an empty one", () => {
+        expect(highest(["beginner", "advanced", "intermediate"])).toBe("advanced");
+        expect(highest(["advanced", "goodFirstIssue"])).toBe("advanced");
+        expect(highest(["goodFirstIssue"])).toBe("goodFirstIssue");
+        expect(highest([])).toBeNull();
+    });
+
+    it("counts each tier that has a completion, easiest first", () => {
+        expect(
+            tallyCompletions(
+                closed(["intermediate"], ["beginner"], ["beginner"], ["goodFirstIssue"]),
+            ),
+        ).toEqual({
+            total: 4,
+            tiers: [
+                { tier: "goodFirstIssue", count: 1 },
+                { tier: "beginner", count: 2 },
+                { tier: "intermediate", count: 1 },
+            ],
+            unlabelled: 0,
+        });
+    });
+
+    it("counts an issue carrying two tiers once, at the harder", () => {
+        expect(tallyCompletions(closed(["beginner", "intermediate"]))).toEqual({
+            total: 1,
+            tiers: [{ tier: "intermediate", count: 1 }],
+            unlabelled: 0,
+        });
+    });
+
+    it("counts an issue with no tier in the total, apart from every tier", () => {
+        expect(tallyCompletions(closed([], ["advanced"], []))).toEqual({
+            total: 3,
+            tiers: [{ tier: "advanced", count: 1 }],
+            unlabelled: 2,
+        });
+    });
+
+    it("counts nothing where nothing was completed", () => {
+        expect(tallyCompletions([])).toEqual({ total: 0, tiers: [], unlabelled: 0 });
     });
 });
 

@@ -72,6 +72,21 @@ function assignComment(): Buffer {
     );
 }
 
+/** The captured pull request, rewritten as opened by the person who holds the swept one. */
+function openedByAda(): Buffer {
+    const payload = capture("pull_request.opened.json").json() as {
+        pull_request: Record<string, unknown>;
+    };
+    const person = { login: "ada", id: 7, type: "User" };
+    return Buffer.from(
+        JSON.stringify({
+            ...payload,
+            pull_request: { ...payload.pull_request, user: person },
+            sender: person,
+        }),
+    );
+}
+
 /** One repository's lanes over the live seams, with GitHub scripted and every log line kept. */
 function rehearsal(repository: RepositoryRef = FIXTURE_REPOSITORY) {
     const state = { now: START, enabled: false, deliveryCapabilities: "", limited: false };
@@ -269,6 +284,72 @@ describe("request cost through the composed client and reader", () => {
         expect(statusesOf("/issues/34/timeline")).toEqual([200, 304]);
         expect(statusesOf("/pulls/34/reviews")).toEqual([200, 304, 304]);
         expect(run.built.allowance.spent().core).toBe(run.cost().core);
+    });
+
+    /** The closed list is one URL per login, so an author's second pull request reads it as a 304. */
+    it("asks for an author's completed issues on each of their pull requests, and is charged once", async () => {
+        const run = rehearsal();
+        run.state.deliveryCapabilities = `  prDashboard:\n    enabled: true\n${DASHBOARD_CHECKS}    authorRecord:\n      enabled: true\n`;
+        const issueLists = (from: number) =>
+            run.calls
+                .slice(from)
+                .filter(({ path }) => path.endsWith("/issues"))
+                .map(({ status }) => status);
+
+        const outcome = await run.deliveries.decide({
+            deliveryId: "00000000-0000-4000-8000-000000000002",
+            eventName: "pull_request",
+            payload: openedByAda(),
+            receivedAt: START.toISOString(),
+        });
+        const delivered = run.calls.length;
+        const cold = await run.fire();
+
+        expect(outcome).toEqual({ kind: "completed", record: "decision" });
+        expect(cold).toMatchObject({ decided: 2, unread: 0 });
+        expect(issueLists(0).slice(0, 1)).toEqual([200]);
+        // The sweep's own open list, then the closed list the delivery already paid for.
+        expect(issueLists(delivered)).toEqual([200, 304]);
+        expect(run.built.allowance.spent().core).toBe(run.cost().core);
+    });
+
+    /** The record's two reads: the author's closed list on core, and one search request on GraphQL. */
+    it("charges the author's record one list read and one GraphQL point a pull request", async () => {
+        const run = rehearsal();
+        const record = "    authorRecord:\n      enabled: true\n      pullRequests: true\n";
+        run.state.deliveryCapabilities = `  prDashboard:\n    enabled: true\n${DASHBOARD_CHECKS}${record}`;
+
+        const outcome = await run.deliveries.decide({
+            deliveryId: "00000000-0000-4000-8000-000000000003",
+            eventName: "pull_request",
+            payload: openedByAda(),
+            receivedAt: START.toISOString(),
+        });
+
+        expect(outcome).toEqual({ kind: "completed", record: "decision" });
+        const sent = run.calls.map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, ""));
+        expect(sent.sort()).toEqual(
+            [
+                "/contents/sdk-automations.yml",
+                "/pulls/38/commits",
+                "/pulls/38",
+                "/graphql",
+                "/issues/37",
+                "/pulls/38/reviews",
+                "/issues/38/timeline",
+                "/issues",
+                "/graphql",
+            ].sort(),
+        );
+        expect(run.cost()).toEqual({ requests: 9, core: 7, graphql: 2 });
+        expect(run.built.allowance.spent()).toEqual({ core: 7, graphql: 2, mutations: 0 });
+        const decided = run.store.ledger.decisionsOn(FIXTURE_REPOSITORY, {
+            kind: "pullRequest",
+            number: 38,
+        });
+        // Both counts were read: an unread one is a line of its own in the record.
+        expect(decided.filter(({ detail }) => detail?.includes("author's record"))).toEqual([]);
+        expect(decided.some(({ code }) => code === "wouldApply")).toBe(true);
     });
 
     it("stops a sweep at the first secondary limit and reads again after it", async () => {

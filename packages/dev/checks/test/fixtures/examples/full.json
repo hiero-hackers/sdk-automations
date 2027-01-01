@@ -45,6 +45,9 @@
                 ],
                 "remindReviewers": {
                     "enabled": false
+                },
+                "authorRecord": {
+                    "enabled": false
                 }
             }
         },

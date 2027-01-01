@@ -18,6 +18,8 @@ export interface RequestTemplate {
     readonly method: "GET" | "POST";
     readonly path: string;
     readonly body?: string;
+    /** A query's string variables, filled as the path is; any other is the fixture's number. */
+    readonly variables?: Readonly<Record<string, string>>;
 }
 
 /** The six properties a reader depends on; a field it does not touch is absent. */
@@ -70,6 +72,16 @@ const LINKED_ISSUES_QUERY = `query LinkedIssues($owner: String!, $repo: String!,
  * one `$n{i}` and one `p{i}:` per pull request; one alias is enough to check the shape.
  */
 const LINKED_ISSUES_BATCH_QUERY = `query LinkedIssuesBatch($owner: String!, $repo: String!, $n0: Int!) { repository(owner: $owner, name: $repo) { p0: pullRequest(number: $n0) { number closingIssuesReferences(first: 100, excludeUserLinked: true) { nodes { number repository { nameWithOwner } } pageInfo { hasNextPage endCursor } } } } }`;
+
+/** The query `contributionCounts` sends; each variable is one search. */
+const CONTRIBUTION_COUNTS_QUERY = `query ContributionCounts($authored: String!, $merged: String!, $reviewed: String!) {
+  rateLimit { cost }
+  authored: search(query: $authored, type: ISSUE) { issueCount }
+  merged: search(query: $merged, type: ISSUE) { issueCount }
+  reviewed: search(query: $reviewed, type: ISSUE) { issueCount }
+}`;
+
+const PULLS = "repo:{o}/{r} is:pr";
 
 const LINKED = "data.repository.pullRequest.closingIssuesReferences";
 
@@ -297,6 +309,34 @@ export const SHAPE_RECORDS: readonly ShapeRecord[] = [
                 "assignees[].login",
                 "pull_request?",
                 "state_reason",
+            ],
+        },
+    },
+    {
+        name: "contributionCounts",
+        row: "Count one person's pull requests",
+        request: {
+            method: "POST",
+            path: "/graphql",
+            body: CONTRIBUTION_COUNTS_QUERY,
+            variables: {
+                authored: `${PULLS} author:{login}`,
+                merged: `${PULLS} is:merged author:{login}`,
+                reviewed: `${PULLS} reviewed-by:{login} -author:{login}`,
+            },
+        },
+        fixture: "MERGED_LOGIN",
+        shape: {
+            status: 200,
+            permission: "issues:read+pull_requests:read",
+            headers: [],
+            pagination: "none",
+            conditional: "none",
+            fields: [
+                "data.rateLimit.cost",
+                "data.authored.issueCount",
+                "data.merged.issueCount",
+                "data.reviewed.issueCount",
             ],
         },
     },

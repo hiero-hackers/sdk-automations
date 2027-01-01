@@ -17,6 +17,7 @@ import {
     type AdmittedCapability,
     type CommitAttestation,
     type ConfigAtHead,
+    type ContributionCounts,
     type ItemRef,
     type RepositoryConfig,
     type RepositoryRef,
@@ -34,6 +35,7 @@ import {
     type GitHubHttpClient,
 } from "../client/contract.ts";
 import { decodeContents } from "./config.ts";
+import { readContributionCounts } from "./counts.ts";
 import type { RepositoryReads } from "./facts.ts";
 import { httpFailure, unavailable, type ResolverFailure } from "./failures.ts";
 import { instant, MAX_COMMITS, readChangesRequestedAt, readReviewActivity } from "./items.ts";
@@ -76,6 +78,8 @@ export const CONFIRMED_RESOLVER_READS = [
     "changesRequested",
     // the same reviews list, and the item timeline on a pull request number — Pull requests R — `2026-09-12T06-31-36-229Z#10`, `#15`
     "reviewActivity",
+    // GraphQL `search(type: ISSUE) { issueCount }`, three aliases — Issues R + Pull requests R — protocol 6.17, run 53005875695
+    "contributionCounts",
 ] as const satisfies readonly ResolverName[];
 
 /** One of `CONFIRMED_RESOLVER_READS` — a name the dispatch below must answer. */
@@ -584,6 +588,17 @@ function isAutomationActor(input: unknown): ResolverAnswer<boolean> {
         : unavailable("isAutomationActor requires a valid login");
 }
 
+/** The `contributionCounts` arm: the login, then the search read (`counts.ts`). */
+async function contributionCounts(
+    options: ResolverSourceOptions,
+    input: unknown,
+): Promise<ResolverAnswer<ContributionCounts>> {
+    const login = field(input, "login");
+    return typeof login === "string"
+        ? readContributionCounts(options, login)
+        : unavailable("contributionCounts requires a valid login");
+}
+
 export function createResolverSource(options: ResolverSourceOptions): ResolverSource {
     // Exhaustive, with no default arm: a new `RESOLVER_NAMES` entry is a compile error.
 
@@ -619,6 +634,8 @@ export function createResolverSource(options: ResolverSourceOptions): ResolverSo
                 return changesRequested(options, input);
             case "reviewActivity":
                 return reviewActivity(options, input);
+            case "contributionCounts":
+                return contributionCounts(options, input);
         }
     };
     // The one erasure: the switch above is what makes the per-name pairing true.

@@ -1,6 +1,6 @@
 /** assignment's skill gate: whether a tier is open to someone with these completions. It asks nothing. */
 
-import { SKILL_TIERS, type Skill } from "@hiero-hackers/automation-core/author";
+import { highest, SKILL_TIERS, type Skill } from "@hiero-hackers/automation-core/author";
 
 /** Completions of the tier below that open each tier; the easiest tier has none below it. */
 export type GateNumbers = Readonly<Record<Exclude<Skill, "goodFirstIssue">, number>>;
@@ -20,14 +20,6 @@ export interface TierProgress extends Requirement {
 
 /** A tier's place in core's order, easiest first. */
 const rank = (tier: Skill): number => SKILL_TIERS.indexOf(tier);
-
-/** The hardest tier in a list: an issue carrying two is the harder one's (D272). */
-export function highest(tiers: readonly Skill[]): Skill | null {
-    return tiers.reduce<Skill | null>(
-        (top, tier) => (top === null || rank(tier) > rank(top) ? tier : top),
-        null,
-    );
-}
 
 /** The nearest mapped tier above `tier`; `null` where the repository maps none. */
 export function nextAbove(mapped: readonly Skill[], tier: Skill): Skill | null {
