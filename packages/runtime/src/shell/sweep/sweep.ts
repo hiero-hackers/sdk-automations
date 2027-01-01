@@ -195,6 +195,11 @@ const deferred = (firing: Firing, spent: Spent = NOTHING): Swept => ({
 /** A firing nothing stopped. */
 const ran = (swept: Swept): Fired => ({ swept, stopped: null, failure: null });
 
+/** Did the request allowance hold back one of this item's effects? The write cap is not that. */
+const cutShort = (decided: Decided): boolean =>
+    decided.kind === "decided" &&
+    decided.outcomes.some((outcome) => outcome.code === "sweepRequestCap");
+
 /** How many of one item's effects the write cap turned away. */
 const heldBackIn = (decided: Decided): number =>
     decided.kind === "decided"
@@ -250,6 +255,10 @@ export function createSweep(options: SweepOptions): Sweep {
         return lane === "core" || lane === "graphql";
     };
 
+    /** Has a pool turned a request away since `turnedAway` refusals? The write cap is not a pool. */
+    const refusedSince = (turnedAway: number): boolean =>
+        allowance.refusals() > turnedAway && allowance.lastRefusal()?.lane !== "mutations";
+
     /** What this repository's enabled capabilities need read, per kind (D195). */
     const groupsFor = (config: RepositoryConfig): NeededGroups => ({
         issue: groupsNeeded(config, capabilities, "issue"),
@@ -297,10 +306,10 @@ export function createSweep(options: SweepOptions): Sweep {
     };
 
     /**
-     * Every open item the allowance reaches, read once, in number order.
+     * Every open item the allowance reaches, in number order: read once, then decided, before the next.
      * One list call covers both kinds because GitHub's issue list carries pull requests too.
      */
-    const readRecords = async (
+    const walkItems = async (
         firing: Firing,
         config: RepositoryConfig,
         before: Spent,
@@ -385,11 +394,14 @@ export function createSweep(options: SweepOptions): Sweep {
                   );
         };
 
-        const records: (IssueFacts | PullRequestFacts)[] = [];
         let read = 0;
+        let finished = 0;
         let reused = 0;
+        let decided = 0;
+        let unread = 0;
+        let heldBack = 0;
         for (const listedItem of eligible) {
-            // In number order, one item at a time: what a firing answered is then a prefix
+            // In number order, one item at a time: what a firing finished is then a prefix
             // of the list, which is what the cursor below hands to the next one.
 
             if (readsStalled()) break;
@@ -400,35 +412,26 @@ export function createSweep(options: SweepOptions): Sweep {
             // A record one refusal short of complete is not kept, and the cursor stays
             // before it: the next firing reads the item again (D192).
 
-            if (allowance.refusals() > turnedAway) break;
+            if (refusedSince(turnedAway)) break;
             read += 1;
-            records.push(record);
-            if (stored !== undefined) {
+            if (stored === undefined) {
+                // Written back as this firing read it; a reused read keeps its own `readAt`,
+                // so reuse can never carry a read past `SNAPSHOT_MAX_AGE` (D193).
+
+                reads.putSnapshot({
+                    item: listedItem.item,
+                    updatedAt: listedItem.updatedAt.toISOString(),
+                    readAt: readAt.toISOString(),
+                    facts: encodeSnapshot(
+                        storedOf(record, groups[kind], closes.get(number) ?? UNREAD),
+                    ),
+                });
+            } else {
                 reused += 1;
-                continue;
             }
-            // Written back as this firing read it; a reused read keeps its own `readAt`,
-            // so reuse can never carry a read past `SNAPSHOT_MAX_AGE` (D193).
+            if (groups[kind].some((group) => factGroupUnread(record, group))) unread += 1;
+            // One mutation lane for the firing: what it holds back is decided again next time.
 
-            reads.putSnapshot({
-                item: listedItem.item,
-                updatedAt: listedItem.updatedAt.toISOString(),
-                readAt: readAt.toISOString(),
-                facts: encodeSnapshot(storedOf(record, groups[kind], closes.get(number) ?? UNREAD)),
-            });
-        }
-        const reading = spent();
-        const remaining = eligible.length - read;
-        const resumeAfter =
-            remaining === 0 ? null : (eligible[read - 1]?.item.number ?? firing.resumeAfter);
-
-        // One mutation lane for the firing: what it holds back is decided again next time.
-
-        let decided = 0;
-        let unread = 0;
-        let heldBack = 0;
-        for (const record of records) {
-            if (groups[record.kind].some((group) => factGroupUnread(record, group))) unread += 1;
             const answer = await processor.decideItem(
                 { kind: "facts", scheduleId, facts: record },
                 config,
@@ -437,7 +440,15 @@ export function createSweep(options: SweepOptions): Sweep {
             );
             heldBack += heldBackIn(answer);
             decided += 1;
+            // An item the request allowance cut is not finished: the next firing starts at it.
+
+            if (refusedSince(turnedAway) || cutShort(answer)) break;
+            finished += 1;
         }
+        const total = spent();
+        const remaining = eligible.length - finished;
+        const resumeAfter =
+            remaining === 0 ? null : (eligible[finished - 1]?.item.number ?? firing.resumeAfter);
         if (resumeAfter !== null) {
             log({
                 event: "sweepPartial",
@@ -445,10 +456,9 @@ export function createSweep(options: SweepOptions): Sweep {
                 read,
                 remaining,
                 resumeAfter,
-                requests: reading.core,
+                requests: total.core,
             });
         }
-        const total = spent();
         return ran({
             items: listed.items.length,
             decided,
@@ -486,7 +496,7 @@ export function createSweep(options: SweepOptions): Sweep {
                 };
             }
             if (wantsSweeping(read.config, capabilities)) {
-                return await readRecords(firing, read.config, before);
+                return await walkItems(firing, read.config, before);
             }
             return ran(nothingRead(firing, spent()));
         } catch (error) {

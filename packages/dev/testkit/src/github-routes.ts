@@ -315,6 +315,18 @@ export function githubScript(script: GitHubScript) {
     const calls: GitHubCall[] = [];
     const poolLimit = script.poolLimit ?? POOL_LIMIT;
     let ids = 0;
+    const charged = new Map<string, number>();
+    let tallied = 0;
+    /** The calls one pool was charged for in one window, tallied as `calls` grows. */
+    const chargedIn = (pool: string, window: number): number => {
+        for (; tallied < calls.length; tallied += 1) {
+            const call = calls[tallied];
+            if (call?.status !== 200) continue;
+            const key = `${call.pool}:${String(call.window)}`;
+            charged.set(key, (charged.get(key) ?? 0) + 1);
+        }
+        return charged.get(`${pool}:${String(window)}`) ?? 0;
+    };
     const answer = (request: GitHubRequest): GitHubReply => {
         const { path } = request;
         const route = path.replace(/^\/repos\/[^/]+\/[^/]+/, "");
@@ -330,13 +342,7 @@ export function githubScript(script: GitHubScript) {
         const pool = route === "/graphql" ? "graphql" : "core";
         const limits = (etag?: string): Record<string, string> => ({
             "x-ratelimit-limit": String(poolLimit),
-            "x-ratelimit-remaining": String(
-                poolLimit -
-                    calls.filter(
-                        (call) =>
-                            call.pool === pool && call.status === 200 && call.window === window,
-                    ).length,
-            ),
+            "x-ratelimit-remaining": String(poolLimit - chargedIn(pool, window)),
             "x-ratelimit-reset": String(Math.floor((window + HOUR) / 1_000)),
             "x-ratelimit-resource": pool,
             ...(etag === undefined ? {} : { etag }),
@@ -353,7 +359,7 @@ export function githubScript(script: GitHubScript) {
                 }),
             };
         }
-        // The world answers in full every time: a state that moves must never read as a 304.
+        // A world read is tagged by its content, so a state that moves never reads as a 304.
         const held = script.world?.answer(request.method, route, request.body);
         if (held !== undefined) {
             if (writing && script.losesWriteReply?.(request.method, route) === true) {
@@ -369,11 +375,15 @@ export function githubScript(script: GitHubScript) {
                     ? pageOf(held.body, path, request.query)
                     : { body: held.body };
             const link = page.link === undefined ? {} : { link: page.link };
-            calls.push({ method: request.method, path, status: held.status, pool, window });
+            const text = JSON.stringify(page.body);
+            const etag =
+                request.method === "GET" && held.status === 200 ? `"${BLOB(text)}"` : undefined;
+            const status = etag !== undefined && request.ifNoneMatch === etag ? 304 : held.status;
+            calls.push({ method: request.method, path, status, pool, window });
             return {
-                status: held.status,
-                headers: { ...limits(), ...link },
-                body: JSON.stringify(page.body),
+                status,
+                headers: { ...limits(etag), ...link },
+                body: status === 304 ? null : text,
             };
         }
         if (writing) {

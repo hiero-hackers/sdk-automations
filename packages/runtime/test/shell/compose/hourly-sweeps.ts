@@ -34,8 +34,11 @@ export function sweeping(options: Sweeping) {
     });
     const github = scriptedGitHub({ now: clock, config: () => config, world, ...options.script });
 
-    /** One scheduled run at `instant`. */
-    const sweepAt = async (instant: Date): Promise<RunOutcome> => {
+    /** One scheduled run at `instant`, handed the cursor the run before it left. */
+    const sweepAt = async (
+        instant: Date,
+        resumeAfter: number | null = null,
+    ): Promise<RunOutcome> => {
         at = instant;
         restart();
         return await runAction(runFor({ event: "schedule", armed: true, repository }), {
@@ -44,10 +47,11 @@ export function sweeping(options: Sweeping) {
             clock,
             log: () => undefined,
             capabilities,
+            resumeAfter,
         });
     };
     /** One scheduled run `day` days after the route table's items were last updated. */
-    const sweepOn = (day: number): Promise<RunOutcome> =>
-        sweepAt(new Date(new Date(UPDATED).getTime() + day * DAY_MS));
+    const sweepOn = (day: number, resumeAfter: number | null = null): Promise<RunOutcome> =>
+        sweepAt(new Date(new Date(UPDATED).getTime() + day * DAY_MS), resumeAfter);
     return { world, calls: github.calls, sweepAt, sweepOn };
 }
