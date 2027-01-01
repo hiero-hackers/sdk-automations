@@ -322,7 +322,12 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
             });
             const raised = field(answer.body, "workflow_run_id");
             if (typeof raised === "number") {
-                const run = await call("GET", `${repository}/actions/runs/${String(raised)}`);
+                const runPath = `${repository}/actions/runs/${String(raised)}`;
+                const run = await readUntil(
+                    () => call("GET", runPath, { accept: [200, 404] }),
+                    (read) => read.status !== 404,
+                );
+                if (run.status === 404) throw new Halt(`GET ${runPath} still answered 404`);
                 const created = field(run.body, "created_at");
                 if (typeof created === "string") return created;
             }

@@ -8,6 +8,28 @@ const ORIGINAL = "mode: observe\n";
 
 const answer = (status: number, body: unknown = {}): Answer => ({ status, body, date: null });
 
+describe("the run named by a dispatch", () => {
+    const created = "2026-12-29T12:00:00Z";
+    const dispatched = () =>
+        vi.fn<Call>().mockResolvedValueOnce(answer(200, { workflow_run_id: 42 }));
+
+    it("waits for the named run without dispatching again", async () => {
+        const call = dispatched()
+            .mockResolvedValueOnce(answer(404))
+            .mockResolvedValueOnce(answer(200, { created_at: created }));
+
+        expect(await createSandbox(call, "me", "sandbox").dispatch()).toBe(created);
+        const read = ["GET", "/repos/me/sandbox/actions/runs/42", { accept: [200, 404] }];
+        expect(call.mock.calls.slice(1)).toEqual([read, read]);
+    });
+
+    it("halts when the run never appears", async () => {
+        const call = dispatched().mockResolvedValue(answer(404));
+        await expect(createSandbox(call, "me", "sandbox").dispatch()).rejects.toThrow(/42.*404/);
+        expect(call).toHaveBeenCalledTimes(6);
+    });
+});
+
 /** A blob's sha is its content, as git's is. */
 const shown = (text: string): Answer =>
     answer(200, { sha: `blob:${text}`, content: Buffer.from(text).toString("base64") });
