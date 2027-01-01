@@ -167,6 +167,9 @@ export function createFactsReader(options: FactsReaderOptions): FactsReader {
         number: number,
         logins: readonly string[],
     ): Promise<Read<readonly AssigneeClock[]>> => {
+        // Nobody assigned, no clock: neither page is worth a call.
+
+        if (logins.length === 0) return { ok: true, value: [] };
         const assigned = await readAssignedAt(context, number, walk);
         if (!assigned.ok) return assigned;
         // No spelling, no command: no comment page is worth a call.

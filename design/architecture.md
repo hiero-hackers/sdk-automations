@@ -129,11 +129,11 @@ cursor the last run carried (D261).
    to the next run (D248). The example workflow fires hourly, because `MIN_REAP_HOURS` is two hours.
 
 An item unchanged since a stored read is decided from that read (D193). The Action hands the sweep
-no stored reads, so every firing pays the cold price (D263): an issue costs its timeline and, where
-the repository maps a `working` spelling, its comments; a pull request costs its timeline, comments,
-reviews, the pull request and its commits. Protocol 8.4 measured 362 core requests and one GraphQL
-point over 171 open items. `packages/runtime/test/shell/compose/cost.test.ts` pins the scripted
-count for each capability.
+no stored reads, so every firing pays the cold price (D263): an assigned issue costs its timeline
+and, where the repository maps a `working` spelling, its comments, and an unassigned one costs
+nothing; a pull request costs its timeline, reviews, the pull request and its commits, and its
+comments only where it has an assignee. `packages/runtime/test/shell/compose/cost.test.ts` pins the
+scripted count for each capability.
 
 *Sources: `packages/runtime/src/shell/sweep/sweep.ts`, `packages/runtime/src/adapter/reads/facts.ts`,
 `packages/runtime/src/adapter/reads/items.ts`.*

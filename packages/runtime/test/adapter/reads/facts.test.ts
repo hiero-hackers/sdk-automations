@@ -547,6 +547,21 @@ describe("the links group", () => {
         expect(urls().some((url) => url.includes("/issues/12/"))).toBe(false);
     });
 
+    it("lists a linked issue nobody is assigned to, and reads no page of it", async () => {
+        const { reader, urls } = readerOver({
+            ...wholeRepository(),
+            "/issues?": json([{ ...ISSUE_ROW, assignees: [] }, PULL_ROW]),
+        });
+        const items = await listed(reader);
+
+        const record = await pullFacts(reader, items[1]!, [items[0]!]);
+
+        expect(record.links).toEqual({
+            issues: [{ item: { kind: "issue", number: 12 }, assignees: [] }],
+        });
+        expect(urls().some((url) => url.includes("/issues/12/"))).toBe(false);
+    });
+
     it("goes unread when a linked issue's clocks cannot be read", async () => {
         const { reader } = readerOver({
             ...wholeRepository(),
@@ -954,6 +969,20 @@ describe("what one cold item sends", () => {
         expect(walked(urls, listCalls)).toEqual([`${REPO}/issues/12/timeline`]);
     });
 
+    it("sends nothing for an issue nobody is assigned to", async () => {
+        const { reader, urls } = readerOver({
+            ...coldRepository(),
+            "/issues?": json([{ ...ISSUE_ROW, assignees: [] }, PULL_ROW]),
+        });
+        const items = await listed(reader);
+        const listCalls = urls().length;
+
+        const record = await reader.issueFacts(items[0]!, []);
+
+        expect(record.assignees).toEqual([]);
+        expect(walked(urls, listCalls)).toEqual([]);
+    });
+
     it("reads a pull request in five: timeline, comments, reviews, pull, commits", async () => {
         const { reader, urls } = readerOver(coldRepository());
         const items = await listed(reader);
@@ -1055,6 +1084,27 @@ describe("what one cold item sends", () => {
             `${REPO}/issues/34/timeline`,
             `${REPO}/pulls/34/reviews`,
             `${REPO}/pulls/34`,
+            `${REPO}/pulls/34/commits`,
+        ]);
+    });
+
+    it("reads a pull request nobody is assigned to in four, with no comments", async () => {
+        const { reader, urls } = readerOver({
+            ...coldRepository(),
+            "/issues?": json([ISSUE_ROW, { ...PULL_ROW, assignees: [] }]),
+        });
+        const items = await listed(reader);
+        const closes = await closesFor(reader, 34);
+        const listCalls = urls().length;
+
+        const record = await reader.pullRequestFacts(items[1]!, [], closes);
+
+        expect(record.assignees).toEqual([]);
+        expect(record.review).not.toBe(UNREAD);
+        expect(walked(urls, listCalls)).toEqual([
+            `${REPO}/pulls/34/reviews`,
+            `${REPO}/pulls/34`,
+            `${REPO}/issues/34/timeline`,
             `${REPO}/pulls/34/commits`,
         ]);
     });
