@@ -1,5 +1,5 @@
 {
-    "probedAt": "2027-01-01T09:07:42.224Z",
+    "probedAt": "2027-01-01T09:26:14.389Z",
     "sandbox": "exploreriii/automation-sandbox",
     "results": [
         {
@@ -35,6 +35,10 @@
             "ok": true
         },
         {
+            "name": "reviewActivity",
+            "ok": true
+        },
+        {
             "name": "lastCommitAt",
             "ok": true
         },
@@ -52,6 +56,10 @@
         },
         {
             "name": "completedAssignments",
+            "ok": true
+        },
+        {
+            "name": "contributionCounts",
             "ok": true
         },
         {
