@@ -1,0 +1,35 @@
+mode: dry-run
+
+capabilities:
+  triageQueue:
+    enabled: true
+  prDashboard:
+    enabled: true
+    checks:
+      dcoSignoff:
+        enabled: true
+      gpgSignature:
+        enabled: true
+      mergeConflicts:
+        enabled: true
+      linkedIssues:
+        enabled: true
+  configReport:
+    enabled: true
+  assignment:
+    enabled: true
+    autoAssign:
+      enabled: true
+      maxOpen: 1
+    unassign:
+      enabled: true
+  inactivity:
+    enabled: true
+    issues:
+      enabled: true
+
+mappings:
+  commands:
+    assign: /assign
+    unassign: /unassign
+    working: /working
