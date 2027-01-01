@@ -91,7 +91,8 @@ starts over; one it cannot write fails the run.
 
 A sweep stops itself after `sweep-minutes`, 15 unless the workflow sets another number, and the
 run's summary says how many items it left for the next run. Keep it under the job's
-`timeout-minutes`: a run the timeout stops keeps no place.
+`timeout-minutes`: a run the timeout stops keeps no place. A repository with more than 5,000 open
+issues and pull requests is not swept: the run ends with no decision and says the list is too long.
 
 ## Going active with a backlog
 

@@ -1,6 +1,6 @@
 /**
- * The sweep at a size no fixture has: what a large repository is charged for each item, and a pass
- * its allowance keeps cutting short.
+ * The sweep at a size no fixture has: what a large repository is charged for each item, a list
+ * longer than a thousand, and a pass its allowance keeps cutting short.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -80,6 +80,39 @@ mappings:
         // The dashboard asks again for four pages of each of the 300 pull requests.
         expect(reads.length - charged.length).toBe(4 * 300);
         expect(new Set(charged).size).toBe(charged.length);
+    });
+});
+
+describe("a sweep over 1,800 open items", () => {
+    const CONFIG = `schemaVersion: 2
+mode: dry-run
+capabilities:
+  inactivity:
+    enabled: true
+    issues:
+      enabled: true
+mappings:
+  commands:
+    working: /working
+`;
+    /** Every item an issue nobody holds, but one past the thousandth. */
+    const seeds = Array.from({ length: 1800 }, (_, index): WorldSeed => {
+        const number = index + 1;
+        const held = number === 1500 ? { assignees: ["ada"], assignedAt: UPDATED } : {};
+        return { number, author: "ada", updatedAt: UPDATED, ...held };
+    });
+
+    it("reads all eighteen pages of the list and decides every item on them", async () => {
+        const sweeps = sweeping({ config: CONFIG, seeds });
+
+        const outcome = await sweeps.sweepOn(0);
+
+        const paths = sweeps.calls.map(({ path }) => path);
+        expect(outcome.undecided).toBeNull();
+        expect(outcome.swept).toMatchObject({ items: 1800, decided: 1800, unread: 0 });
+        expect(outcome.swept).toMatchObject({ remaining: 0, stoppedBy: null });
+        expect(paths.filter((path) => path.endsWith("/issues"))).toHaveLength(18);
+        expect(paths.filter((path) => path.endsWith("/issues/1500/timeline"))).toHaveLength(1);
     });
 });
 

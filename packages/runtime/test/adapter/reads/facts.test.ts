@@ -364,9 +364,59 @@ describe("the open-item list", () => {
 
         await expect(reader.openItems()).resolves.toEqual({
             ok: false,
-            detail: "the open-item list: the list is longer than 10 pages",
+            detail: "the open-item list: the list is longer than 50 pages",
         });
-        expect(urls()).toHaveLength(10);
+        expect(urls()).toHaveLength(50);
+    });
+
+    it("reads a list of fifty pages whole: five thousand open items", async () => {
+        const row = (number: number) => ({ ...ISSUE_ROW, number, assignees: [] });
+        const pages = Object.fromEntries(
+            Array.from({ length: 50 }, (_, index) => [
+                // The trailing `&` keeps page 5 from answering for page 50.
+                `&page=${String(index + 1)}&`,
+                json(
+                    [row(index + 1)],
+                    index < 49 ? { link: '<https://api.github.com/x?after=c>; rel="next"' } : {},
+                ),
+            ]),
+        );
+        const { reader, urls } = readerOver(pages);
+
+        const items = await listed(reader);
+
+        expect(items.map(({ item }) => item.number)).toEqual(
+            Array.from({ length: 50 }, (_, index) => index + 1),
+        );
+        expect(urls()).toHaveLength(50);
+    });
+
+    it("lists once an item a shifting list carried onto the next page too", async () => {
+        const moved = { ...ISSUE_ROW, number: 98, assignees: [] };
+        const { reader } = readerOver({
+            "&page=1": json([ISSUE_ROW, moved], {
+                link: '<https://api.github.com/x?after=c1>; rel="next"',
+            }),
+            "&page=2": json([moved, { ...ISSUE_ROW, number: 99, assignees: [] }]),
+        });
+
+        const items = await listed(reader);
+
+        expect(items.map(({ item }) => item.number)).toEqual([12, 98, 99]);
+    });
+
+    it("is unusable when the second copy of an item cannot be read", async () => {
+        const { reader } = readerOver({
+            "&page=1": json([ISSUE_ROW], {
+                link: '<https://api.github.com/x?after=c1>; rel="next"',
+            }),
+            "&page=2": json([{ ...ISSUE_ROW, updated_at: "never" }]),
+        });
+
+        await expect(reader.openItems()).resolves.toEqual({
+            ok: false,
+            detail: "the open-item list carried an unreadable item",
+        });
     });
 
     it.each([
