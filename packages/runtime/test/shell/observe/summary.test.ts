@@ -37,7 +37,10 @@ const pull = (number: number): ItemRef => ({ kind: "pullRequest", number });
 const LOWERED =
     "The configuration asked for `active`; it was decided as `dry-run` because the workflow did not arm writes.";
 const ABSENT =
-    "No `sdk-automations.yml` at the default branch: nothing is enabled, so nothing was decided.";
+    "No `hammock.yml` at the default branch: nothing is enabled, so nothing was decided.";
+
+const LEGACY_PATH =
+    "The configuration was read from `sdk-automations.yml`. Rename it to `hammock.yml`: the old name is still read, and where both exist only `hammock.yml` is.";
 
 const UNEVENTFUL: Omit<RunOutcome, "exitCode"> = {
     kind: "delivery",
@@ -45,6 +48,7 @@ const UNEVENTFUL: Omit<RunOutcome, "exitCode"> = {
     effects: [],
     modeLowered: false,
     configAbsent: false,
+    configLegacyPath: false,
     pullRequestEvents: null,
     undecided: null,
     failure: null,
@@ -288,6 +292,13 @@ describe("the opening notices", () => {
 
         expect(prose(renderSummary(new Store(), RUN, outcome))).toEqual([ABSENT]);
         expect(annotations(outcome)).toEqual([`::warning::${ABSENT}`]);
+    });
+
+    it("says when the file was read under its earlier name, in a line and a notice", () => {
+        const outcome = outcomeOf({ configLegacyPath: true });
+
+        expect(prose(renderSummary(new Store(), RUN, outcome))).toEqual([LEGACY_PATH]);
+        expect(annotations(outcome)).toEqual([`::notice::${LEGACY_PATH}`]);
     });
 
     it("says pull-request runs are refused, as a warning, and only notes them where unconfirmed", () => {

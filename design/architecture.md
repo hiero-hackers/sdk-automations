@@ -174,7 +174,7 @@ The route one label takes:
 | # | Hop | What it protects |
 |---|---|---|
 | 1 | GitHub starts a workflow run for the event; the Action reads the payload file and hands the delivery lane the run's one delivery | the run decides the bytes GitHub sent, under the run's own id |
-| 2 | The delivery lane names the repository the payload is from, then loads the repository's `sdk-automations.yml` through the config source | a rejected config records why and acts on nothing |
+| 2 | The delivery lane names the repository the payload is from, then loads the repository's `hammock.yml` through the config source | a rejected config records why and acts on nothing |
 | 3 | The delivery becomes facts: the normalizer reads the payload's labels and state, projects them through the repository's mappings into a `Projection`, and marks `unread` every fact group its row in `PRODUCERS` does not name | a capability never sees a label string, and never sees a group nobody read |
 | 4 | `decide()` finds the enabled capabilities whose declaration reads this fact kind and whose needed groups were read, projects each a view of its own settings and the mapped names, and calls `evaluate` | isolation: a capability sees its block, the names of the mappings, and its declared resolvers — nothing else (P3, P4) |
 | 5 | The capability returns intents: "set `awaitingTriage`, because `issueWithoutPosition`, claiming the item is open and the meaning absent" | an intent is a request, dated by its occasion, with a stable identity |

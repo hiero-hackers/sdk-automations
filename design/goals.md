@@ -15,7 +15,7 @@ days, every Python SDK bot migrated or declined in writing, and `v1.0.0` atteste
 ## Goals
 
 1. **Each capability is separate.** It is switched on, off and configured without affecting another.
-2. **Every repository makes a configuration-driven choice,** in `sdk-automations.yml` on its default
+2. **Every repository makes a configuration-driven choice,** in `hammock.yml` on its default
    branch.
 3. **Each config combination safely defaults.** No configuration means no workflow-changing writes,
    and every user-facing capability defaults to off.

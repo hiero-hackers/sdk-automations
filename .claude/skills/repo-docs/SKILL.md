@@ -42,7 +42,7 @@ A title, then sections of tables, code blocks, diagrams and the rules a reader a
 
 ## Limits
 
-- The root README and each package's: 60 lines (`packages/dev/checks/test/bare-bones.test.ts`).
+- The root README: 200 lines. Each package's: 60 (`packages/dev/checks/test/bare-bones.test.ts`).
 - Every `pnpm` command CI runs is named in `CONTRIBUTING.md` or the README
   (`packages/dev/checks/test/docs.test.ts`).
 - Prettier does not format markdown. Wrap at about 100 columns.

@@ -1,5 +1,5 @@
 /**
- * What a parsed `sdk-automations.yml` makes each capability do: its state once
+ * What a parsed `hammock.yml` makes each capability do: its state once
  * merged, a sentence for everything switched on, and the values beside them.
  * No comparison and no markdown layout: those are `compare.ts` and `render.ts`.
  */

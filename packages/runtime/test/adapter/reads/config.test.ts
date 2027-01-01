@@ -5,8 +5,13 @@
  */
 
 import { Buffer } from "node:buffer";
-import { describe, expect, it } from "vitest";
-import { ABSENT_CONFIG_REVISION, CONFIG_PATH, revisionOf } from "@hiero-hackers/automation-core";
+import { describe, expect, it, vi } from "vitest";
+import {
+    ABSENT_CONFIG_REVISION,
+    CONFIG_PATH,
+    LEGACY_CONFIG_PATH,
+    revisionOf,
+} from "@hiero-hackers/automation-core";
 import { githubConfigSource } from "../../../src/adapter/reads/config.ts";
 import { failure, httpHarness as harness, success } from "../harness.ts";
 
@@ -14,6 +19,8 @@ const SHA = "0123456789abcdef0123456789abcdef01234567";
 const REPOSITORY = { owner: "hiero-hackers", repo: "sdk-automations" };
 const REPO_URL = "https://api.github.com/repos/hiero-hackers/sdk-automations";
 const CONFIG_URL = `${REPO_URL}/contents/${CONFIG_PATH}`;
+const LEGACY_URL = `${REPO_URL}/contents/${LEGACY_CONFIG_PATH}`;
+const NOT_THERE = (): Response => failure(404, "Not Found");
 
 function fileBody(text: string, overrides: Readonly<Record<string, unknown>> = {}): string {
     return JSON.stringify({
@@ -27,13 +34,18 @@ function fileBody(text: string, overrides: Readonly<Record<string, unknown>> = {
 
 function source(steps: Parameters<typeof harness>[0]) {
     const built = harness(steps);
-    const configSource = githubConfigSource({ client: built.client, repository: REPOSITORY });
-    return { load: () => configSource.load(), scripted: built.scripted };
+    const onLegacyPath = vi.fn();
+    const configSource = githubConfigSource({
+        client: built.client,
+        repository: REPOSITORY,
+        onLegacyPath,
+    });
+    return { load: () => configSource.load(), scripted: built.scripted, onLegacyPath };
 }
 
 describe("the live configuration source", () => {
     it("reads a committed file and records its content hash", async () => {
-        const { load, scripted } = source([success(fileBody("mode: observe\n"))]);
+        const { load, scripted, onLegacyPath } = source([success(fileBody("mode: observe\n"))]);
 
         await expect(load()).resolves.toEqual({
             ok: true,
@@ -42,6 +54,41 @@ describe("the live configuration source", () => {
         expect(scripted.calls).toHaveLength(1);
         expect(scripted.calls[0]!.url).toBe(CONFIG_URL);
         expect(new URL(scripted.calls[0]!.url).search).toBe("");
+        expect(onLegacyPath).not.toHaveBeenCalled();
+    });
+
+    it("reads the file under its earlier name where its own is not there, and says so", async () => {
+        const { load, scripted, onLegacyPath } = source([
+            NOT_THERE(),
+            success(fileBody("mode: observe\n")),
+        ]);
+
+        await expect(load()).resolves.toEqual({
+            ok: true,
+            document: { revision: revisionOf("mode: observe\n"), text: "mode: observe\n" },
+        });
+        expect(scripted.calls.map((call) => call.url)).toEqual([CONFIG_URL, LEGACY_URL]);
+        expect(onLegacyPath).toHaveBeenCalledTimes(1);
+    });
+
+    it("never passes over a defective file for the earlier name", async () => {
+        const { load, scripted, onLegacyPath } = source([success(fileBody("", { type: "dir" }))]);
+
+        await expect(load()).resolves.toMatchObject({ ok: false, permanent: true });
+        expect(scripted.calls).toHaveLength(1);
+        expect(onLegacyPath).not.toHaveBeenCalled();
+    });
+
+    it("reads a failure at the earlier name as a failed read, never absence", async () => {
+        const { load, scripted, onLegacyPath } = source([NOT_THERE(), failure(403, "forbidden")]);
+
+        await expect(load()).resolves.toMatchObject({
+            ok: false,
+            permanent: false,
+            detail: "config read failed: forbiddenUnrecognized",
+        });
+        expect(scripted.calls.map((call) => call.url)).toEqual([CONFIG_URL, LEGACY_URL]);
+        expect(onLegacyPath).not.toHaveBeenCalled();
     });
 
     it("replays the cached representation on a 304", async () => {
@@ -79,14 +126,19 @@ describe("the live configuration source", () => {
         });
     });
 
-    it("corroborates a 404 into absence only when the repository answers", async () => {
-        const { load, scripted } = source([failure(404, "Not Found"), success('{"id":1}')]);
+    it("corroborates a 404 at both names into absence only when the repository answers", async () => {
+        const { load, scripted, onLegacyPath } = source([
+            NOT_THERE(),
+            NOT_THERE(),
+            success('{"id":1}'),
+        ]);
 
         await expect(load()).resolves.toEqual({
             ok: true,
             document: { revision: ABSENT_CONFIG_REVISION, text: "" },
         });
-        expect(scripted.calls.map((call) => call.url)).toEqual([CONFIG_URL, REPO_URL]);
+        expect(scripted.calls.map((call) => call.url)).toEqual([CONFIG_URL, LEGACY_URL, REPO_URL]);
+        expect(onLegacyPath).not.toHaveBeenCalled();
     });
 
     it("corroborates only a 404 — a 403 never asks the repository", async () => {
@@ -101,14 +153,14 @@ describe("the live configuration source", () => {
     });
 
     it("treats a 404 with an invisible repository as access, not absence", async () => {
-        const { load, scripted } = source([failure(404, "Not Found"), failure(404, "Not Found")]);
+        const { load, scripted } = source([NOT_THERE(), NOT_THERE(), NOT_THERE()]);
 
         await expect(load()).resolves.toMatchObject({
             ok: false,
             permanent: false,
             detail: expect.stringContaining("access, not absence") as string,
         });
-        expect(scripted.calls).toHaveLength(2);
+        expect(scripted.calls).toHaveLength(3);
     });
 
     it.each([
@@ -157,7 +209,8 @@ describe("the live configuration source", () => {
 
     it("re-corroborates absence on every load, so a first commit binds at once", async () => {
         const built = harness([
-            failure(404, "Not Found"),
+            NOT_THERE(),
+            NOT_THERE(),
             success('{"id":1}'),
             success(fileBody("schemaVersion: 2\n")),
         ]);
@@ -172,7 +225,7 @@ describe("the live configuration source", () => {
         if (second.ok) {
             expect(second.document.text).toBe("schemaVersion: 2\n");
         }
-        expect(built.scripted.calls).toHaveLength(3);
+        expect(built.scripted.calls).toHaveLength(4);
     });
 
     it("encodes repository names as path components", async () => {

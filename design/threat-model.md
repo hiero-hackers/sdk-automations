@@ -7,7 +7,7 @@ flowchart LR
     U["Untrusted GitHub users and repository content"] --> G["GitHub"]
     W["The workflow file and its permissions"] --> R["One workflow run of the Action"]
     G -->|"Event payload and run environment"| R
-    C["sdk-automations.yml on the default branch"] -->|"Contents API"| R
+    C["hammock.yml on the default branch"] -->|"Contents API"| R
     R -->|"Workflow token"| A["GitHub API"]
     R --> S["Job summary and log"]
     R <-->|"Sweep cursor artifact"| N["The next scheduled run"]
@@ -44,8 +44,8 @@ flowchart LR
 | Threat, with an example | Required control |
 |---|---|
 | Fork code running with the repository's token — a checkout under `pull_request_target` | No checkout step, ever: the Action reads through the API. GitHub refuses the event on a public repository unless a policy allows it (D256) |
-| A pull request changing `sdk-automations.yml` to act at once | A run decides under the default branch's file only; the head's file is read to report on it, never to act |
-| A pull request changing the workflow — wider permissions, `arm-writes: "true"` | Review of `.github/workflows/` and `sdk-automations.yml`: branch protection and code owners, which the Action cannot supply |
+| A pull request changing `hammock.yml` to act at once | A run decides under the default branch's file only; the head's file is read to report on it, never to act |
+| A pull request changing the workflow — wider permissions, `arm-writes: "true"` | Review of `.github/workflows/` and `hammock.yml`: branch protection and code owners, which the Action cannot supply |
 | A replayed event — a re-run of an old run | Current observations, dated causes, stable intent keys, read-back before a resend |
 | Out-of-order events — a removal before its addition | Current observations, dated causes, state check |
 | Command abuse — `/assign` spam, spending budget and noise | Syntax, actor permission, budgets |
@@ -65,7 +65,7 @@ flowchart LR
 | A public run summary or log exposing content | Identifiers over bodies; no secret in a log |
 | Reaching arbitrary network addresses | No arbitrary callback URLs in the first design |
 
-- A fork pull request adds or edits repository content, including `sdk-automations.yml`, and the
+- A fork pull request adds or edits repository content, including `hammock.yml`, and the
   base repository's Contents API serves that file at the pull-request head commit (experiment 6.6,
   `FINDING(fork-content-via-base-api)`).
 - The configuration a run decides under is never fetched at a ref a pull request can influence.

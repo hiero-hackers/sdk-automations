@@ -5,7 +5,7 @@ import { startFakeGitHub, type FakeGitHub } from "../src/index.ts";
 
 const NOW = new Date("2026-09-15T10:00:00.000Z");
 const CONFIG = "version: 1\n";
-const CONTENTS = "/repos/o/r/contents/sdk-automations.yml";
+const CONTENTS = "/repos/o/r/contents/hammock.yml";
 
 let fake: FakeGitHub | undefined;
 

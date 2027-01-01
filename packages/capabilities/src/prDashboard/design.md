@@ -107,7 +107,7 @@ change request's own, as GitHub reports it.
 
 ## What the config looks like
 
-Proposed `sdk-automations.yml` block:
+Proposed `hammock.yml` block:
 
 ```yaml
 mode: dry-run # disabled | observe | dry-run | active — rehearse, then arm

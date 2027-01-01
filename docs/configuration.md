@@ -1,6 +1,6 @@
 # Configuration reference
 
-`sdk-automations.yml` in the repository root, read from the default branch. Start with
+`hammock.yml` in the repository root, read from the default branch. Start with
 [Installing](installing.md); [`examples/`](examples/) has files to copy.
 
 ## The file at a glance

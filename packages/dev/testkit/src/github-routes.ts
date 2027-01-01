@@ -33,6 +33,8 @@ export interface GitHubScript {
     readonly refusesWrites?: () => boolean;
     /** While true, the configuration file is absent. */
     readonly noConfig?: () => boolean;
+    /** While true, the file is at its earlier name and `hammock.yml` is not there. */
+    readonly legacyConfig?: () => boolean;
     /** The file a pull request's test merge was made on; absent is `config`, so nothing differs. */
     readonly configBefore?: () => string;
     /** The items whose writes land and read back; the route table answers everything else. */
@@ -57,6 +59,10 @@ export interface GitHubReply {
 }
 
 const WRITE_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+const CONFIG_FILE = "hammock.yml";
+const LEGACY_CONFIG_FILE = "sdk-automations.yml";
+const configFileOf = (script: GitHubScript): string =>
+    script.legacyConfig?.() === true ? LEGACY_CONFIG_FILE : CONFIG_FILE;
 const BLOB = (text: string): string => createHash("sha1").update(text).digest("hex");
 
 /** One `file` field of a commit, as GraphQL answers a text file or a path that is not there. */
@@ -67,11 +73,13 @@ const fileOf = (text: string | null) =>
 
 /**
  * The answer to `TestMerge` for the pull request asked about: a clean merge onto `main`, holding
- * `config` over `configBefore`. A missing file is `null` beside its `NOT_FOUND` error, as GitHub's.
+ * `config` over `configBefore` at the file's one path. A missing file is `null` beside its
+ * `NOT_FOUND` error, as GitHub's.
  */
 function testMerge(script: GitHubScript, requestBody: string): unknown {
-    const asked = (JSON.parse(requestBody) as { variables?: { number?: unknown } }).variables;
-    const absent = script.noConfig?.() === true;
+    const asked = (JSON.parse(requestBody) as { variables?: { number?: unknown; path?: unknown } })
+        .variables;
+    const absent = script.noConfig?.() === true || asked?.path !== configFileOf(script);
     const after = absent ? null : script.config();
     const before = absent ? null : (script.configBefore?.() ?? script.config());
     const pull = ["repository", "pullRequest", "potentialMergeCommit"];
@@ -167,8 +175,8 @@ const ROUTES: Record<string, unknown> = {
     "/issues/38/timeline": [],
     "/pulls/38": { number: 38, mergeable: true, head: { sha: "a".repeat(40) } },
     "/pulls/38/reviews": [],
-    "/pulls/38/files": [{ filename: "sdk-automations.yml", status: "modified" }],
-    "/pulls/34/files": [{ filename: "sdk-automations.yml", status: "modified" }],
+    "/pulls/38/files": [{ filename: "hammock.yml", status: "modified" }],
+    "/pulls/34/files": [{ filename: "hammock.yml", status: "modified" }],
     "/actions/workflows/refused.yml/runs": { workflow_runs: [{ conclusion: "startup_failure" }] },
     "/pulls/38/commits": [
         {
@@ -378,10 +386,14 @@ export function githubScript(script: GitHubScript) {
             };
         }
         const text = script.config();
-        const config = route === "/contents/sdk-automations.yml";
+        const named = [CONFIG_FILE, LEGACY_CONFIG_FILE].some(
+            (file) => route === `/contents/${file}`,
+        );
+        const config =
+            route === `/contents/${configFileOf(script)}` && script.noConfig?.() !== true;
         const closedList =
             route === "/issues" && new URLSearchParams(request.query).get("state") === "closed";
-        if (config && script.noConfig?.() === true) {
+        if (named && !config) {
             calls.push({ method: request.method, path, status: 404, pool, window });
             return {
                 status: 404,

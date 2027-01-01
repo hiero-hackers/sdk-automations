@@ -188,8 +188,8 @@ try {
             opened,
             0,
             "none",
-            "No `sdk-automations.yml` at the default branch",
-            "::warning::No `sdk-automations.yml`",
+            "No `hammock.yml` at the default branch",
+            "::warning::No `hammock.yml`",
         ),
     );
 

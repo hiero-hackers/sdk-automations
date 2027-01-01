@@ -4,7 +4,7 @@
  * it, and the properties its reader depends on. Shapes only — no values, no counts.
  */
 
-import { CONFIG_PATH } from "@hiero-hackers/automation-core";
+import { CONFIG_PATH } from "../action/sandbox.ts";
 import type { FixtureName } from "./fixtures.ts";
 
 /** What the link header is recorded to advertise. */
