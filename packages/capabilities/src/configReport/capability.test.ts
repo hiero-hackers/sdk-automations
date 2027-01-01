@@ -1516,7 +1516,7 @@ principals:
         expect(listed(body, "mappings")).toEqual(
             expect.arrayContaining([
                 "  awaitingTriage: @\u200beveryone \\<\\!-- hiero-automation:x --\\> \\*now\\*",
-                "  p0: \\[click\\]\\(http://evil\\)",
+                "  p0: \\[click\\]\\(http:\u200b//evil\\)",
             ]),
         );
         expect(listed(body, "principals")).toEqual(["maintainerTeam: @\u200bhere"]);
@@ -1549,7 +1549,7 @@ principals:
         });
 
         expect(shown(body).map((capability) => capability.rows)).toEqual([
-            ["guide: @\u200beveryone \\[click\\]\\(http://evil\\) \\<\\!-- marker --\\>"],
+            ["guide: @\u200beveryone \\[click\\]\\(http:\u200b//evil\\) \\<\\!-- marker --\\>"],
         ]);
         expectInert(body);
     });

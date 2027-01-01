@@ -59,7 +59,7 @@ flowchart LR
 | A multi-call effect stopping halfway | The sweep holds back whole an effect its write cap cannot finish; one cut after a call landed is reported as `partlyApplied` (D265) |
 | A tampered or stale sweep cursor | An artifact only the previous scheduled run can upload; one that cannot be read starts the sweep over (D248) |
 | The token sent to the wrong host | The API origin must be https with no path, as the runner names it |
-| A compromised release of the Action | Pin the release commit; the bundle is attested with provenance and an SBOM |
+| A compromised release of the Action | Pin the release commit; the bundle is attested with provenance and an SBOM; a tag off the default branch builds nothing |
 | A compromised dependency or build pipeline | Pinned dependencies and actions, reviewed |
 | A compromised maintainer account | Branch protection and repository permissions |
 | A public run summary or log exposing content | Identifiers over bodies; no secret in a log |
@@ -74,7 +74,7 @@ flowchart LR
 - A pull request may also try to enable a destructive action, not only zero a warning period.
 - `pull_request_target` runs the base branch's workflow, so a pull request cannot change the run
   that judges it. Secret access is unavailable to untrusted pull request code.
-- Untrusted text includes mentions, HTML comments, Markdown links, and fake markers.
+- Untrusted text includes mentions, HTML comments, Markdown links, bare addresses, and fake markers.
 - A marker is never treated as managed unless the run's own identity authored the object.
 - Under the shared identity, a workflow that starts a comment with the marker is taken for the run.
 - Capabilities receive normalized observations and narrow services, never raw tokens.
