@@ -46,13 +46,13 @@ grants.
 ## Reporting a vulnerability
 
 **Report privately at
-<https://github.com/hiero-hackers/sdk-automations/security/advisories/new>** —
+<https://github.com/hiero-hackers/hammock/security/advisories/new>** —
 GitHub's private vulnerability reporting. Please do not open a public issue for
 a suspected vulnerability.
 
 If that page is unavailable to you, report it through the LFDT (Hyperledger) in the Hiero section
 Discord at <https://discord.com/invite/hyperledger> and ask to reach a
-maintainer of `hiero-hackers/sdk-automations` privately. Do not include the
+maintainer of `hiero-hackers/hammock` privately. Do not include the
 details of the report in a public channel.
 
 **What to expect.** Expect an acknowledgement within **7 days**, an initial assessment within **14 days**,

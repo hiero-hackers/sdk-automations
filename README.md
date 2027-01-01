@@ -2,7 +2,7 @@
   <img src="design/brand/wordmark.svg" alt="Hammock" width="100%">
 </p>
 <p align="center"><b>Triage, issue claims, pull request checks and stalled-work reminders in one GitHub Action, all reading the same picture of the repository.</b></p>
-<p align="center"><a href="https://github.com/hiero-hackers/sdk-automations/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hiero-hackers/sdk-automations/actions/workflows/ci.yml/badge.svg"></a> <a href="https://github.com/hiero-hackers/sdk-automations/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/hiero-hackers/sdk-automations/actions/workflows/codeql.yml/badge.svg"></a> <a href="https://scorecard.dev/viewer/?uri=github.com/hiero-hackers/sdk-automations"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/hiero-hackers/sdk-automations/badge"></a> <a href="https://github.com/hiero-hackers/sdk-automations/releases"><img alt="Release" src="https://img.shields.io/github/v/release/hiero-hackers/sdk-automations?include_prereleases&sort=semver"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache%202.0-blue.svg"></a> <a href="https://discord.com/invite/hyperledger"><img alt="Discord" src="https://img.shields.io/badge/Discord-Hiero%20on%20LFDT-5865F2?logo=discord&logoColor=white"></a></p>
+<p align="center"><a href="https://github.com/hiero-hackers/hammock/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hiero-hackers/hammock/actions/workflows/ci.yml/badge.svg"></a> <a href="https://github.com/hiero-hackers/hammock/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/hiero-hackers/hammock/actions/workflows/codeql.yml/badge.svg"></a> <a href="https://scorecard.dev/viewer/?uri=github.com/hiero-hackers/hammock"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/hiero-hackers/hammock/badge"></a> <a href="https://github.com/hiero-hackers/hammock/releases"><img alt="Release" src="https://img.shields.io/github/v/release/hiero-hackers/hammock?include_prereleases&sort=semver"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache%202.0-blue.svg"></a> <a href="https://discord.com/invite/hyperledger"><img alt="Discord" src="https://img.shields.io/badge/Discord-Hiero%20on%20LFDT-5865F2?logo=discord&logoColor=white"></a></p>
 <p align="center"><a href="docs/installing.md">Install</a> · <a href="docs/">Docs</a> · <a href="docs/capabilities.md">Capabilities</a> · <a href="design/architecture.md">Architecture</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="SECURITY.md">Security</a></p>
 
 Hammock is a GitHub Action that takes the repetitive contributor-facing work off a repository's
@@ -11,7 +11,7 @@ maintainers through one `hammock.yml` and on`hammock.workflow`. [ Installation G
 Maintainers can accept default features or switch on the features a
 repository wants. It writes nothing until explicitly enabled, and a preview helps you confirm before merging.
 
-Pre-1.0, piloting on [hiero-hackers/analytics](https://github.com/hiero-hackers/analytics) and [hiero-hackers/sdk-automations](https://github.com/hiero-hackers/sdk-automations).
+Pre-1.0, piloting on [hiero-hackers/analytics](https://github.com/hiero-hackers/analytics) and [hiero-hackers/hammock](https://github.com/hiero-hackers/hammock).
 
 ## What Hammock offers
 
@@ -46,121 +46,73 @@ flowchart LR
 
 ## Working Examples
 
-Config key `triageQueue`. Every new issue a person opens gets the triage label. A repository can
-add a welcome, a checklist of what triage still owes, and a lock on the conversation until someone
-with triage access adds the ready label. It can also write a header and footer into an issue that
-carries one skill label, telling a contributor how to work on an issue of that level.
+Everything
+shown is something a repository switches on in `hammock.yml` and can configure.
 
-```mermaid
-flowchart LR
-    O(["Issue opened"]) --> L["Triage label added"]
-    L --> W["Welcome comment, if asked"]
-    W --> K["Conversation locked, if asked"]
-    K --> T{{"A maintainer adds the ready label"}}
-    T --> U["Unlocked, and the author told, if asked"]
-    S(["One skill label on the issue"]) --> H["Header and footer written into the issue, if asked"]
-```
+### New issue triage
 
-<p align="center"><img src="docs/readme-triage.png" alt="A triage welcome comment on a locked issue, with a checklist saying the team sets one skill label" width="760"></p>
+**New issues can receive a `status: triage` label** when can lock a conversation or block assignment until `status: ready`.
 
-## Claiming issues
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/triage-dark.webp"><img src="docs/readme/triage-light.webp" alt="A new issue: the triage label is added, a welcome comment lists the skill label the team still has to set, and the conversation is locked" width="760"></picture></p>
 
-Config key `assignment`. A contributor comments the repository's assign command, `/assign` below,
-and is assigned or told why not and what to do next. Every check after the first is optional. Their
-own unassign command releases the claim. A maintainer who assigns through GitHub is never gated or
-undone.
+**Each issue can be automatically edited to fit a skill level.** Once an issue has one skill label, Hammock
+writes a header and a footer around the author's text, which can be configured.
 
-```mermaid
-flowchart TD
-    C(["/assign on an issue"]) --> H{"Already assigned to someone else?"}
-    H -->|yes| R1["Refused: already claimed"]
-    H -->|no| D{"Marked not claimable, such as blocked or awaiting triage?"}
-    D -->|yes| R2["Refused: names the mark, and what to wait for"]
-    D -->|no| Q{"Carries a mark the repository requires, such as ready?"}
-    Q -->|no| R3["Refused: names the mark it needs"]
-    Q -->|yes| T{"Is its skill level open to this contributor?"}
-    T -->|no| R4["Refused: how many completed issues open it, and the level open now"]
-    T -->|yes| M{"Under the limit on open claims?"}
-    M -->|no| R5["Refused: at the limit"]
-    M -->|yes| W["Assigned, with a confirmation and a welcome for a newcomer"]
-```
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/issue-guide-dark.webp"><img src="docs/readme/issue-guide-light.webp" alt="An issue whose text now sits between a beginner-level header and a four-step guide to claiming it and opening a pull request" width="760"></picture></p>
 
-> Hi @alice, this issue is at the `skill: intermediate` tier, which opens here after 3 completed
-> `skill: beginner` issues. You have completed 1 so far. Issues at the `skill: beginner` tier are
-> open to you.
+A beginner issue gets the beginner heading and the `how to work on this` footer.
 
-## Pull request dashboard
+### Claiming issues
 
-Config key `prDashboard`. One comment per pull request, kept up to date, whose headline says whose
-move it is. The checks are DCO sign-off, a verified signature, merge conflicts, a linked issue and
-the author's assignment to it, each switched on separately. A repository can also have it set
-needs-revision and needs-review labels, remind reviewers of a pull request that has waited on them,
-and tell the author how many issues they have completed here.
+**Contributors can claim issues.** Can be done automatically via `/assign` once the issue is `status: ready`. There are optional guards a maintainer can set, such as maximum assignment limits.
 
-<p align="center"><img src="docs/readme-dashboard.png" alt="A dashboard comment on a pull request: merge conflicts pass, the issue link check fails" width="760"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/claim-triage-dark.webp"><img src="docs/readme/claim-triage-light.webp" alt="A contributor comments /assign on an issue still in triage and is told it cannot be claimed until the team finishes triage" width="760"></picture></p>
 
-```mermaid
-flowchart LR
-    P(["Pull request opened or updated"]) --> C{"Does an enabled check fail?"}
-    C -->|yes| Y["Waiting on you: each failing check, with its fix"]
-    C -->|no| R{"A reviewer's change request with no commit since?"}
-    R -->|yes| Y
-    R -->|no| D{"Still a draft?"}
-    D -->|yes| F["Draft: mark it ready when you want a review"]
-    D -->|no| V["Waiting on reviewers"]
-```
+**A contributor can progress and be limited to the level of skill they have mastered.** A repository can set how many completed issues
+of one level are required to be able to assign to the next. 
 
-## Stalled work reminders
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/claim-level-dark.webp"><img src="docs/readme/claim-level-light.webp" alt="A claim on an intermediate issue is refused: the level opens after three completed beginner issues, the contributor has one, and the open beginner issues are linked" width="760"></picture></p>
 
-Config key `inactivity`. An hourly sweep follows two kinds of stalled work: an assigned issue with
-no open pull request, and a pull request left in draft, under a change request, or marked for
-revision. Each gets one reminder. Only where the repository switched release on does the issue's
-assignee then get unassigned, or the pull request closed. Anything marked blocked is left alone.
+**New contributors can be welcomed with documents and helpful URLs shared.** 
 
-```mermaid
-flowchart LR
-    S(["Quiet past the reminder time, 30 days by default"]) --> R["Reminder: the reason, the fix and the date"]
-    R --> A{"A commit, or a /working comment?"}
-    A -->|yes| Z["The clock starts again"]
-    A -->|no| E{"Release switched on, and the date reached?"}
-    E -->|no| N["Nothing more"]
-    E -->|yes| X["Unassigned, or closed, with a comment saying why"]
-```
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/claim-welcome-dark.webp"><img src="docs/readme/claim-welcome-light.webp" alt="A contributor is assigned after commenting /assign; the confirmation gives their progress to the next level and a newcomer welcome with three pointers" width="760"></picture></p>
 
-> Hi @alice, we found no open pull request linked to your issue after 30 days. Still
-> working on it? Comment `/working` to let us know development is active, otherwise this
-> assignment will be released on **2026-09-21**.
+A claim is also refused, with the reason and the next step, on an issue that is already assigned
+or marked blocked, and for a contributor at the repository's limit on open claims.
 
-## Config change preview
+### Pull request dashboard
 
-Config key `configReport`. A pull request that changes `hammock.yml` gets one comment
-listing what merging it would start, change and stop, a close or an unassignment first:
+**A dashboard helps maintainers and contributors keep track of PR progress.** 
 
-> **After this merges the Action closes pull requests or unassigns people where it does not today.**
->
-> **Starts**
->
-> - **Close** a draft pull request idle for 60 days, after a reminder at 30 days —
->   `inactivity.pullRequests.reapWhen.draft.reap`
+A simple checklist declaring what needs to pass to be `status: ready to review`. Repositories can opt in to check for GPG, DCO signing and etc. The contributor learns what they need to fix without human feedback. 
 
-## Try it before it writes
+The PR dashboard can also state key facts about the contributor's history in this repository.
 
-Add the two files [Installing](docs/installing.md) shows. Nothing changes on GitHub until the file
-says `active` and the workflow sets `arm-writes: "true"`.
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dashboard-dark.webp"><img src="docs/readme/dashboard-light.webp" alt="A dashboard comment headed Waiting on you: sign-off, merge and issue-link checks pass, the signature and assignment checks fail with a guide each, and the author's completed issues and merged pull requests are listed" width="760"></picture></p>
 
-```mermaid
-flowchart LR
-    A["Add the two files, at dry-run"] --> B["Read each run's summary: what it would change, and why"]
-    B --> C["Arm writes, with only the config change preview active"]
-    C --> D["Switch on one feature per pull request, reading its preview first"]
-```
+**When the wait is on the reviewers, they are the ones reminded.** A pull request that passes
+every check and then sits with no review, review request or new commit brings a reminder to the
+people the repository names, every 14 days unless it sets another interval.
 
-## Safe by construction
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/reviewers-dark.webp"><img src="docs/readme/reviewers-light.webp" alt="A comment telling a named reviewer that a pull request has waited on reviewers for 14 days with every check passing" width="760"></picture></p>
 
-- The configuration is read from the default branch; a run never checks out a contributor's code.
-- Every decision is recorded with its reason, and a refusal carries a [code](docs/troubleshooting.md) that explains it.
-- Before a write, GitHub is read again to check nothing changed; after it, to check the write landed.
-- A release or a close comes only after a public warning and its grace period.
+### Stalled work reminders
+
+**Stalled work is optionally reminded and cleaned-up later.** An hourly sweep looks
+for assigned issues with no open pull request as well as assigned issues without recent activity.
+
+Assigned contributors can push a `/working` comment to restart the clock. 
+
+Unassigning and closing happen only where a repository asks for them.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/stalled-issue-dark.webp"><img src="docs/readme/stalled-issue-light.webp" alt="A reminder that an assignment will be released on a named date unless the contributor comments /working, then the unassignment nine days later with a comment saying why" width="760"></picture></p>
+
+### Config change preview
+
+**A settings change explains what the github action is being configured to do.** A pull request that changes `hammock.yml`
+gets one comment illustrating changes.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/config-preview-dark.webp"><img src="docs/readme/config-preview-light.webp" alt="A comment on a pull request that changes hammock.yml: it warns that merging starts unassigning people, lists what starts and what changes, and shows which capabilities would be writing" width="760"></picture></p>
 
 ---
 Apache-2.0 · [Code of Conduct](CODE_OF_CONDUCT.md) · [AI policy](AI_POLICY.md) · DCO sign-off required

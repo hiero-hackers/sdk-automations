@@ -3,7 +3,7 @@ name: repo-docs
 description: How a markdown page reads in this repo — the user docs in docs/, the README, CONTRIBUTING and the design pages — what a page holds, what is cut, where a fact lives, and what to check before trimming, renaming or deleting one. Use when writing, trimming, merging or reviewing a markdown page here.
 ---
 
-# How a page reads in sdk-automations
+# How a page reads in Hammock
 
 For `docs/`, `README.md`, `CONTRIBUTING.md` and `design/`. A capability's design page is
 `capability-design`; a comment is `docstrings`.

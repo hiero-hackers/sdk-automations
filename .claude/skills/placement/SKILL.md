@@ -3,7 +3,7 @@ name: placement
 description: Decide where code lives in this repo — how to split a directory into files, what to name them, which directory a thing belongs in, when a directory earns a subdirectory or graduates to a package, and when to leave structure alone. Use when reorganising, adding a module, auditing a directory, or asking "where should this go".
 ---
 
-# Where code lives in sdk-automations
+# Where code lives in Hammock
 
 Boundaries between files and directories. For what goes *inside* one file, use `docstrings`.
 

@@ -13,7 +13,8 @@ not move: here, one reviewed file and a recorded reason for every decision.
 | prose, headings, artwork, the Action's display name | Hammock: one capital, no article |
 | the workflow a repository adds | `hammock.yml` |
 | the configuration file a repository adds | `hammock.yml`; `sdk-automations.yml` is still read where there is none |
-| the repository, the Action's path, package names, the user agent | `sdk-automations`, unchanged (D287) |
+| the repository and the Action's path | `hiero-hackers/hammock` |
+| package names, the user agent, the maintainers' team | `sdk-automations`, unchanged (D287) |
 
 ## 2. The mark
 

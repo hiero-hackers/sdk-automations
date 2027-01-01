@@ -3,9 +3,9 @@ name: create-issue
 description: Author a GitHub issue for this repo that fits the difficulty ladder, label rules, and house documentation style. Use when asked to create, draft, or seed issues.
 ---
 
-# Creating issues for sdk-automations
+# Creating issues for Hammock
 
-Target repo: `hiero-hackers/sdk-automations`. Create with `gh issue create -R hiero-hackers/sdk-automations`.
+Target repo: `hiero-hackers/hammock`. Create with `gh issue create -R hiero-hackers/hammock`.
 
 ## The difficulty ladder — every issue gets exactly ONE tier label
 
@@ -32,8 +32,8 @@ Pick the tier from what the work demands, not from how much you write — then w
 Use GitHub's native dependency, not just prose — but lead the body with the blocker too:
 
 ```bash
-gh api -X POST repos/hiero-hackers/sdk-automations/issues/<N>/dependencies/blocked_by \
-  -F issue_id="$(gh api repos/hiero-hackers/sdk-automations/issues/<BLOCKER> -q .id)"
+gh api -X POST repos/hiero-hackers/hammock/issues/<N>/dependencies/blocked_by \
+  -F issue_id="$(gh api repos/hiero-hackers/hammock/issues/<BLOCKER> -q .id)"
 ```
 
 ## House context worth citing

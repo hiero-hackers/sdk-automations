@@ -14,7 +14,7 @@ const SHARE_FLOOR_LINES = 6;
 const REGISTER_WORDS = 100;
 /** A README is a page: the tree it would describe has one home (D181). */
 const README_LINES = 60;
-/** The root README is the product's front page: it shows each feature, with a diagram. */
+/** The root README is the product's front page: it shows each feature at work, with a picture. */
 const ROOT_README_LINES = 200;
 
 /** The first register row the hundred-word rule reaches; earlier rows are never edited. */

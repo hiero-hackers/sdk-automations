@@ -143,7 +143,7 @@ capabilities:
         footer:
           - "## How to work on this"
           - "1. Comment `/assign` and wait to be assigned."
-          - "2. Read the [contributor guide](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md)."
+          - "2. Read the [contributor guide](https://github.com/hiero-hackers/hammock/blob/main/CONTRIBUTING.md)."
 
 mappings:
   skills:

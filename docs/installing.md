@@ -25,7 +25,7 @@ files to copy, [Capabilities](capabilities.md) lists each automation and its set
 [Configuration](configuration.md) defines every key.
 
 For autocomplete, put this on the first line of `hammock.yml`:
-`# yaml-language-server: $schema=https://raw.githubusercontent.com/hiero-hackers/sdk-automations/main/docs/automations.schema.json`
+`# yaml-language-server: $schema=https://raw.githubusercontent.com/hiero-hackers/hammock/main/docs/automations.schema.json`
 
 ## What the permissions grant
 
@@ -106,7 +106,7 @@ name where there is no `hammock.yml`, and says so in its job summary; where both
 ## Rolling back
 
 The major tag moves forward only. To go back, pin the previous release's SHA, which the
-[Releases page](https://github.com/hiero-hackers/sdk-automations/releases) lists.
+[Releases page](https://github.com/hiero-hackers/hammock/releases) lists.
 
 ## Another token
 

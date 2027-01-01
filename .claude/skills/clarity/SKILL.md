@@ -3,7 +3,7 @@ name: clarity
 description: How a function body reads in this repo — the no-throw pipeline shape, what earns a named step, how deep to distrust input, factory versus class, and the house vocabulary. Use when writing or reviewing function bodies, when code feels dense or hard to narrate, or when deciding whether to extract a helper or how to shape a stateful component.
 ---
 
-# How a function body reads in sdk-automations
+# How a function body reads in Hammock
 
 `docstrings` governs comments and declaration order; `placement` governs files and directories. This
 skill governs the body of one function.

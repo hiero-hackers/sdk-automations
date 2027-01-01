@@ -55,7 +55,7 @@ jobs:
           github-token: ${{ github.token }}
       # The major tag moves with each release (v0 while the Action is pre-1.0); pin the
       # release SHA where you can.
-      - uses: hiero-hackers/sdk-automations@v0 # zizmor: ignore[unpinned-uses] the documented default; installing.md says how to pin
+      - uses: hiero-hackers/hammock@v0 # zizmor: ignore[unpinned-uses] the documented default; installing.md says how to pin
         with:
           arm-writes: "false"
           sweep-cursor: hammock-cursor.json
