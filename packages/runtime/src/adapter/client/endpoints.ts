@@ -18,7 +18,8 @@ export type WriteEndpoint =
     | "assign"
     | "releaseAssignment"
     | "lockIssue"
-    | "unlockIssue";
+    | "unlockIssue"
+    | "updateIssueBody";
 
 /** Non-empty, and unchanged by a decode-then-encode round trip. */
 export function isEncodedSegment(segment: string | undefined): boolean {
@@ -41,6 +42,8 @@ export interface EndpointShape {
     readonly grant: PermissionGrant;
     /** Whether the request carries a JSON body, or must carry none. */
     readonly body: "json" | "none";
+    /** The only keys that body may hold, where the endpoint could change more than its verb means. */
+    readonly only?: readonly string[];
     /** The lane a send takes: content creation is spaced and ceilinged (D192). */
     readonly lane: "default" | "contentCreation";
     /** Structural match on method and the path's tail — never derived from the builder (D129). */
@@ -210,6 +213,21 @@ const UNLOCK_ISSUE: EndpointShape = {
     invalidates: itemViewsStaledBy,
 };
 
+/**
+ * `PATCH …/issues/{n}` — the issue itself, its body written whole (6.18).
+ * The same request can close or retitle an issue, so it may name `body` and nothing else.
+ */
+const UPDATE_ISSUE_BODY: EndpointShape = {
+    endpoint: "updateIssueBody",
+    resource: "issues",
+    grant: "issues:write",
+    body: "json",
+    only: ["body"],
+    lane: "default",
+    matches: (method, rest) => method === "PATCH" && rest.length === 1 && isNumberSegment(rest[0]),
+    invalidates: itemViewsStaledBy,
+};
+
 /** One shape per confirmed operation, and the only place one is declared. */
 export const CONFIRMED_WRITE_ENDPOINTS: { readonly [K in WriteEndpoint]: EndpointShape } = {
     createLabel: CREATE_LABEL,
@@ -222,6 +240,7 @@ export const CONFIRMED_WRITE_ENDPOINTS: { readonly [K in WriteEndpoint]: Endpoin
     releaseAssignment: RELEASE_ASSIGNMENT,
     lockIssue: LOCK_ISSUE,
     unlockIssue: UNLOCK_ISSUE,
+    updateIssueBody: UPDATE_ISSUE_BODY,
 };
 
 /** What admitting one write endpoint establishes: its name, its grant, and its staling. */
@@ -229,6 +248,7 @@ export interface MatchedEndpoint {
     readonly endpoint: WriteEndpoint;
     readonly grant: EndpointShape["grant"];
     readonly body: EndpointShape["body"];
+    readonly only: readonly string[] | null;
     readonly lane: EndpointShape["lane"];
     readonly invalidates: readonly string[];
 }
@@ -253,6 +273,7 @@ export function writeEndpointOf(
                 endpoint: shape.endpoint,
                 grant: shape.grant,
                 body: shape.body,
+                only: shape.only ?? null,
                 lane: shape.lane,
                 invalidates: shape.invalidates(url, origin),
             };

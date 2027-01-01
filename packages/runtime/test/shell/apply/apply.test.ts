@@ -144,6 +144,22 @@ function moderationEffect(operation: "lockIssue" | "unlockIssue"): Effect {
     } as unknown as Effect;
 }
 
+const BEGINNER = { tier: "beginner", header: "> Beginner", footer: "## How" } as const;
+
+/** `The task.` as the platform frames it for `BEGINNER`. */
+const FRAMED =
+    "<!-- hiero-frame:header beginner -->\n> Beginner\n<!-- hiero-frame:end -->\n\n" +
+    "The task.\n\n<!-- hiero-frame:footer beginner -->\n## How\n<!-- hiero-frame:end -->";
+
+/** A frame for the issue's body, which no fixture of the harness mints. */
+function frameEffect(desired: object = BEGINNER): Effect {
+    const effect = labelEffect();
+    return {
+        ...effect,
+        intent: { ...effect.intent, operation: "frameIssueBody", desired },
+    } as unknown as Effect;
+}
+
 const one = (outcomes: readonly EffectOutcome[]): EffectOutcome => {
     expect(outcomes).toHaveLength(1);
     return outcomes[0]!;
@@ -407,6 +423,14 @@ describe("a send GitHub did not confirm", () => {
             seq: 1,
             before: { locked: true },
             made: { locked: false },
+            unreadable: { itemReadFailsAfterSend: true },
+        },
+        {
+            verb: "frameIssueBody",
+            effect: frameEffect(),
+            seq: 1,
+            before: { body: "The task." },
+            made: { body: FRAMED },
             unreadable: { itemReadFailsAfterSend: true },
         },
         {
@@ -1077,6 +1101,74 @@ describe("issue conversation moderation", () => {
         expect(outcome).toMatchObject({ outcome: "applied", code: null });
         expect(github.calls).toEqual([`${operation} `]);
         expect(github.world.locked).toBe(after);
+    });
+});
+
+describe("an issue's header and footer", () => {
+    it("writes the body as it stands with the tier's two blocks, once, and confirms it", async () => {
+        const github = fakeGitHub({ body: "The task." });
+
+        const outcome = one(await applierOver(github).applyAll([frameEffect()], configFor()));
+
+        expect(outcome).toMatchObject({ outcome: "applied", code: null });
+        expect(github.calls).toEqual([`updateIssueBody ${FRAMED}`]);
+    });
+
+    it("sends nothing where the tier's frame already stands, whatever its text", async () => {
+        const standing = FRAMED.replace("## How", "## Trimmed by hand");
+        const github = fakeGitHub({ body: standing });
+
+        const outcome = one(await applierOver(github).applyAll([frameEffect()], configFor()));
+
+        expect(outcome).toMatchObject({ outcome: "already", code: null });
+        expect(github.calls).toEqual([]);
+        expect(github.world.body).toBe(standing);
+    });
+
+    it("replaces another tier's frame and leaves the author's text as written", async () => {
+        const github = fakeGitHub({ body: FRAMED });
+        const advanced = { tier: "advanced", header: "> Advanced", footer: "## Design" };
+
+        const outcome = one(
+            await applierOver(github).applyAll([frameEffect(advanced)], configFor()),
+        );
+
+        expect(outcome).toMatchObject({ outcome: "applied" });
+        expect(github.world.body).toBe(
+            FRAMED.replaceAll("beginner", "advanced")
+                .replace("> Beginner", "> Advanced")
+                .replace("## How", "## Design"),
+        );
+    });
+
+    it.each([
+        [
+            "markers it cannot read",
+            { body: "<!-- hiero-frame:header beginner -->\nnever closed" },
+            BEGINNER,
+            "the body's header and footer markers cannot be read, so nothing was guessed",
+        ],
+        [
+            "a footer holding a marker",
+            { body: "The task." },
+            { ...BEGINNER, footer: "<!-- hiero-frame:end -->" },
+            "the header or footer is blank, too long, or holds one of the App's markers",
+        ],
+        [
+            "a body past GitHub's limit",
+            { body: "x".repeat(65_536) },
+            BEGINNER,
+            "the body with its header and footer would pass GitHub's limit on an issue body",
+        ],
+    ])("refuses %s, and sends nothing", async (_name, world, desired, detail) => {
+        const effect = frameEffect(desired);
+        const github = fakeGitHub(world);
+
+        const outcome = one(await applierOver(github).applyAll([effect], configFor()));
+
+        expect(outcome).toMatchObject({ outcome: "refused", code: "headerFooterRefused", detail });
+        expect(github.calls).toEqual([]);
+        expect(store.ledger.factsOf(keyOf(effect))).toEqual([]);
     });
 });
 

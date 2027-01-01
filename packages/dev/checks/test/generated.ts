@@ -172,6 +172,7 @@ const DESIRED_FIELDS: { readonly [K in IntentOperation]: readonly string[] } = {
     closePullRequest: ["reason"],
     lockIssue: ["reason"],
     unlockIssue: ["reason"],
+    frameIssueBody: ["tier", "header", "footer"],
 };
 
 /** How the catalogue names each flow. `pause` applies to both flows (D28). */
@@ -417,6 +418,7 @@ const WRITES: { readonly [K in IntentOperation]: string } = {
     closePullRequest: "a pull request's closure, after a warning",
     lockIssue: "a lock on an issue",
     unlockIssue: "an unlock",
+    frameIssueBody: "a header and a footer in an issue's body",
 };
 
 /**

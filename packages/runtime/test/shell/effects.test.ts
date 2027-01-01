@@ -259,6 +259,32 @@ describe("planning the clock's two acts", () => {
     });
 });
 
+describe("planning an issue's header and footer", () => {
+    const desired = { tier: "beginner", header: "> Beginner", footer: "## How" };
+    const framing = (item: object) => {
+        const effect = labelEffect();
+        return {
+            ...effect,
+            intent: { ...effect.intent, item, operation: "frameIssueBody", desired },
+        } as unknown as typeof effect;
+    };
+
+    it("plans one call carrying the tier and its two blocks", () => {
+        expect(planFor(framing({ kind: "issue", number: 132 }), config)).toEqual({
+            ok: true,
+            calls: [{ verb: "frameIssueBody", ...desired }],
+        });
+    });
+
+    it("plans nothing for a pull request", () => {
+        expect(planFor(framing({ kind: "pullRequest", number: 132 }), config)).toEqual({
+            ok: false,
+            code: "headerFooterRefused",
+            detail: "only an issue's body takes a header and footer",
+        });
+    });
+});
+
 /**
  * A graced act is two calls (architecture.md §5): the act, then the notice saying
  * what the App did. Order is the whole guarantee — the plan stops at the first

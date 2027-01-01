@@ -73,6 +73,126 @@
                                 }
                             },
                             "description": "What a triaged issue carries, one opt-in item each, shown as a checklist in the welcome; the checklist never moves the issue."
+                        },
+                        "issueHeaderAndFooter": {
+                            "oneOf": [
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "enabled": {
+                                            "const": true,
+                                            "description": "Run this block."
+                                        },
+                                        "goodFirstIssue": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                                "header": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                    },
+                                                    "description": "Lines written above the author's text, replacing the built-in header; an @ in one notifies nobody."
+                                                },
+                                                "footer": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                    },
+                                                    "description": "Lines written below the author's text, replacing the built-in footer; an @ in one notifies nobody."
+                                                }
+                                            },
+                                            "description": "This repository's own words for the issues that mappings.skills.goodFirstIssue labels, whatever that label is called; refused where the file does not map it."
+                                        },
+                                        "beginner": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                                "header": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                    },
+                                                    "description": "Lines written above the author's text, replacing the built-in header; an @ in one notifies nobody."
+                                                },
+                                                "footer": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                    },
+                                                    "description": "Lines written below the author's text, replacing the built-in footer; an @ in one notifies nobody."
+                                                }
+                                            },
+                                            "description": "This repository's own words for the issues that mappings.skills.beginner labels, whatever that label is called; refused where the file does not map it."
+                                        },
+                                        "intermediate": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                                "header": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                    },
+                                                    "description": "Lines written above the author's text, replacing the built-in header; an @ in one notifies nobody."
+                                                },
+                                                "footer": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                    },
+                                                    "description": "Lines written below the author's text, replacing the built-in footer; an @ in one notifies nobody."
+                                                }
+                                            },
+                                            "description": "This repository's own words for the issues that mappings.skills.intermediate labels, whatever that label is called; refused where the file does not map it."
+                                        },
+                                        "advanced": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                                "header": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                    },
+                                                    "description": "Lines written above the author's text, replacing the built-in header; an @ in one notifies nobody."
+                                                },
+                                                "footer": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+                                                    },
+                                                    "description": "Lines written below the author's text, replacing the built-in footer; an @ in one notifies nobody."
+                                                }
+                                            },
+                                            "description": "This repository's own words for the issues that mappings.skills.advanced labels, whatever that label is called; refused where the file does not map it."
+                                        }
+                                    },
+                                    "required": [
+                                        "enabled"
+                                    ]
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "enabled": {
+                                            "const": false,
+                                            "description": "Leave this block parked and unread.",
+                                            "default": false
+                                        }
+                                    }
+                                }
+                            ],
+                            "description": "Write a header above and a footer below the author's text, in the body of an issue that carries exactly one skill label; each key below is a tier from mappings.skills; one someone edited or removed is left as they left it; leave prerequisite numbers to assignment's skillGate, whose reply states them."
                         }
                     }
                 },

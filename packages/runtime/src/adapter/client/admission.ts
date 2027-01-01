@@ -99,6 +99,11 @@ function admitGraphql(request: GitHubGraphqlRequest, url: URL, origin: string): 
     };
 }
 
+/** Whether a body names exactly the keys its endpoint allows, each as text. */
+const holdsOnly = (record: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean =>
+    Object.keys(record).length === keys.length &&
+    keys.every((key) => typeof record[key] === "string");
+
 /**
  * A write against the per-endpoint allowlist.
  * The body rule is the shape's, not the method's: label removal and lock changes carry none, while assignment release is a DELETE that must.
@@ -115,7 +120,9 @@ function admitWrite(request: GitHubWriteRequest, url: URL, origin: string): Admi
     if (write.body === "none") {
         if (body !== undefined) return refused("invalidBody");
     } else {
-        if (body === undefined || jsonRecordOf(body) === null) return refused("invalidBody");
+        const record = body === undefined ? null : jsonRecordOf(body);
+        if (record === null) return refused("invalidBody");
+        if (write.only !== null && !holdsOnly(record, write.only)) return refused("invalidBody");
     }
     return { ok: true, request: { ...request, url: url.href }, write, reads: [] };
 }

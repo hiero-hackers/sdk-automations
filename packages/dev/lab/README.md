@@ -16,9 +16,8 @@ credentials (6.6). Copy `.env.example` to `.env` to run anything here.
 
 Tracked: `protocols/`, `src/`, `test/`, `probe-results.json` (shapes only). Never tracked: `harness/`,
 `evidence/`, `.env`, enforced by [`never-tracked.test.ts`](../checks/test/never-tracked.test.ts), not by
-`.gitignore` alone. The raw evidence logs are held privately because they embed whole webhook payloads,
-so a protocol's citation id resolves into that archive and a dangling citation in a published document
-is expected, not an error; the protocols carry no secrets, credentials, tunnel URLs or personal identifiers.
+`.gitignore` alone. The evidence logs embed whole webhook payloads and stay private, so a citation id
+with no target here is expected; the protocols carry no secrets, tunnel URLs or personal identifiers.
 
 ## The protocols
 
@@ -42,6 +41,7 @@ A protocol under `protocols/closed/` records a run nothing repeats; it is never 
 | [6.15](protocols/closed/6.15-lock-unlock-issue.md) | locking and unlocking one issue, including read-back and repeated calls |
 | [6.16](protocols/closed/6.16-assign-issue.md) | assigning one login, and what GitHub answers for a login it cannot assign |
 | [6.17](protocols/6.17-contribution-counts.md) | one person's pull requests merged and reviewed, counted through search: the token, the cost, and what an unreadable repository answers |
+| [6.18](protocols/6.18-issue-body-edit.md) | writing an issue's body: what else the write touches, whether GitHub guards it, and what records the edit |
 | [7.1](protocols/7.1-capture.md) | capturing webhook payloads as normalizer fixtures |
 | [7.2](protocols/7.2-webhook-conformance.md) | re-provoking every captured webhook and holding its delivery to the normalizer's reads |
 | [8.2](protocols/8.2-first-effects.md) | the first effects sent for real |

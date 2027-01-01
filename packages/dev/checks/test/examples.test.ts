@@ -77,6 +77,7 @@ describe("the shipped examples", () => {
             "lockUntilTriaged",
             "confirmUnlock",
             "requirements",
+            "issueHeaderAndFooter",
         ]);
         expect(triageQueue?.requiredMappings).toEqual({ labels: ["awaitingTriage"] });
     });

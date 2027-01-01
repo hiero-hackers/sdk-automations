@@ -63,6 +63,7 @@ row says a person or your file has to move.
 | `writeUnsupported` | The platform has no confirmed endpoint for this write yet; the intent stands and is re-tried each sweep |
 | `postconditionUnconfirmed` | GitHub accepted the call, but the read-back did not confirm the state it should have left behind |
 | `commentBudget` | Three comments opening with the App's marker had already been created on this item in the last day, so this one was held back until tomorrow; a comment it rewrites in place never counts. A comment counts by its marker, whoever wrote it, so another workflow's comment under the same login does not ([Installing](installing.md#another-token)) |
+| `headerFooterRefused` | The issue's header and footer for its skill tier could not be written, so the body was left as it stands: the markers already in it cannot be read, the result would pass GitHub's limit on a body, or your words for the tier are blank, too long or hold one of the App's markers. Fix the body or your `issueHeaderAndFooter` lines; the next skill label move tries again |
 
 ## It should never happen
 

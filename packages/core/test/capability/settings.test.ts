@@ -626,6 +626,28 @@ describe("texts", () => {
             expect(LINE_PATTERN.test(written)).toBe(read.ok);
         }
     });
+
+    it("refuses lines for a name the file does not map; an empty list and a mapped name pass", () => {
+        const tiered = spec({ header: texts({ needsMapped: ["skills", "beginner"] }) });
+        const lines = { header: ["Our own line"] };
+
+        expect(problemsOf(readFrom(tiered, view(lines)))).toEqual([
+            "header: needs mappings.skills.beginner, which the file does not map",
+        ]);
+        expect(problemsOf(readFrom(tiered, view(lines, { skills: ["advanced"] })))).toEqual([
+            "header: needs mappings.skills.beginner, which the file does not map",
+        ]);
+        expect(readFrom(tiered, view({ header: [] }))).toEqual({ ok: true, value: { header: [] } });
+        expect(readFrom(tiered, view({}))).toEqual({ ok: true, value: { header: [] } });
+        expect(readFrom(tiered, view(lines, { skills: ["beginner"] }))).toEqual({
+            ok: true,
+            value: { header: ["Our own line"] },
+        });
+        // Its own shape is judged first: a bad entry is not hidden behind the mapping.
+        expect(problemsOf(readFrom(tiered, view({ header: [7] })))).toEqual([
+            "header.0: 7 is not one line of text",
+        ]);
+    });
 });
 
 describe("section", () => {
@@ -882,6 +904,29 @@ describe("block", () => {
         expect(
             problemsOf(readFrom(fields, view({ checklist: { enabled: true, skillTier: 7 } }))),
         ).toEqual(["checklist.skillTier: must be true or false"]);
+    });
+
+    it("refuses consent on a block whose family maps nothing; parked and mapped pass", () => {
+        const needy = spec({ banner: block({ lines: texts() }, { needs: "skills" }) });
+        const on = { banner: { enabled: true } };
+
+        expect(problemsOf(readFrom(needy, view(on)))).toEqual([
+            "banner.enabled: needs at least one entry under mappings.skills",
+        ]);
+        expect(readFrom(needy, view({ banner: { enabled: false } }))).toEqual({
+            ok: true,
+            value: { banner: { enabled: false } },
+        });
+        expect(readFrom(needy, view({}))).toEqual({
+            ok: true,
+            value: { banner: { enabled: false } },
+        });
+        expect(readFrom(needy, view(on, { skills: ["beginner"] }))).toEqual({
+            ok: true,
+            value: { banner: { enabled: true, lines: [] } },
+        });
+        expect(needy.banner.describe()).toMatchObject({ kind: "block", needs: "skills" });
+        expect("needs" in fields.checklist.describe()).toBe(false);
     });
 });
 

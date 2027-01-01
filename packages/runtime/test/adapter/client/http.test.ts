@@ -2006,6 +2006,12 @@ const unlockIssue: GitHubRequest = {
     method: "DELETE",
     idempotency: "idempotent",
 };
+const updateIssueBody: GitHubRequest = {
+    url: ISSUE,
+    method: "PATCH",
+    body: JSON.stringify({ body: "framed" }),
+    idempotency: "idempotent",
+};
 
 /** The installation that holds both write surfaces — the close is on neither one alone. */
 const bothSurfaces = {
@@ -2038,6 +2044,7 @@ describe("the write gate", () => {
         ["release assignment", releaseAssignment, "DELETE", `${ISSUE}/assignees`],
         ["lock issue", lockIssue, "PUT", `${ISSUE}/lock`],
         ["unlock issue", unlockIssue, "DELETE", `${ISSUE}/lock`],
+        ["update issue body", updateIssueBody, "PATCH", ISSUE],
     ])("admits %s with its exact method, url and body", async (_label, write, method, url) => {
         const { client, scripted } = harness([success("{}")]);
 
@@ -2135,7 +2142,7 @@ describe("the write gate", () => {
         ["remove every label", { url: `${ISSUE}/labels`, method: "DELETE" }],
         ["add a label by PATCH", { url: `${ISSUE}/labels`, method: "PATCH" }],
         ["comment by DELETE", { url: `${ISSUE}/comments`, method: "DELETE" }],
-        ["patch an issue", { url: ISSUE, method: "PATCH" }],
+        ["patch an issue's lock", { url: `${ISSUE}/lock`, method: "PATCH" }],
         ["patch a repository comment list", { url: `${REPO}/issues/comments`, method: "PATCH" }],
         ["post to the issues collection", { url: `${REPO}/issues`, method: "POST" }],
         ["post to the item itself", { url: ISSUE, method: "POST" }],
@@ -2193,6 +2200,13 @@ describe("the write gate", () => {
         ["a body where none belongs", { ...removeLabel, body: "{}" }],
         ["a lock body", { ...lockIssue, body: "{}" }],
         ["an unlock body", { ...unlockIssue, body: "{}" }],
+        ["an issue patch naming no body", { ...updateIssueBody, body: "{}" }],
+        ["an issue patch that closes it", { ...updateIssueBody, body: '{"state":"closed"}' }],
+        [
+            "an issue patch naming more than its body",
+            { ...updateIssueBody, body: '{"body":"framed","state":"closed"}' },
+        ],
+        ["an issue patch whose body is not text", { ...updateIssueBody, body: '{"body":null}' }],
         ["a missing body", { url: `${ISSUE}/labels`, method: "POST", idempotency: "idempotent" }],
         ["a body that is not JSON", { ...addLabel, body: "not json" }],
         ["a body that is a JSON array", { ...addLabel, body: "[1]" }],
@@ -2424,6 +2438,7 @@ describe("cache hygiene around a write", () => {
     it.each([
         ["lock", lockIssue],
         ["unlock", unlockIssue],
+        ["body edit", updateIssueBody],
     ] as const)(
         "drops both item views and the timeline when an issue %s lands",
         async (_label, write) => {

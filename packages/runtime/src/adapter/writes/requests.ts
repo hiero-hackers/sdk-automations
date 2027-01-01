@@ -130,6 +130,15 @@ export const REQUESTS: {
         },
         notFound: "invisible",
     }),
+    updateIssueBody: (repository, item, body) => ({
+        request: {
+            url: issuePath(repository, item),
+            method: "PATCH",
+            body: JSON.stringify({ body }),
+            idempotency: "idempotent",
+        },
+        notFound: "invisible",
+    }),
 };
 
 /** The verbs, in row order, so a walk over the table is a walk over `WriteVerbs`. */

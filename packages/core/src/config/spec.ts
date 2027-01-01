@@ -70,7 +70,7 @@ export interface FieldDescription {
     readonly absent: "default" | "inherited" | "null" | "empty" | "parked" | "problem";
     /** `flag`, `count`, and a `duration` that declares one — the written form for a duration. */
     readonly default?: boolean | number | string;
-    /** `flag` — the family that must map something before the flag may be `true`. */
+    /** `flag`, `block` — the family that must map something before it may be `true` or enabled. */
     readonly needs?: keyof SettingsView["mapped"];
     /** `duration` — the field it cascades from (§3.1), the `[target, by]` gap in hours, and the smallest value it may hold. */
     readonly inherits?: string;

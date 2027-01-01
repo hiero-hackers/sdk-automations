@@ -45,6 +45,7 @@ const ROWS: { readonly [V in keyof WriteVerbs]: readonly [BuiltWrite, IntentOper
     releaseAssignment: [REQUESTS.releaseAssignment(REPOSITORY, ITEM, "alice"), "releaseAssignment"],
     lockIssue: [REQUESTS.lockIssue(REPOSITORY, ITEM), "lockIssue"],
     unlockIssue: [REQUESTS.unlockIssue(REPOSITORY, ITEM), "unlockIssue"],
+    updateIssueBody: [REQUESTS.updateIssueBody(REPOSITORY, ITEM, "framed"), "frameIssueBody"],
 };
 
 /** One request a verb built, and the endpoint the client matches it as. */

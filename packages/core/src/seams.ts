@@ -35,6 +35,8 @@ export interface WriteVerbs {
     releaseAssignment(item: ItemRef, login: string, allowance?: Allowance): Promise<WriteResult>;
     lockIssue(item: ItemRef, allowance?: Allowance): Promise<WriteResult>;
     unlockIssue(item: ItemRef, allowance?: Allowance): Promise<WriteResult>;
+    /** Written whole, and unguarded: GitHub refuses a conditional header on it (6.18). */
+    updateIssueBody(item: ItemRef, body: string, allowance?: Allowance): Promise<WriteResult>;
 }
 
 /** A read that answered, or the reason it established nothing. */
@@ -68,6 +70,7 @@ export interface ReadBack {
     comments(item: ItemRef): Promise<ReadBackOutcome<readonly CommentFact[]>>;
     labels(item: ItemRef): Promise<ReadBackOutcome<readonly string[]>>;
     item(item: ItemRef): Promise<ReadBackOutcome<ItemFacts>>;
+    issueBody(item: ItemRef): Promise<ReadBackOutcome<string>>;
     /** Whether a change request is outstanding: the reviews and commits lists, not the item's body. */
     changesRequested(item: ItemRef): Promise<ReadBackOutcome<boolean>>;
     activity(

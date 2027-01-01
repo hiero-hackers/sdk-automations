@@ -254,6 +254,23 @@ export function createReadBack({
             : { ok: true, value: facts };
     };
 
+    /** The issue's body from the item read; GitHub holds an empty one as `null` (6.18). */
+    const issueBody = async (item: ItemRef): Promise<ReadBackOutcome<string>> => {
+        const outcome = await http.request({ url: issuePath(item), method: "GET" }, allowance);
+        if (!outcome.ok) {
+            return {
+                ok: false,
+                detail: `GitHub refused the read: ${describeFailure(outcome.failure)}`,
+            };
+        }
+        const record = jsonRecordOf(outcome.body);
+        const body = field(record, "body");
+        if (record !== null && body === null) return { ok: true, value: "" };
+        return typeof body === "string"
+            ? { ok: true, value: body }
+            : { ok: false, detail: "GitHub returned an unreadable issue body" };
+    };
+
     /**
      * D46 over one predicate: present on first sight, absent only after a full gap.
      * The clock is consulted after the pause as well as before; an unconfirmed gap is `unknown`.
@@ -326,6 +343,7 @@ export function createReadBack({
         comments,
         labels,
         item: readItem,
+        issueBody,
         changesRequested: changesRequestedOn,
         activity: (item, working, login) =>
             item.kind === "pullRequest"

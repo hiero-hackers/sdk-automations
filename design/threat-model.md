@@ -51,6 +51,7 @@ flowchart LR
 | Command abuse — `/assign` spam, spending budget and noise | Syntax, actor permission, budgets |
 | Untrusted text — a title with markup or a fake marker | Escape, defang mentions, limit length |
 | A forged managed comment — another workflow posting the marker under the shared login | The marker counts only on the run's own identity; a dedicated App's token gives an identity nobody shares |
+| A write inside a person's text — a header and footer in an issue body rewriting or outliving what its author wrote | Only two marked blocks are ever written; the body is read just before the write and the rest goes back byte for byte. A marker proves nothing, so nothing decides from one (D281) |
 | Unsafe configuration — a PR zeroes a warning period | Safe minimums, explicit modes, validation |
 | A confused deputy — editing an unrelated item | Normalized observations and narrow services |
 | An event storm — a bulk label change, hundreds of runs | One run at a time per item, the per-item comment budget, backoff |

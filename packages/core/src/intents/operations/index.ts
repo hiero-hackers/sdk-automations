@@ -8,6 +8,7 @@ import type { IntentOperation, OperationFacts } from "../../catalogue.ts";
 import { applyMappedLabel } from "./applyMappedLabel.ts";
 import { assign } from "./assign.ts";
 import { closePullRequest } from "./closePullRequest.ts";
+import { frameIssueBody } from "./frameIssueBody.ts";
 import { lockIssue } from "./lockIssue.ts";
 import type { OperationModule } from "./module.ts";
 import { postManagedComment } from "./postManagedComment.ts";
@@ -29,6 +30,7 @@ export const OPERATIONS: {
     closePullRequest,
     lockIssue,
     unlockIssue,
+    frameIssueBody,
 };
 
 /** The platform's authoritative facts for every operation, read from each module. */

@@ -127,7 +127,8 @@ function fullestIn(
     const written: Record<string, unknown> = {};
     for (const [key, field] of Object.entries(described)) {
         if (field.kind === "block") {
-            written[key] = { enabled: true, ...fullestIn(field.fields ?? {}, names) };
+            const enabled = field.needs === undefined || names.mapped[field.needs].length > 0;
+            written[key] = { enabled, ...fullestIn(field.fields ?? {}, names) };
         } else if (field.kind === "section") {
             written[key] = fullestIn(field.fields ?? {}, names);
         } else if (field.absent === "problem") {
