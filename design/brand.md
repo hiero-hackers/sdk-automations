@@ -11,11 +11,13 @@ not move: here, one reviewed file and a recorded reason for every decision.
 | Where | What is written |
 |---|---|
 | prose, headings, artwork, the Action's display name | Hammock: one capital, no article |
-| the repository, the Action's path, `sdk-automations.yml`, the workflow file, package names, the user agent | `sdk-automations`, unchanged (D287) |
+| the workflow a repository adds | `hammock.yml` |
+| the repository, the Action's path, `sdk-automations.yml`, package names, the user agent | `sdk-automations`, unchanged (D287) |
 
 ## 2. The mark
 
-An H whose crossbar is a hammock slung between two posts. The M's of the wordmark hang the same way.
+The icon is a hammock: a striped bed between two spreader bars, roped to a hook at each end. In the
+wordmark the hammock is the crossbar of the H, and the M's hang the same way.
 
 | File | Use |
 |---|---|
@@ -24,7 +26,7 @@ An H whose crossbar is a hammock slung between two posts. The M's of the wordmar
 | [`icon.png`](brand/icon.png) | an avatar or an App's logo, where GitHub takes no SVG; exported from `icon.svg` at 512 pixels |
 
 - Keep the background, the colours and the proportions. Neither file is recoloured for a dark theme.
-- Leave one post's width clear on every side.
+- Leave the width of one bar, or one letter's stroke, clear on every side.
 - The letters are drawn, so there is no font to install or license.
 - `action.yml` uses `sun` in `yellow`: GitHub offers a closed list of icons, and no hammock is on it.
 
@@ -33,7 +35,7 @@ An H whose crossbar is a hammock slung between two posts. The M's of the wordmar
 | Name | Hex | Use |
 |---|---|---|
 | Lagoon | `#0B4A5A` | the background, and text on Surf |
-| Surf | `#E4F5F2` | the posts, the letters, and text on Lagoon |
+| Surf | `#E4F5F2` | the ropes, the bars, the letters, and text on Lagoon |
 | Mango | `#FFB52E` | the hammock; an accent on Lagoon |
 | Hibiscus | `#BA194A` | the hammock's stripe; an accent on Surf |
 
