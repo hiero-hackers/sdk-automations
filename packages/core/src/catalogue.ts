@@ -224,7 +224,7 @@ export type ConfigBefore =
           readonly result: ConfigResult;
       };
 
-/** What a pull request does to `sdk-automations.yml`: the PARSED results, never the text. */
+/** What a pull request does to `hammock.yml`: the PARSED results, never the text. */
 export type ConfigAtHead =
     | { readonly touched: false }
     | {
@@ -276,7 +276,7 @@ export interface ResolverCatalogue extends Record<ResolverName, unknown> {
             readonly skills: readonly Skill[];
         }[];
     };
-    /** Did this pull request change `sdk-automations.yml`, and what does it parse to at head? */
+    /** Did this pull request change `hammock.yml`, and what does it parse to at head? */
     readonly configAtHead: {
         readonly input: { readonly item: ItemRef };
         readonly output: ConfigAtHead;

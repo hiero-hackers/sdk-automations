@@ -39,7 +39,7 @@ export interface History {
     readonly repository: { readonly full_name: string };
     /** The instant the items were cut at: nothing later is in them. */
     readonly at: string;
-    /** The repository's `sdk-automations.yml` at that instant. */
+    /** The repository's configuration file at that instant. */
     readonly config: string;
     readonly items: readonly HistoryItem[];
 }

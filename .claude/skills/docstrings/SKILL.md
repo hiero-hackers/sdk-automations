@@ -3,7 +3,7 @@ name: docstrings
 description: Make a TypeScript file readable in this repo — what earns a docstring, how long it may be, where it goes, when a file should become two, and what order declarations belong in. Use when adding docstrings, reviewing comment density, compressing comments, reordering a file, or deciding how to split one.
 ---
 
-# Docstrings for sdk-automations
+# Docstrings for Hammock
 
 The tree is bare bones. `packages/dev/checks/test/bare-bones.test.ts` enforces every ceiling below.
 

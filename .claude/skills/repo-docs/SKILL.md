@@ -3,7 +3,7 @@ name: repo-docs
 description: How a markdown page reads in this repo — the user docs in docs/, the README, CONTRIBUTING and the design pages — what a page holds, what is cut, where a fact lives, and what to check before trimming, renaming or deleting one. Use when writing, trimming, merging or reviewing a markdown page here.
 ---
 
-# How a page reads in sdk-automations
+# How a page reads in Hammock
 
 For `docs/`, `README.md`, `CONTRIBUTING.md` and `design/`. A capability's design page is
 `capability-design`; a comment is `docstrings`.
@@ -42,7 +42,7 @@ A title, then sections of tables, code blocks, diagrams and the rules a reader a
 
 ## Limits
 
-- The root README and each package's: 60 lines (`packages/dev/checks/test/bare-bones.test.ts`).
+- The root README: 200 lines. Each package's: 60 (`packages/dev/checks/test/bare-bones.test.ts`).
 - Every `pnpm` command CI runs is named in `CONTRIBUTING.md` or the README
   (`packages/dev/checks/test/docs.test.ts`).
 - Prettier does not format markdown. Wrap at about 100 columns.

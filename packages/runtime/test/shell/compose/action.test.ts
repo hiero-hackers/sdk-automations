@@ -53,8 +53,32 @@ describe("one run", () => {
             log: () => undefined,
         });
         expect(outcome).toMatchObject({ kind: "delivery", exitCode: 0, configAbsent: true });
-        expect(outcome).toMatchObject({ undecided: null, failure: null });
+        expect(outcome).toMatchObject({ undecided: null, failure: null, configLegacyPath: false });
         expect(store.ledger.decisionsOn(REPOSITORY, { kind: "issue", number: 37 })).toEqual([]);
+    });
+
+    it("decides from a file still under its earlier name, and says so", async () => {
+        const { calls } = scriptedGitHub({
+            now: () => START,
+            config: () => configFor("triageQueue"),
+            legacyConfig: () => true,
+        });
+        const store = runStore();
+        const outcome = await runAction(runOf(), {
+            payload: capture("issues.opened.json").bytes(),
+            store,
+            clock: () => START,
+            log: () => undefined,
+            capabilities: CAPABILITIES,
+        });
+        expect(outcome).toMatchObject({ exitCode: 0, configAbsent: false, configLegacyPath: true });
+        expect(store.ledger.decisionsOn(REPOSITORY, { kind: "issue", number: 37 })).not.toEqual([]);
+        expect(
+            calls.slice(0, 2).map(({ path, status }) => [path.split("/contents/")[1], status]),
+        ).toEqual([
+            ["hammock.yml", 404],
+            ["sdk-automations.yml", 200],
+        ]);
     });
 
     it("hands the applier the capability that inherits active, and rehearses the one its block holds back", async () => {
@@ -198,7 +222,7 @@ describe("one run", () => {
         scriptedGitHub({
             now: () => START,
             config: () => configFor("inactivity"),
-            secondaryLimited: (route) => route === "/contents/sdk-automations.yml" && ++reads > 1,
+            secondaryLimited: (route) => route === "/contents/hammock.yml" && ++reads > 1,
         });
         const outcome = await runAction(runOf({ eventName: "schedule" }), {
             payload: Buffer.from("{}"),

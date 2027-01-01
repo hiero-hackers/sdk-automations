@@ -14,6 +14,8 @@ const SHARE_FLOOR_LINES = 6;
 const REGISTER_WORDS = 100;
 /** A README is a page: the tree it would describe has one home (D181). */
 const README_LINES = 60;
+/** The root README is the product's front page: it shows each feature at work, with a picture. */
+const ROOT_README_LINES = 200;
 
 /** The first register row the hundred-word rule reaches; earlier rows are never edited. */
 const FIRST_ENFORCED_ROW = 147;
@@ -225,11 +227,15 @@ function lineCount(text: string): number {
     return lines(text.replace(/\n+$/, "")).length;
 }
 
-/** Each page over the ceiling, named with the count that put it there. */
+function ceilingOf(path: string): number {
+    return path === "README.md" ? ROOT_README_LINES : README_LINES;
+}
+
+/** Each page over its ceiling, named with the count that put it there. */
 function overlongPages(pages: readonly (readonly [string, string])[]): string[] {
     return pages
         .map(([path, text]) => [path, lineCount(text)] as const)
-        .filter(([, count]) => count > README_LINES)
+        .filter(([path, count]) => count > ceilingOf(path))
         .map(([path, count]) => `${path}: ${String(count)}`);
 }
 
@@ -479,7 +485,7 @@ describe("a README is a page", () => {
         expect(pages.filter((page) => page !== "README.md").length).toBeGreaterThan(4);
     });
 
-    it("holds every one to sixty lines", () => {
+    it("holds the root to two hundred lines and a package's to sixty", () => {
         expect(overlongPages(pages.map((page) => [page, read(page)] as const))).toEqual([]);
     });
 
@@ -487,10 +493,10 @@ describe("a README is a page", () => {
         expect(pages).not.toContain("CONTRIBUTING.md");
         const over = ["README.md", "CONTRIBUTING.md", "packages/core/README.md"]
             .filter(isReadme)
-            .map((path) => [path, pageOf(README_LINES + 1)] as const);
+            .map((path) => [path, pageOf(ROOT_README_LINES + 1)] as const);
         expect(overlongPages(over)).toEqual([
-            `README.md: ${String(README_LINES + 1)}`,
-            `packages/core/README.md: ${String(README_LINES + 1)}`,
+            `README.md: ${String(ROOT_README_LINES + 1)}`,
+            `packages/core/README.md: ${String(ROOT_README_LINES + 1)}`,
         ]);
     });
 
@@ -499,5 +505,12 @@ describe("a README is a page", () => {
             `packages/core/README.md: ${String(README_LINES + 1)}`,
         ]);
         expect(overlongPages([["packages/core/README.md", pageOf(README_LINES)]])).toEqual([]);
+    });
+
+    it("gives the root README its own ceiling", () => {
+        expect(overlongPages([["README.md", pageOf(ROOT_README_LINES)]])).toEqual([]);
+        expect(overlongPages([["README.md", pageOf(ROOT_README_LINES + 1)]])).toEqual([
+            `README.md: ${String(ROOT_README_LINES + 1)}`,
+        ]);
     });
 });

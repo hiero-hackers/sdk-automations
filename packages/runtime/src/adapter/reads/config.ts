@@ -1,12 +1,14 @@
 /**
- * The live configuration read: `sdk-automations.yml` at the repository's default branch.
+ * The live configuration read: `hammock.yml` at the repository's default branch, or the
+ * file under its earlier name where there is none.
  * Absence is re-corroborated on every load, deliberately unmemoized (D51, D122).
  */
 
 import { Buffer } from "node:buffer";
 import {
     ABSENT_CONFIG_REVISION,
-    CONFIG_PATH,
+    CONFIG_PATHS,
+    LEGACY_CONFIG_PATH,
     type ConfigLoadOutcome,
     type ConfigSource,
     type RepositoryRef,
@@ -22,6 +24,8 @@ export interface GitHubConfigSourceOptions {
     readonly repository: RepositoryRef;
     /** The lane this read is charged to; a lane with none is charged nowhere (D192). */
     readonly allowance?: Allowance;
+    /** Told when the file was read under its earlier name, so the run can say so. */
+    readonly onLegacyPath?: () => void;
 }
 
 const BLOB_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -84,13 +88,31 @@ export function decodeContents(body: string): DecodedContents {
     }
 }
 
+/** A contents answer as a load's outcome. */
+function loadedFrom(body: string): ConfigLoadOutcome {
+    const decoded = decodeContents(body);
+    switch (decoded.kind) {
+        case "document":
+            return { ok: true, document: { revision: decoded.revision, text: decoded.text } };
+        case "defective":
+            return {
+                ok: false,
+                permanent: true,
+                detail: decoded.detail,
+                revision: decoded.revision,
+            };
+        case "unrecognized":
+            return { ok: false, permanent: false, detail: "unrecognized contents response shape" };
+    }
+}
+
 export function githubConfigSource({
     client,
     repository,
     allowance,
+    onLegacyPath,
 }: GitHubConfigSourceOptions): ConfigSource {
     const repoUrl = repoPath(repository);
-    const configUrl = `${repoUrl}/contents/${CONFIG_PATH}`;
 
     /** A bare 404 proves nothing; only a visible repository makes it absence. */
     const corroboratedAbsence = async (): Promise<ConfigLoadOutcome> => {
@@ -106,38 +128,26 @@ export function githubConfigSource({
     };
 
     return {
+        /** The first name present is the file; a name that is not there sends the read to the next. */
         async load(): Promise<ConfigLoadOutcome> {
-            const outcome = await client.request({ method: "GET", url: configUrl }, allowance);
-            if (!outcome.ok) {
-                return outcome.failure.kind === "notFoundOrNotInstalled"
-                    ? corroboratedAbsence()
-                    : {
-                          ok: false,
-                          permanent: false,
-                          detail: `config read failed: ${outcome.failure.kind}`,
-                      };
-            }
-            const decoded = decodeContents(outcome.body);
-            switch (decoded.kind) {
-                case "document":
-                    return {
-                        ok: true,
-                        document: { revision: decoded.revision, text: decoded.text },
-                    };
-                case "defective":
-                    return {
-                        ok: false,
-                        permanent: true,
-                        detail: decoded.detail,
-                        revision: decoded.revision,
-                    };
-                case "unrecognized":
+            for (const path of CONFIG_PATHS) {
+                const outcome = await client.request(
+                    { method: "GET", url: `${repoUrl}/contents/${path}` },
+                    allowance,
+                );
+                if (outcome.ok) {
+                    if (path === LEGACY_CONFIG_PATH) onLegacyPath?.();
+                    return loadedFrom(outcome.body);
+                }
+                if (outcome.failure.kind !== "notFoundOrNotInstalled") {
                     return {
                         ok: false,
                         permanent: false,
-                        detail: "unrecognized contents response shape",
+                        detail: `config read failed: ${outcome.failure.kind}`,
                     };
+                }
             }
+            return corroboratedAbsence();
         },
     };
 }

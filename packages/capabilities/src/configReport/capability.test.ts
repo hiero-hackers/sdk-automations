@@ -294,7 +294,7 @@ capabilities:
 `;
 
 /** The heading and closing line both bodies carry, and the notice a cut body ends on. */
-const TITLE = "### `sdk-automations.yml` — what this pull request would mean";
+const TITLE = "### `hammock.yml` — what this pull request would mean";
 const FOOTER = "Read on the default branch, this changes nothing until it merges.";
 const SHORTENED = "_Report shortened to fit in a GitHub comment._";
 const UNCHANGED = "Nothing the Action does would change.";
@@ -435,7 +435,7 @@ function expectInert(body: string): void {
 }
 
 describe("configReport", () => {
-    it("says nothing about a pull request that leaves sdk-automations.yml alone", async () => {
+    it("says nothing about a pull request that leaves hammock.yml alone", async () => {
         const { facts, handle, platform } = probe(
             answering({ ok: true, value: { touched: false } }),
         );
@@ -505,7 +505,7 @@ describe("configReport", () => {
                 touchedAt: COMMITTED,
                 explanation: {
                     capability: "configReport",
-                    summary: "Reported what this pull request's sdk-automations.yml would mean.",
+                    summary: "Reported what this pull request's hammock.yml would mean.",
                     detail: [`proposed configuration read at revision ${REVISION}`],
                 },
                 grace: null,

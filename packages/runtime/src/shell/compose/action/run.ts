@@ -49,8 +49,10 @@ export interface RunOutcome {
     readonly effects: readonly EffectOutcome[];
     /** A capability's `active` was decided as `dry-run` because the workflow did not arm writes. */
     readonly modeLowered: boolean;
-    /** No `sdk-automations.yml` at the default branch: the run decided with nothing enabled. */
+    /** No configuration file at the default branch: the run decided with nothing enabled. */
     readonly configAbsent: boolean;
+    /** The file was read under its earlier name, `sdk-automations.yml`. */
+    readonly configLegacyPath: boolean;
     /** GitHub refuses this workflow's pull-request runs, or may: only the sweep reaches them (D256). */
     readonly pullRequestEvents: "refused" | "unconfirmed" | null;
     /** Why a run that completed decided nothing. */
@@ -105,6 +107,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
     const sweeping = run.eventName === "schedule";
     let modeLowered = false;
     let configAbsent = false;
+    let configLegacyPath = false;
     const items: ItemRef[] = [];
     const effects: EffectOutcome[] = [];
 
@@ -122,6 +125,9 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         knownCapabilities: capabilities.map(({ declaration }) => declaration),
         ownWrites: (item) => store.ledger.landedOn(run.repository, item),
         log,
+        onLegacyPath: () => {
+            configLegacyPath = true;
+        },
     });
 
     const applier =
@@ -198,6 +204,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         effects,
         modeLowered,
         configAbsent,
+        configLegacyPath,
         pullRequestEvents,
         swept,
         undecided,

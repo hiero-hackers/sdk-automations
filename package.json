@@ -5,7 +5,7 @@
     "packageManager": "pnpm@12.29.0",
     "repository": {
         "type": "git",
-        "url": "https://github.com/hiero-hackers/sdk-automations.git"
+        "url": "https://github.com/hiero-hackers/hammock.git"
     },
     "description": "Workspace root — see README.md. Implementation packages: core (pure logic), runtime (the owned operational store, the GitHub adapter and the transport shell), capabilities (the capabilities the shell composes).",
     "scripts": {

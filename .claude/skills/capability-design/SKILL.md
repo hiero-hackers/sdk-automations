@@ -3,7 +3,7 @@ name: capability-design
 description: Author or revise a capability design doc in packages/capabilities/proposals/ or beside its code — the section structure, config conventions, guard patterns, and bot voice this repo's capability docs follow. Use when designing a new capability, rewriting an old-style candidate doc, or reviewing edits to one.
 ---
 
-# Designing a capability for sdk-automations
+# Designing a capability for Hammock
 
 Read the nearest exemplar first: the design docs beside their code in `packages/capabilities/src/`.
 A new design starts in `packages/capabilities/proposals/` and moves into its capability's folder the day
@@ -27,7 +27,7 @@ banners. Then exactly four sections, in this order.
    configured address prints as text rather than as a link. Voice: greet by name, name the reason,
    the fix and the date; never scold. No markdown links with placeholder targets — write "the
    Signing Guide (configured link)".
-2. **What the config looks like** — full `sdk-automations.yml` blocks, valid YAML, one per genuinely
+2. **What the config looks like** — full `hammock.yml` blocks, valid YAML, one per genuinely
    different policy. Prose only for what the examples cannot show. Read every key against the
    constructor table in `design/reference.md` §9: a shape with no constructor is the
    design's to move (`packages/capabilities/authoring.md` §2.3), and moving it after the code is written costs the code.

@@ -1,7 +1,7 @@
 /**
  * `configAtHead` — the read behind the pull-request configuration report.
  *
- * A pull request that leaves `sdk-automations.yml` alone costs the files list and
+ * A pull request that leaves `hammock.yml` alone costs the files list and
  * nothing else. One that touches it costs one GraphQL read more: the test merge,
  * with the file at the merge and at the base it was made on (protocol 6.19).
  * Where GitHub holds no merge, the pull request's own copy is read instead.
@@ -87,7 +87,7 @@ const ask = (resolve: ResolverSource): Promise<ResolverAnswer<ConfigAtHead>> =>
     resolve("configAtHead", { item: PULL });
 
 const fileEntry = (over: Record<string, unknown> = {}) => ({
-    filename: "sdk-automations.yml",
+    filename: "hammock.yml",
     status: "modified",
     ...over,
 });
@@ -167,6 +167,10 @@ function testMerge(merge: Merge | null, pull: Record<string, unknown> = {}) {
         }),
     );
 }
+
+/** The test merge asked about a path it holds on neither side. */
+const nowhere = () => testMerge({ before: null, after: null });
+const LEGACY = "sdk-automations.yml";
 
 const BEFORE = `schemaVersion: 2
 mode: dry-run
@@ -280,7 +284,7 @@ describe("configAtHead", () => {
     it.each([
         ["a body that is not a list", "{}"],
         ["an entry with no filename", JSON.stringify([{ status: "added" }])],
-        ["an entry with no status", JSON.stringify([{ filename: "sdk-automations.yml" }])],
+        ["an entry with no status", JSON.stringify([{ filename: "hammock.yml" }])],
     ])("refuses %s", async (_what, body) => {
         const { resolve } = source([success(body)]);
 
@@ -359,6 +363,7 @@ describe("configAtHead, where GitHub holds a test merge", () => {
         const { resolve } = source([
             success(JSON.stringify([fileEntry({ status })])),
             testMerge({ before: null, after: PROPOSED }),
+            nowhere(),
         ]);
 
         expect(await ask(resolve)).toMatchObject({
@@ -381,13 +386,14 @@ describe("configAtHead, where GitHub holds a test merge", () => {
             {
                 filename: "renamed.yml",
                 status: "renamed",
-                previous_filename: "sdk-automations.yml",
+                previous_filename: "hammock.yml",
             },
         ],
     ])("reads %s as the parser's no-file result against the file before", async (_what, entry) => {
         const { resolve, urls } = source([
             success(JSON.stringify([entry])),
             testMerge({ before: BEFORE, after: null }),
+            nowhere(),
         ]);
 
         expect(await ask(resolve)).toMatchObject({
@@ -399,7 +405,7 @@ describe("configAtHead, where GitHub holds a test merge", () => {
                 before: { compared: true, result: { ok: true, config: { mode: "dry-run" } } },
             },
         });
-        expect(urls()).toHaveLength(2);
+        expect(urls()).toHaveLength(3);
     });
 
     it("says so, and compares nothing, for a pull request into another branch", async () => {
@@ -436,6 +442,156 @@ describe("configAtHead, where GitHub holds a test merge", () => {
     });
 });
 
+/** `hammock.yml` is the file wherever it is present; `sdk-automations.yml` is read only where it is not. */
+describe("configAtHead, across the file's two names", () => {
+    const pathsAsked = (bodies: readonly string[]): unknown[] =>
+        bodies
+            .slice(1)
+            .map((body) => (JSON.parse(body) as { variables: { path: unknown } }).variables.path);
+
+    it("compares a rename to hammock.yml with the file under its earlier name", async () => {
+        const { resolve, bodies } = source([
+            success(JSON.stringify([fileEntry({ status: "renamed", previous_filename: LEGACY })])),
+            testMerge({ before: null, after: PROPOSED }),
+            testMerge({ before: BEFORE, after: null }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: {
+                touched: true,
+                result: { ok: true, config: { mode: "active" } },
+                before: {
+                    compared: true,
+                    commit: BASE.slice(0, 7),
+                    stale: false,
+                    result: { ok: true, config: { mode: "dry-run" } },
+                },
+            },
+        });
+        expect(pathsAsked(bodies())).toEqual(["hammock.yml", LEGACY]);
+    });
+
+    it("reports an edit to the earlier name where hammock.yml is on neither side", async () => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry({ filename: LEGACY })])),
+            nowhere(),
+            testMerge({ before: BEFORE, after: PROPOSED }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: {
+                result: { ok: true, config: { mode: "active" } },
+                before: { compared: true, result: { ok: true, config: { mode: "dry-run" } } },
+            },
+        });
+    });
+
+    it("reads hammock.yml alone where it stands on both sides, whatever the earlier name holds", async () => {
+        const { resolve, urls } = source([
+            success(JSON.stringify([fileEntry({ filename: LEGACY })])),
+            testMerge({ before: BEFORE, after: BEFORE }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: {
+                touched: true,
+                result: { ok: true, config: { mode: "dry-run" } },
+                before: { compared: true, result: { ok: true, config: { mode: "dry-run" } } },
+            },
+        });
+        expect(urls()).toHaveLength(2);
+    });
+
+    it("marks the comparison stale once the default branch holds another earlier-named file", async () => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry({ status: "added" })])),
+            testMerge({ before: null, after: PROPOSED }),
+            testMerge({ before: BEFORE, after: BEFORE, tip: "mode: observe\n" }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            value: { before: { stale: true, result: { config: { mode: "dry-run" } } } },
+        });
+    });
+
+    it.each([
+        ["gone from the merge", BEFORE, null],
+        ["new in the merge", null, BEFORE],
+    ])(
+        "refuses an earlier-named file the list never named and is %s",
+        async (_what, before, after) => {
+            const { resolve } = source([
+                success(JSON.stringify([fileEntry({ status: "added" })])),
+                testMerge({ before: null, after: PROPOSED }),
+                testMerge({ before, after }),
+            ]);
+
+            expect(await ask(resolve)).toMatchObject({
+                ok: false,
+                reason: "unavailable",
+                detail: expect.stringContaining("disagree"),
+            });
+        },
+    );
+
+    it.each([
+        ["no merge", () => testMerge(null)],
+        [
+            "a merge made on another base",
+            () =>
+                testMerge(null, {
+                    mergeable: "MERGEABLE",
+                    potentialMergeCommit: {
+                        file: null,
+                        parents: { nodes: [{ oid: "f".repeat(40), file: null }] },
+                    },
+                }),
+        ],
+    ])("refuses where the second read holds %s", async (_what, second) => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry({ status: "added" })])),
+            testMerge({ before: null, after: PROPOSED }),
+            second(),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: false,
+            reason: "unavailable",
+            detail: expect.stringContaining("changed between"),
+        });
+    });
+
+    it("carries a refused second read through as the resolver's own failure", async () => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry({ status: "added" })])),
+            testMerge({ before: null, after: PROPOSED }),
+            success("[]"),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({ ok: false, reason: "unavailable" });
+    });
+
+    it("keeps walking the file list for the other name once it has found one", async () => {
+        const { resolve, urls } = source([
+            success(JSON.stringify([fileEntry({ filename: LEGACY, status: "removed" })]), {
+                link: `<${REPO_URL}/pulls/34/files?per_page=100&page=2>; rel="last"`,
+            }),
+            success(JSON.stringify([fileEntry({ status: "added" })])),
+            testMerge({ before: null, after: PROPOSED }),
+            testMerge({ before: BEFORE, after: null }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { before: { compared: true, result: { config: { mode: "dry-run" } } } },
+        });
+        expect(urls()).toHaveLength(4);
+    });
+});
+
 describe("configAtHead, where GitHub holds no test merge", () => {
     it.each([
         ["a conflict", "CONFLICTING", "conflicting"],
@@ -457,7 +613,7 @@ describe("configAtHead, where GitHub holds no test merge", () => {
                     before: { compared: false, why },
                 },
             });
-            expect(urls()[2]).toBe(`${REPO_URL}/contents/sdk-automations.yml?ref=${HEAD}`);
+            expect(urls()[2]).toBe(`${REPO_URL}/contents/hammock.yml?ref=${HEAD}`);
             expect(waits).toEqual([]);
         },
     );
@@ -474,17 +630,78 @@ describe("configAtHead, where GitHub holds no test merge", () => {
         });
     });
 
-    it("reads a deletion as the parser's no-file result, and reads no file", async () => {
+    it("reads a deletion as the parser's no-file result, asking only for the earlier name", async () => {
         const { resolve, urls } = source([
             success(JSON.stringify([fileEntry({ status: "removed" })])),
             testMerge(null),
+            new Response("{}", { status: 404 }),
         ]);
 
         expect(await ask(resolve)).toMatchObject({
             ok: true,
             value: { revision: ABSENT_CONFIG_REVISION, before: { compared: false } },
         });
-        expect(urls()).toHaveLength(2);
+        expect(urls().slice(2)).toEqual([`${REPO_URL}/contents/${LEGACY}?ref=${HEAD}`]);
+    });
+
+    it("reads the earlier name's file where the deleted one leaves it in charge", async () => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry({ status: "removed" })])),
+            testMerge(null),
+            contents(BEFORE),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { result: { ok: true, config: { mode: "dry-run" } } },
+        });
+    });
+
+    it("reads the earlier name at the head commit where the file's own name is not there", async () => {
+        const { resolve, urls } = source([
+            success(JSON.stringify([fileEntry({ filename: LEGACY })])),
+            testMerge(null),
+            new Response("{}", { status: 404 }),
+            contents(PROPOSED),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { result: { ok: true, config: { mode: "active" } } },
+        });
+        expect(urls().slice(2)).toEqual([
+            `${REPO_URL}/contents/hammock.yml?ref=${HEAD}`,
+            `${REPO_URL}/contents/${LEGACY}?ref=${HEAD}`,
+        ]);
+    });
+
+    it("reads hammock.yml at the head commit over an edit to the earlier name", async () => {
+        const { resolve, urls } = source([
+            success(JSON.stringify([fileEntry({ filename: LEGACY })])),
+            testMerge(null),
+            contents(BEFORE),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: true,
+            value: { result: { ok: true, config: { mode: "dry-run" } } },
+        });
+        expect(urls()).toHaveLength(3);
+    });
+
+    it("refuses an earlier-named file the list said was there and the head commit lacks", async () => {
+        const { resolve } = source([
+            success(JSON.stringify([fileEntry({ filename: LEGACY })])),
+            testMerge(null),
+            new Response("{}", { status: 404 }),
+            new Response("{}", { status: 404 }),
+        ]);
+
+        expect(await ask(resolve)).toMatchObject({
+            ok: false,
+            reason: "unavailable",
+            detail: expect.stringContaining("head commit holds no config file"),
+        });
     });
 
     it("refuses a file the list said was there and the contents read could not give", async () => {
@@ -634,7 +851,7 @@ describe("the test-merge read", () => {
                 owner: "Hiero-Hackers",
                 repo: "SDK-Automations",
                 number: 34,
-                path: "sdk-automations.yml",
+                path: "hammock.yml",
             },
         });
     });

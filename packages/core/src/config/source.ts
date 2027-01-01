@@ -3,7 +3,11 @@
 import { createHash } from "node:crypto";
 
 /** The path inside the configured repository, relative to its root (D93). */
-export const CONFIG_PATH = "sdk-automations.yml";
+export const CONFIG_PATH = "hammock.yml";
+/** The file's earlier name, read where no `CONFIG_PATH` is present. */
+export const LEGACY_CONFIG_PATH = "sdk-automations.yml";
+/** Every name the file is read under, in the order tried: the first one present is the configuration. */
+export const CONFIG_PATHS = [CONFIG_PATH, LEGACY_CONFIG_PATH] as const;
 export const ABSENT_CONFIG_REVISION = "sha256:absent";
 export const UNREADABLE_CONFIG_REVISION = "sha256:unreadable";
 

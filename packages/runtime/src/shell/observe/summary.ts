@@ -6,6 +6,8 @@
 
 import { appendFileSync } from "node:fs";
 import {
+    CONFIG_PATH,
+    LEGACY_CONFIG_PATH,
     rowLine,
     type ItemRef,
     type RecordOnlyCode,
@@ -26,8 +28,8 @@ export interface SummaryRun {
 
 const LOWERED =
     "The configuration asked for `active`; it was decided as `dry-run` because the workflow did not arm writes.";
-const ABSENT =
-    "No `sdk-automations.yml` at the default branch: nothing is enabled, so nothing was decided.";
+const ABSENT = `No \`${CONFIG_PATH}\` at the default branch: nothing is enabled, so nothing was decided.`;
+const LEGACY_PATH = `The configuration was read from \`${LEGACY_CONFIG_PATH}\`. Rename it to \`${CONFIG_PATH}\`: the old name is still read, and where both exist only \`${CONFIG_PATH}\` is.`;
 const ON_THE_SWEEP = "pull requests are handled on the sweep, up to one interval late";
 const PULL_REQUEST_EVENTS = {
     refused: `GitHub is refusing this workflow's \`pull_request_target\` runs: on a public repository the event needs an Actions policy. Until one allows it, ${ON_THE_SWEEP}.`,
@@ -162,6 +164,7 @@ export function renderSummary(store: Store, run: SummaryRun, outcome: RunOutcome
     const lines = [`## ${owner}/${repo}: ${run.eventName} (${outcome.kind})${link}`, ""];
     if (outcome.modeLowered) lines.push(LOWERED, "");
     if (outcome.configAbsent) lines.push(ABSENT, "");
+    if (outcome.configLegacyPath) lines.push(LEGACY_PATH, "");
     if (outcome.pullRequestEvents !== null) {
         lines.push(PULL_REQUEST_EVENTS[outcome.pullRequestEvents], "");
     }
@@ -209,12 +212,13 @@ const effectLine = (effect: EffectOutcome): string =>
     `${effect.capability} ${effect.operation} ${spelled(effect.item)} ${effect.outcome}` +
     (effect.code === null ? "" : ` ${effect.code}`);
 
-/** One command per applied, refused or cut effect, per failure and per reason nothing was decided; one for a lowered mode, an absent file or refused pull-request runs. */
+/** One command per applied, refused or cut effect, per failure and per reason nothing was decided; one for a lowered mode, an absent file, a file under its earlier name or refused pull-request runs. */
 export function annotations(outcome: RunOutcome): string[] {
     const detail = (stop: RunStop): string => (detailOf(stop) === "" ? "" : ` ${detailOf(stop)}`);
     return [
         ...(outcome.modeLowered ? [command("notice", LOWERED)] : []),
         ...(outcome.configAbsent ? [command("warning", ABSENT)] : []),
+        ...(outcome.configLegacyPath ? [command("notice", LEGACY_PATH)] : []),
         ...(outcome.pullRequestEvents === "refused"
             ? [command("warning", PULL_REQUEST_EVENTS.refused)]
             : []),

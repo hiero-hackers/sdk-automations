@@ -7,7 +7,7 @@ labels: "beginner"
 <!-- Everything outside "The task" is boilerplate — leave it, or trim what doesn't apply. -->
 
 > 🧑‍🎓 **Beginner Issue** — a well-scoped task for contributors ready to learn this codebase and own a small implementation.
-> **Time:** ~8 hours · **Prerequisites:** ~1 completed [Good First Issue](https://github.com/hiero-hackers/sdk-automations/issues?q=is%3Aissue+state%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22) recommended; comfortable forking, branching, and opening a PR without a tutorial.
+> **Time:** ~8 hours · **Prerequisites:** ~1 completed [Good First Issue](https://github.com/hiero-hackers/hammock/issues?q=is%3Aissue+state%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22) recommended; comfortable forking, branching, and opening a PR without a tutorial.
 > If that feels unfamiliar, a Good First Issue is the more rewarding path right now — you can always come back.
 
 ## The task
@@ -31,8 +31,8 @@ labels: "beginner"
 ## How to work on this
 
 1. **Claim it:** comment `/assign` on the issue and wait to be assigned before opening a PR.
-2. **Get oriented:** read [ground rules](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md#ground-rules-for-changes) and [signing requirements](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md)
-3. **Research, design, then solve it:** read the files above and their tests, work out the approach yourself, then follow the formatting and test requirements in the [contributor guide](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md). AI assistance is welcome within the [AI policy](https://github.com/hiero-hackers/sdk-automations/blob/main/AI_POLICY.md); purely AI generated PRs are not accepted.
+2. **Get oriented:** read [ground rules](https://github.com/hiero-hackers/hammock/blob/main/CONTRIBUTING.md#ground-rules-for-changes) and [signing requirements](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md)
+3. **Research, design, then solve it:** read the files above and their tests, work out the approach yourself, then follow the formatting and test requirements in the [contributor guide](https://github.com/hiero-hackers/hammock/blob/main/CONTRIBUTING.md). AI assistance is welcome within the [AI policy](https://github.com/hiero-hackers/hammock/blob/main/AI_POLICY.md); purely AI generated PRs are not accepted.
 
 **Before opening your PR:**
 

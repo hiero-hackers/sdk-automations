@@ -1,5 +1,5 @@
 /**
- * The comment's bodies: what a pull request's `sdk-automations.yml` would change
+ * The comment's bodies: what a pull request's `hammock.yml` would change
  * or do, and why a rejected one was rejected. Pure functions over parsed results.
  *
  * Every string that came out of the file is rendered through `inert()`, and
@@ -27,7 +27,7 @@ const indent = (depth: number): string => "  ".repeat(depth);
 const bullet = (depth: number, text: string): string => `${indent(depth)}- ${text}`;
 
 /** The heading and the closing line, so the two bodies are recognisably one report. */
-const TITLE = "### `sdk-automations.yml` — what this pull request would mean";
+const TITLE = "### `hammock.yml` — what this pull request would mean";
 const FOOTER = "Read on the default branch, this changes nothing until it merges.";
 const MAX_COMMENT_CHARS = 12_000;
 const MAX_REPORTED_ERRORS = 100;

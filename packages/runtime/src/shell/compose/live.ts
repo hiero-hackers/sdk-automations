@@ -68,6 +68,8 @@ export interface LiveOptions {
     /** The run's landed calls, as the adapter's ordering read asks for them (D159). */
     readonly ownWrites: OrderingEvidenceOptions["ownWrites"];
     readonly log: Log;
+    /** Told when the configuration was read under its earlier name. */
+    readonly onLegacyPath?: () => void;
 }
 
 export function liveGitHub({
@@ -80,6 +82,7 @@ export function liveGitHub({
     knownCapabilities,
     ownWrites,
     log,
+    onLegacyPath,
 }: LiveOptions): LiveGitHub {
     const tokenSource = staticTokenSource(token);
     const http = createGitHubHttpClient({
@@ -121,7 +124,12 @@ export function liveGitHub({
     const seams: RepositorySeams = {
         facts: (config, groups) =>
             createFactsReader({ http, repository, config, clock, groups, ...charged }),
-        configSource: githubConfigSource({ client: http, repository, ...charged }),
+        configSource: githubConfigSource({
+            client: http,
+            repository,
+            ...charged,
+            ...(onLegacyPath === undefined ? {} : { onLegacyPath }),
+        }),
         // One call per delivery, so the seam below is bound to that delivery.
 
         externals: async ({ payload, deliveryId, config }) => {

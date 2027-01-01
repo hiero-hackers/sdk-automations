@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONFIG_PATH } from "@hiero-hackers/automation-core";
+import { CONFIG_PATH } from "../src/action/sandbox.ts";
 import { shapeOf, type WireRead } from "../src/probes/reads.ts";
 import { graphqlBody, urlOf } from "../src/probes/request.ts";
 

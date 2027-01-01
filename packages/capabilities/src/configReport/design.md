@@ -1,10 +1,10 @@
-# configReport — one comment on a pull request that changes `sdk-automations.yml`, saying what merging it would start, change and stop
+# configReport — one comment on a pull request that changes `hammock.yml`, saying what merging it would start, change and stop
 
 ## What the output looks like
 
 One comment per pull request, updated in place. When the file parses and GitHub holds a test merge:
 
-> ### `sdk-automations.yml` — what this pull request would mean
+> ### `hammock.yml` — what this pull request would mean
 >
 > The file at `sha256:996880b44c45` parses. Compared with the file on main at `36af1f4`.
 >
@@ -138,7 +138,7 @@ moves gets the second heads-up:
 
 When the file does not parse, nothing is compared:
 
-> ### `sdk-automations.yml` — what this pull request would mean
+> ### `hammock.yml` — what this pull request would mean
 >
 > The file at `sha256:2e2637a3a3f5` is rejected, so the App would read no configuration from it at
 > all — one error anywhere rejects the whole document.
@@ -169,7 +169,8 @@ request's file. The mode ladder judges it like any other write.
 
 ## How it works
 
-Acts on: open pull requests that change `sdk-automations.yml` at the repository root. Never acts on:
+Acts on: open pull requests that change `hammock.yml` at the repository root, or
+`sdk-automations.yml`, the file's earlier name. Never acts on:
 closed or merged pull requests (D59), pull requests that leave the file alone, and the file itself.
 
 **The pull request's file is a report input only.** Whoever opened the pull request wrote it, a
@@ -180,7 +181,7 @@ comment, not a check run.** It blocks nothing; `checks: write` stays withheld.
 ```mermaid
 flowchart LR
     O["pull_request event, or the sweep"] --> R["ask: configAtHead"]
-    R --> T{"touched sdk-automations.yml?"}
+    R --> T{"touched hammock.yml, or its earlier name?"}
     T -->|no| N1["nothing"]
     T -->|yes| M{"a test merge onto the default branch?"}
     M -->|yes| C["compare the merged file with the one it was merged onto"]
@@ -198,6 +199,12 @@ verdict. GitHub judges a merge when first asked, so the first answer after a pus
 is `UNKNOWN` with no merge: the read asks once more five seconds later, and a verdict still unknown
 gets its own line, never the conflict's (D286). The sweep reaches a pull request whose event GitHub refused (D256), and
 the comment is dated as `prDashboard`'s is (D255).
+
+**The file's two names.** The file is `hammock.yml`, or `sdk-automations.yml` where a commit holds
+no `hammock.yml`. Each side of the merge is the first of the two present there, so a pull request
+that renames the file is compared with the file under its old name, and an edit to
+`sdk-automations.yml` beside a `hammock.yml` reports no change. The old name is a second read of
+the same merge, made only where `hammock.yml` is missing from a side.
 
 **The sentences.** A flag that is `true` and a block that is enabled each give one sentence: the
 first clause of the setting's own `doc`. `inactivity` writes its own, because its sentence needs the
@@ -248,6 +255,8 @@ shows the escaping and a block scalar can close one.
 | Scenario | Proves |
 |---|---|
 | A pull request that leaves the file alone | nothing is said, and no comment is asked for |
+| A pull request that renames `sdk-automations.yml` to `hammock.yml` | compared with the file under its old name, not with no file |
+| An edit to `sdk-automations.yml` beside a `hammock.yml` | `hammock.yml` is read on both sides, in one read |
 | The resolver could not answer | the platform explains it under this capability's name, never a pass (D51) |
 | A merged pull request | the capability is never woken and the resolver never asked (D59) |
 | A swept pull request | the same comment a delivered one gets |

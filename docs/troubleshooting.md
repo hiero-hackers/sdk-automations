@@ -80,6 +80,6 @@ the work.
 
 | Kind | In plain terms |
 |---|---|
-| `configRejected` | Your `sdk-automations.yml` did not parse or did not validate; the errors are named in [Every way the file can be wrong](configuration.md#every-way-the-file-can-be-wrong), and redelivering the same event cannot repair a file |
+| `configRejected` | Your `hammock.yml` did not parse or did not validate; the errors are named in [Every way the file can be wrong](configuration.md#every-way-the-file-can-be-wrong), and redelivering the same event cannot repair a file |
 | `modeUnsupported` | Not recorded by the Action, which decides `active` as `dry-run` until writes are armed ([Installing](installing.md#arming-writes)) |
 | `repositoryMismatch` | The event named a different repository than the one the workflow runs in, so nothing about it was read |

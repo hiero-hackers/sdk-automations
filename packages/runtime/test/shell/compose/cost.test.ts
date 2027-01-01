@@ -94,7 +94,7 @@ function rehearsal(repository: RepositoryRef = FIXTURE_REPOSITORY) {
         now: () => state.now,
         config: () => configText(state),
         secondaryLimited: (route) =>
-            state.limited && route !== "/contents/sdk-automations.yml" && route !== "/issues",
+            state.limited && route !== "/contents/hammock.yml" && route !== "/issues",
     });
     const events: ShellEvent[] = [];
     const log = (event: ShellEvent): void => void events.push(event);
@@ -162,7 +162,7 @@ describe("request cost through the composed client and reader", () => {
             item: { kind: "issue", number: 37 } as const,
             repository: FIXTURE_REPOSITORY,
             settings: "",
-            paths: ["/contents/sdk-automations.yml", "/issues/37/timeline"],
+            paths: ["/contents/hammock.yml", "/issues/37/timeline"],
         },
         {
             name: "prDashboard",
@@ -172,7 +172,7 @@ describe("request cost through the composed client and reader", () => {
             repository: FIXTURE_REPOSITORY,
             settings: DASHBOARD_CHECKS,
             paths: [
-                "/contents/sdk-automations.yml",
+                "/contents/hammock.yml",
                 "/pulls/38/commits",
                 "/pulls/38",
                 "/graphql",
@@ -190,7 +190,7 @@ describe("request cost through the composed client and reader", () => {
             settings: "",
             // The file list, then the test merge and the file it was merged onto in one query.
             paths: [
-                "/contents/sdk-automations.yml",
+                "/contents/hammock.yml",
                 "/pulls/38/files",
                 "/graphql",
                 "/pulls/38/commits",
@@ -204,12 +204,7 @@ describe("request cost through the composed client and reader", () => {
             item: { kind: "issue", number: 197 } as const,
             repository: { owner: "scrubbed-3", repo: "scrubbed-4" },
             settings: "    autoAssign:\n      enabled: true\n",
-            paths: [
-                "/contents/sdk-automations.yml",
-                "/issues/197",
-                "/issues",
-                "/issues/197/timeline",
-            ],
+            paths: ["/contents/hammock.yml", "/issues/197", "/issues", "/issues/197/timeline"],
         },
     ])(
         "measures $name on a captured event",
@@ -330,7 +325,7 @@ describe("request cost through the composed client and reader", () => {
         const sent = run.calls.map(({ path }) => path.replace(/^\/repos\/[^/]+\/[^/]+/, ""));
         expect(sent.sort()).toEqual(
             [
-                "/contents/sdk-automations.yml",
+                "/contents/hammock.yml",
                 "/pulls/38/commits",
                 "/pulls/38",
                 "/graphql",

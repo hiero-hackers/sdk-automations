@@ -21,6 +21,8 @@ export * from "./schema.ts";
 export {
     ABSENT_CONFIG_REVISION,
     CONFIG_PATH,
+    CONFIG_PATHS,
+    LEGACY_CONFIG_PATH,
     UNREADABLE_CONFIG_REVISION,
     revisionOf,
     type ConfigDocument,

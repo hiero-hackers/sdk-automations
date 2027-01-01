@@ -6,7 +6,7 @@ Hammock is two files, both merged to your default branch:
 
 1. `.github/workflows/hammock.yml`, a copy of
    [`examples/hammock.workflow.yml`](examples/hammock.workflow.yml).
-2. `sdk-automations.yml` in the repository root:
+2. `hammock.yml` in the repository root:
 
 ```yaml
 mode: dry-run
@@ -24,8 +24,8 @@ Change the label to your repository's triage label. [`examples/`](examples/) has
 files to copy, [Capabilities](capabilities.md) lists each automation and its settings, and
 [Configuration](configuration.md) defines every key.
 
-For autocomplete, put this on the first line of `sdk-automations.yml`:
-`# yaml-language-server: $schema=https://raw.githubusercontent.com/hiero-hackers/sdk-automations/main/docs/automations.schema.json`
+For autocomplete, put this on the first line of `hammock.yml`:
+`# yaml-language-server: $schema=https://raw.githubusercontent.com/hiero-hackers/hammock/main/docs/automations.schema.json`
 
 ## What the permissions grant
 
@@ -92,14 +92,21 @@ starts over; one it cannot write fails the run.
 ## Going active with a backlog
 
 The first active sweep acts on everything already open: a dashboard comment and label on every open
-pull request, a configuration report on every one that changes `sdk-automations.yml`, and the
+pull request, a configuration report on every one that changes `hammock.yml`, and the
 inactivity ladders on every stale assignment at once. Set [`since`](configuration.md#since) to
 leave older pull requests alone and start every idle clock from that day.
+
+## A file named `sdk-automations.yml`
+
+The configuration was `sdk-automations.yml` before it was `hammock.yml`. A run still reads the old
+name where there is no `hammock.yml`, and says so in its job summary; where both exist only
+`hammock.yml` is read. Before renaming the file, move the workflow's pin to a release that reads
+`hammock.yml`: an earlier release reads only the old name and would find no configuration.
 
 ## Rolling back
 
 The major tag moves forward only. To go back, pin the previous release's SHA, which the
-[Releases page](https://github.com/hiero-hackers/sdk-automations/releases) lists.
+[Releases page](https://github.com/hiero-hackers/hammock/releases) lists.
 
 ## Another token
 
