@@ -2,7 +2,7 @@
 
 ## What to add
 
-Two files, both merged to your default branch:
+Hammock is two files, both merged to your default branch:
 
 1. `.github/workflows/sdk-automations.yml`, a copy of
    [`examples/sdk-automations.workflow.yml`](examples/sdk-automations.workflow.yml).

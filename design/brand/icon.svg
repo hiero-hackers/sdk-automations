@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hammock">
+  <rect width="512" height="512" rx="112" fill="#0B4A5A"/>
+  <path d="M116 190Q256 290 396 190Q256 550 116 190Z" fill="#FFB52E"/>
+  <path d="M116 190Q256 378 396 190Q256 462 116 190Z" fill="#BA194A"/>
+  <path d="M116 116V396M396 116V396" stroke="#E4F5F2" stroke-width="56" stroke-linecap="round"/>
+</svg>

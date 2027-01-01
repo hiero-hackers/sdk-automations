@@ -1,9 +1,9 @@
-name: sdk-automations
-description: Runs the sdk-automations engine on one GitHub event, or on the hourly sweep, for the repository that uses it.
+name: Hammock
+description: Runs Hammock on one GitHub event, or on the hourly sweep, for the repository that uses it.
 author: hiero-hackers
 branding:
-  icon: check-square
-  color: blue
+  icon: sun
+  color: yellow
 inputs:
   token:
     description: The token the run reads and writes GitHub with.

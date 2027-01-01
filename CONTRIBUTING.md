@@ -89,6 +89,7 @@ Every issue carries exactly one difficulty label. Start at `good first issue`:
 - [`design/threat-model.md`](design/threat-model.md): what can go wrong, and what stops it.
 - [`design/reference.md`](design/reference.md): the closed vocabularies, generated from the code.
 - [`design/decisions.md`](design/decisions.md): the decision register.
+- [`design/brand.md`](design/brand.md): the name, the mark, the palette and the voice.
 - [`packages/capabilities/authoring.md`](packages/capabilities/authoring.md): writing a capability.
 - [`docs/`](docs/): the user docs.
 
