@@ -109,11 +109,11 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
     const repository = `/repos/${owner}/${repo}`;
     let originalConfig: File | null | undefined;
     let configChanged = false;
-    const labelsCreated: string[] = [];
+    const labelsCreated = new Map<string, number | null>();
     const variables = new Map<string, string | null>();
     let sandboxBranch = "";
     let workflowDisabled = false;
-    const issues: number[] = [];
+    const issues = new Set<number>();
     const pulls: number[] = [];
     const branches: string[] = [];
 
@@ -166,7 +166,11 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
         const answer = await call("GET", `${repository}/labels?per_page=${String(LABELS_PAGE)}`);
         const names = listOf(answer, "the label list").map((label) => field(label, "name"));
         if (names.length >= LABELS_PAGE) throw new Halt("the sandbox has a page of labels or more");
-        return new Set(names.filter((name): name is string => typeof name === "string"));
+        return new Set(
+            names
+                .filter((name): name is string => typeof name === "string")
+                .map((name) => name.toLowerCase()),
+        );
     };
 
     const variableAt = async (name: string): Promise<string | null> => {
@@ -197,9 +201,13 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
     };
 
     const restoreVariables = async (): Promise<void> => {
-        for (const [name, original] of [...variables]) {
-            // The lab never starts armed, and a lagging read of the original could say it was.
-            await writeVariable(name, name === ARM_VARIABLE ? "false" : original);
+        // The engine ref may have been set first. Disarm and verify before switching it back.
+        if (variables.has(ARM_VARIABLE)) {
+            await writeVariable(ARM_VARIABLE, "false");
+            variables.delete(ARM_VARIABLE);
+        }
+        for (const [name, original] of variables) {
+            await writeVariable(name, original);
             variables.delete(name);
         }
     };
@@ -256,20 +264,28 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
         await call("GET", `${repository}/git/ref/heads/${branch}`, { accept: [404] });
     };
 
-    const deleteLabel = async (name: string): Promise<void> => {
+    const deleteLabel = async (name: string, id: number | null): Promise<void> => {
         const path = `${repository}/labels/${encodeURIComponent(name)}`;
+        const current = await call("GET", path, { accept: [200, 404] });
+        if (current.status === 404) return;
+        if (id === null || field(current.body, "id") !== id)
+            throw new Halt("cannot verify that the rehearsal created this label");
         await call("DELETE", path, { accept: [204, 404] });
         await call("GET", path, { accept: [404] });
     };
 
     const ensureLabel = async (name: string): Promise<void> => {
-        if ((await labelNames()).has(name)) return;
+        if ((await labelNames()).has(name.toLowerCase())) return;
         // Marked before sending: a write whose answer is lost may still have landed.
-        labelsCreated.push(name);
-        await call("POST", `${repository}/labels`, {
+        labelsCreated.set(name, null);
+        const created = await call("POST", `${repository}/labels`, {
             body: { name, color: "0e8a16" },
             accept: [201],
         });
+        const id = field(created.body, "id");
+        if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)
+            throw new Halt("the new label has no usable id");
+        labelsCreated.set(name, id);
     };
 
     const switchConfig = async (text: string, message: string): Promise<string> => {
@@ -337,7 +353,7 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
 
         async closeIssue(issue) {
             await close(`${repository}/issues/${String(issue)}`);
-            issues.splice(issues.indexOf(issue), 1);
+            issues.delete(issue);
         },
 
         switchConfig,
@@ -347,7 +363,7 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
         put,
 
         adoptIssue(issue) {
-            issues.push(issue);
+            issues.add(issue);
         },
 
         adoptPull(pull) {
@@ -369,6 +385,10 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
             };
             // Disarmed before anything is closed: a closing event must not meet a live config.
             await attempt("restore the repository variables", restoreVariables);
+            if (variables.has(ARM_VARIABLE)) {
+                problems.push("confirm ARM_WRITES=false before cleaning up fixtures");
+                return problems;
+            }
             if (configChanged) {
                 await attempt(`restore ${CONFIG_PATH} on the default branch`, async () => {
                     await restoreConfig();
@@ -383,18 +403,22 @@ export function createSandbox(call: Call, owner: string, repo: string): Sandbox 
             for (const branch of branches.splice(0)) {
                 await attempt(`delete the branch ${branch}`, () => deleteBranch(branch));
             }
-            const bulk = issues.length > BULK_CLOSES;
-            for (const issue of issues.splice(0)) {
-                await attempt(`close issue #${String(issue)}`, () =>
-                    close(`${repository}/issues/${String(issue)}`),
-                );
+            const bulk = issues.size > BULK_CLOSES;
+            for (const issue of issues) {
+                await attempt(`close issue #${String(issue)}`, async () => {
+                    await close(`${repository}/issues/${String(issue)}`);
+                    issues.delete(issue);
+                });
                 if (bulk) await delay(CLOSE_PACE_MS);
             }
             if (workflowDisabled) {
                 await attempt("enable the workflow", () => setWorkflow(true));
             }
-            for (const name of labelsCreated.splice(0)) {
-                await attempt(`delete the label "${name}"`, () => deleteLabel(name));
+            for (const [name, id] of labelsCreated) {
+                await attempt(`delete the label "${name}"`, async () => {
+                    await deleteLabel(name, id);
+                    labelsCreated.delete(name);
+                });
             }
             return problems;
         },
