@@ -24,8 +24,8 @@ A capability is one automation you switch on.
 enabled: true
 # mode: dry-run — optional; observe, dry-run, active, never above the file's mode, which a block leaving it out inherits
 welcome: false # default — Post a welcome comment on a new issue, saying it is waiting for triage; a requirement below posts it too
-lockUntilTriaged: false # default — Lock a new issue's conversation until someone with triage access adds the ready label — mappings.labels.ready, default "status: ready", which no capability creates; the welcome is posted either way
-confirmUnlock: false # default — Post a comment when the ready label unlocks the issue; does nothing unless lockUntilTriaged is on
+lockUntilTriaged: false # default — Lock a new issue's conversation until someone with triage access marks it ready or requests more information — use mappings.labels.ready and mappings.labels.needsInfo to override "status: ready" and "status: needs info". Locking always posts the welcome
+confirmUnlock: false # default — Post a comment when ready or needsInfo unlocks the issue; does nothing unless lockUntilTriaged is on
 requirements: # default — What a triaged issue carries, one opt-in item each, shown as a checklist in the welcome; the checklist never moves the issue
   skill: false # default — Show in the welcome's checklist whether the issue carries exactly one mapped skill label, from mappings.skills; the repository creates those labels
 issueHeaderAndFooter: # off until enabled — Write a header above and a footer below the author's text, in the body of an issue that carries exactly one skill label; each key below is a tier from mappings.skills; one someone edited or removed is left as they left it; leave prerequisite numbers to assignment's skillGate, whose reply states them

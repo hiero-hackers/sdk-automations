@@ -54,12 +54,12 @@
                         },
                         "lockUntilTriaged": {
                             "type": "boolean",
-                            "description": "Lock a new issue's conversation until someone with triage access adds the ready label — mappings.labels.ready, default \"status: ready\", which no capability creates; the welcome is posted either way.",
+                            "description": "Lock a new issue's conversation until someone with triage access marks it ready or requests more information — use mappings.labels.ready and mappings.labels.needsInfo to override \"status: ready\" and \"status: needs info\". Locking always posts the welcome.",
                             "default": false
                         },
                         "confirmUnlock": {
                             "type": "boolean",
-                            "description": "Post a comment when the ready label unlocks the issue; does nothing unless lockUntilTriaged is on.",
+                            "description": "Post a comment when ready or needsInfo unlocks the issue; does nothing unless lockUntilTriaged is on.",
                             "default": false
                         },
                         "requirements": {
@@ -385,6 +385,7 @@
                             "items": {
                                 "enum": [
                                     "awaitingTriage",
+                                    "needsInfo",
                                     "ready",
                                     "inProgress",
                                     "needsReview",
@@ -895,6 +896,7 @@
                                             "items": {
                                                 "enum": [
                                                     "awaitingTriage",
+                                                    "needsInfo",
                                                     "ready",
                                                     "inProgress",
                                                     "needsReview",
@@ -910,6 +912,7 @@
                                             "items": {
                                                 "enum": [
                                                     "awaitingTriage",
+                                                    "needsInfo",
                                                     "ready",
                                                     "inProgress",
                                                     "needsReview",
@@ -925,6 +928,7 @@
                                             "items": {
                                                 "enum": [
                                                     "awaitingTriage",
+                                                    "needsInfo",
                                                     "ready",
                                                     "inProgress",
                                                     "needsReview",
@@ -1094,6 +1098,9 @@
                     "additionalProperties": false,
                     "properties": {
                         "awaitingTriage": {
+                            "type": "string"
+                        },
+                        "needsInfo": {
                             "type": "string"
                         },
                         "ready": {

@@ -23,6 +23,7 @@ export type MeaningFlow = EntityKind | "pause";
 /** Meaning → flow (D76). `satisfies`, not `:`, or both derived unions become `never` (D90). */
 export const MEANING_FACTS = {
     awaitingTriage: { flow: "issue" },
+    needsInfo: { flow: "issue" },
     ready: { flow: "issue" },
     inProgress: { flow: "issue" },
     needsReview: { flow: "pullRequest" },

@@ -7,7 +7,8 @@
 /** Issue-flow causes — reference.md §6. */
 export const ISSUE_CAUSES = [
     "intakeObserved", // [*] → awaitingTriage
-    "triageCompleted", // awaitingTriage → ready
+    "informationRequested",
+    "triageCompleted", // awaitingTriage or needsInfo → ready
     "contributorAssigned", // ready → inProgress
     "lastContributorUnassigned", // inProgress → ready
     "reclaimCompleted", // inProgress → ready (approved reclaim)

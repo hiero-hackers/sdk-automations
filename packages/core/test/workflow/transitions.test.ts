@@ -61,6 +61,9 @@ describe("issue flow (reference.md §6)", () => {
             [
                 "null->awaitingTriage:intakeObserved",
                 "awaitingTriage->ready:triageCompleted",
+                "awaitingTriage->needsInfo:informationRequested",
+                "needsInfo->ready:triageCompleted",
+                "needsInfo->null:humanClosed",
                 "ready->inProgress:contributorAssigned",
                 "inProgress->ready:lastContributorUnassigned",
                 "inProgress->ready:reclaimCompleted",
@@ -453,7 +456,7 @@ describe("the flow predicates — D90's replacement for the casts", () => {
     it("meaning predicates split the vocabulary exactly, with blocked in neither", () => {
         const issues = MAPPABLE_MEANINGS.filter(isIssueMeaning);
         const prs = MAPPABLE_MEANINGS.filter(isPrMeaning);
-        expect(issues).toEqual(["awaitingTriage", "ready", "inProgress"]);
+        expect(issues).toEqual(["awaitingTriage", "needsInfo", "ready", "inProgress"]);
         expect(prs).toEqual(["needsReview", "needsRevision", "readyToMerge"]);
         expect(isIssueMeaning("blocked")).toBe(false);
         expect(isPrMeaning("blocked")).toBe(false);

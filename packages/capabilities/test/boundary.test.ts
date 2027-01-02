@@ -233,9 +233,10 @@ describe("configuration isolation (authoring.md §3.2)", () => {
     it("reports mapped names without ever exposing a spelling", () => {
         const view = projectCapabilityView(triageQueue.declaration, config);
         expect(view.mapped).toEqual({
-            // The three the file spelled and the four at their defaults, in the table's order (D203).
+            // The three the file spelled and the five at their defaults, in the table's order (D203).
             labels: [
                 "awaitingTriage",
+                "needsInfo",
                 "ready",
                 "inProgress",
                 "needsReview",

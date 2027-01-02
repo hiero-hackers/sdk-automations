@@ -19,6 +19,9 @@ export interface Edge<M, C extends TransitionCause> {
 export const ISSUE_EDGES: readonly Edge<IssueMeaning, IssueCause>[] = [
     { from: null, to: "awaitingTriage", causes: ["intakeObserved"] },
     { from: "awaitingTriage", to: "ready", causes: ["triageCompleted"] },
+    { from: "awaitingTriage", to: "needsInfo", causes: ["informationRequested"] },
+    { from: "needsInfo", to: "ready", causes: ["triageCompleted"] },
+    { from: "needsInfo", to: null, causes: ["humanClosed"] },
     { from: "ready", to: "inProgress", causes: ["contributorAssigned"] },
     {
         from: "inProgress",

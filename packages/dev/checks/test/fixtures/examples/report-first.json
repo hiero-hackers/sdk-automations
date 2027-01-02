@@ -79,6 +79,7 @@
     "mappings": {
         "labels": {
             "awaitingTriage": "status: triage",
+            "needsInfo": "status: needs info",
             "ready": "status: ready",
             "inProgress": "status: in progress",
             "needsReview": "status: needs review",

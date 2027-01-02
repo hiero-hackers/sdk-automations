@@ -190,6 +190,7 @@ const FLOW_NAMES: { readonly [F in MeaningFlow]: string } = {
  */
 const MEANING_WRITABLE: { readonly [M in MappableMeaning]: string } = {
     awaitingTriage: "yes",
+    needsInfo: "yes",
     ready: "yes",
     inProgress: "yes",
     needsReview: "yes",

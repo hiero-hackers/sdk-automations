@@ -54,6 +54,7 @@ Every table is generated from the code by `pnpm contracts`.
 | Meaning | Flow | Capability-writable | Set by |
 |---|---|---|---|
 | `awaitingTriage` | issue | yes | `triageQueue` |
+| `needsInfo` | issue | yes | — |
 | `ready` | issue | yes | — |
 | `inProgress` | issue | yes | — |
 | `needsReview` | pull request | yes | `prDashboard` |
@@ -67,6 +68,9 @@ Every table is generated from the code by `pnpm contracts`.
 stateDiagram-v2
     [*] --> awaitingTriage: intakeObserved
     awaitingTriage --> ready: triageCompleted
+    awaitingTriage --> needsInfo: informationRequested
+    needsInfo --> ready: triageCompleted
+    needsInfo --> [*]: humanClosed
     ready --> inProgress: contributorAssigned
     inProgress --> ready: lastContributorUnassigned, reclaimCompleted
     awaitingTriage --> [*]: humanClosed
