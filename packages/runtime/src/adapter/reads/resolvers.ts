@@ -7,6 +7,8 @@
  */
 
 import {
+    managedMarkerPayload,
+    matchesManagedComment,
     ABSENT_CONFIG_REVISION,
     CONFIG_PATH,
     CONFIG_PATHS,
@@ -60,6 +62,15 @@ export interface ResolverSourceOptions {
     readonly knownCapabilities: readonly AdmittedCapability[];
     /** The pause before asking again about a merge GitHub has not judged; unset is the real timer. */
     readonly sleep?: (milliseconds: number) => Promise<void>;
+    /** The read-back's comment list, which knows who the run writes as; unset answers no notices. */
+    // Spelled out, not imported: the read-back imports this file.
+    readonly comments?: (item: ItemRef) => Promise<
+        | {
+              readonly ok: true;
+              readonly value: readonly { readonly body: string; readonly authoredByApp: boolean }[];
+          }
+        | { readonly ok: false; readonly detail: string }
+    >;
 }
 
 /**
@@ -279,6 +290,55 @@ async function assigneesOf(
     return number === null
         ? unavailable("assigneesOf requires a valid issue item")
         : readAssigneesOf(options, number);
+}
+
+/** GitHub login syntax, anchored to the greeting rather than any mention in the body. */
+const REFUSAL_GREETING =
+    /^<!-- hiero-automation:\{[^\r\n]*\} -->\r?\n\r?\nHi @([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?), (?:only an issue marked\b|this issue is at the\b|this issue cannot be claimed\b)/;
+
+/**
+ * Implemented but not dispatched until the lab probe has a result for it. The marker publishes only a digest, so recover the topic from
+ * the exact refusal greeting and retain it only when the reconstructed identity matches.
+ */
+export async function readNoticesOn(
+    { comments }: ResolverSourceOptions,
+    input: unknown,
+): Promise<ResolverAnswer<ResolverOutput<"noticesOn">>> {
+    const number = itemNumber(input, "issue");
+    const capability = field(input, "capability");
+    if (number === null || typeof capability !== "string" || capability === "") {
+        return unavailable("noticesOn requires a valid issue item and a capability");
+    }
+    if (comments === undefined) return unavailable("noticesOn has no comment reader");
+    const item = { kind: "issue", number } as const;
+    const read = await comments(item);
+    if (!read.ok) return unavailable(read.detail);
+    // The injected reader is expected to validate the GitHub response as a whole.
+    // Keep this boundary defensive as it is also replaceable in tests and compositions.
+    if (!Array.isArray(read.value)) {
+        return unavailable("noticesOn received an unreadable comments list");
+    }
+
+    const notices = new Map<string, { login: string; body: string }>();
+    for (const entry of read.value) {
+        if (
+            typeof entry !== "object" ||
+            entry === null ||
+            typeof entry.body !== "string" ||
+            typeof entry.authoredByApp !== "boolean"
+        ) {
+            return unavailable("noticesOn received an unreadable comment");
+        }
+        const { body, authoredByApp } = entry;
+        const login = REFUSAL_GREETING.exec(body)?.[1];
+        if (login === undefined) continue;
+        const marker = managedMarkerPayload({ capability, item, kind: "notice", topic: login });
+        const key = login.toLowerCase();
+        if (matchesManagedComment({ body, authoredByApp }, marker).matches && !notices.has(key)) {
+            notices.set(key, { login, body });
+        }
+    }
+    return { ok: true, value: [...notices.values()] };
 }
 
 /** The `changesRequested` arm: the reviews list, folded by the sweep's own fold (`items.ts`). */

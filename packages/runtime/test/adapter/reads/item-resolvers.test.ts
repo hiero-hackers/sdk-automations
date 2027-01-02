@@ -13,13 +13,18 @@
  * refused, because the cited row is the issue's.
  */
 
-import type { AdmittedCapability, PermissionGrant } from "@hiero-hackers/automation-core";
+import {
+    deriveManagedMarker,
+    type AdmittedCapability,
+    type PermissionGrant,
+} from "@hiero-hackers/automation-core";
 import { describe, expect, it } from "vitest";
 import {
     CONFIRMED_RESOLVER_READS,
     createResolverSource,
     readAssigneesOf,
     readCommitAttestations,
+    readNoticesOn,
 } from "../../../src/adapter/reads/resolvers.ts";
 import { parseConfigDocument, type RepositoryConfig } from "@hiero-hackers/automation-core";
 import { createAllowance, type Allowance } from "../../../src/adapter/client/allowance.ts";
@@ -90,7 +95,7 @@ const list = (items: readonly unknown[], headers?: Record<string, string>) =>
     success(JSON.stringify(items), headers);
 
 describe("the matrix gate over the resolver surface", () => {
-    it("names every read the matrix confirmed, which is every resolver there is", () => {
+    it("names every read the matrix has confirmed", () => {
         expect([...CONFIRMED_RESOLVER_READS].sort()).toEqual([
             "assigneesOf",
             "changesRequested",
@@ -854,5 +859,124 @@ describe("reviewActivity", () => {
             reason: "unavailable",
             detail: expect.stringContaining("#34 timeline page 1"),
         });
+    });
+});
+
+describe("noticesOn", () => {
+    const marker = (topic: string, capability = "assignment") =>
+        deriveManagedMarker({ capability, item: ITEM, kind: "notice", topic });
+    const comment = (body: string, authoredByApp = true) => ({ id: 1, body, authoredByApp });
+    const resolveNotices = (comments: readonly ReturnType<typeof comment>[]) =>
+        readNoticesOn(
+            {
+                http: httpHarness([]).client,
+                repository: REPOSITORY,
+                config: CONFIG,
+                knownCapabilities: KNOWN,
+                comments: () => Promise.resolve({ ok: true, value: comments }),
+            },
+            { item: ITEM, capability: "assignment" },
+        );
+    const ask = { item: ITEM, capability: "assignment" };
+
+    it("answers each claimant the marker proves", async () => {
+        const alice = `${marker("alice")}\n\nHi @alice, only an issue marked ready can be claimed here.`;
+        const bob = `${marker("bob")}\n\nHi @bob, only an issue marked ready can be claimed here.`;
+
+        expect(await resolveNotices([comment(alice), comment(bob)])).toEqual({
+            ok: true,
+            value: [
+                { login: "alice", body: alice },
+                { login: "bob", body: bob },
+            ],
+        });
+    });
+
+    it.each([
+        ["another author's copy", comment(`${marker("alice")}\n\nHi @alice`, false)],
+        ["a login the marker does not publish", comment(`${marker("alice")}\n\nHi @mallory`)],
+        ["another capability's notice", comment(`${marker("alice", "prDashboard")}\n\nHi @alice`)],
+        ["a comment with no marker", comment("Hi @alice")],
+        ["a notice that names nobody", comment(`${marker("alice")}\n\nHi`)],
+        ["a mention outside the greeting", comment(`${marker("alice")}\n\nPlease contact @alice`)],
+        [
+            "an unrelated managed notice",
+            comment(`${marker("alice")}\n\nHi @alice, your assignment was denied.`),
+        ],
+    ])("leaves out %s", async (_, entry) => {
+        expect(await resolveNotices([entry])).toEqual({ ok: true, value: [] });
+    });
+
+    it("answers a claimant refused while the issue awaited triage", async () => {
+        const refused = `${marker("alice")}\n\nHi @alice, this issue cannot be claimed while it is marked \`awaitingTriage\`.`;
+
+        expect(await resolveNotices([comment(refused)])).toEqual({
+            ok: true,
+            value: [{ login: "alice", body: refused }],
+        });
+    });
+
+    it("returns each claimant only once", async () => {
+        const first = `${marker("alice")}\n\nHi @alice, only an issue marked ready can be claimed here.`;
+        const second = `${marker("alice")}\n\nHi @alice, this issue is at the starter tier.`;
+
+        expect(await resolveNotices([comment(first), comment(second)])).toEqual({
+            ok: true,
+            value: [{ login: "alice", body: first }],
+        });
+    });
+
+    it("does not dispatch the read before the permission matrix confirms it", async () => {
+        const resolve = createResolverSource({
+            http: httpHarness([]).client,
+            repository: REPOSITORY,
+            config: CONFIG,
+            knownCapabilities: KNOWN,
+            comments: () => Promise.resolve({ ok: true, value: [] }),
+        });
+
+        expect(await resolve("noticesOn", ask)).toMatchObject({
+            ok: false,
+            reason: "unavailable",
+            detail: expect.stringContaining("permission matrix has not confirmed"),
+        });
+    });
+
+    it("is unavailable when the injected comments list is malformed", async () => {
+        const resolve = readNoticesOn(
+            {
+                http: httpHarness([]).client,
+                repository: REPOSITORY,
+                config: CONFIG,
+                knownCapabilities: KNOWN,
+                comments: () =>
+                    Promise.resolve({
+                        ok: true,
+                        value: [{ body: null, authoredByApp: true }] as never,
+                    }),
+            },
+            ask,
+        );
+
+        expect(await resolve).toMatchObject({
+            ok: false,
+            reason: "unavailable",
+            detail: "noticesOn received an unreadable comment",
+        });
+    });
+
+    it("is unavailable when the comments cannot be read", async () => {
+        const resolve = readNoticesOn(
+            {
+                http: httpHarness([]).client,
+                repository: REPOSITORY,
+                config: CONFIG,
+                knownCapabilities: KNOWN,
+                comments: () => Promise.resolve({ ok: false, detail: "refused" }),
+            },
+            ask,
+        );
+
+        expect(await resolve).toMatchObject({ ok: false, detail: "refused" });
     });
 });

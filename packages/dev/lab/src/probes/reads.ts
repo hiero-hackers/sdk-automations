@@ -162,6 +162,20 @@ export const SHAPE_RECORDS: readonly ShapeRecord[] = [
         },
     },
     {
+        name: "noticesOn",
+        row: "List comments",
+        request: { method: "GET", path: `/repos/{o}/{r}/issues/{n}/comments?${PAGED}` },
+        fixture: "ISSUE_ASSIGNED_MERGED",
+        shape: {
+            status: 200,
+            permission: "issues:read",
+            headers: ["etag"],
+            pagination: "none",
+            conditional: "etag-only",
+            fields: ["user.login", "user.type", "body"],
+        },
+    },
+    {
         name: "draft",
         row: "Read PR",
         request: { method: "GET", path: "/repos/{o}/{r}/pulls/{n}" },

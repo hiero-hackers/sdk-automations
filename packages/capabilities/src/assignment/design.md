@@ -350,7 +350,7 @@ Each built row names the test that proves it, as file › title; `·` separates 
 | At the cap, but one assignment sits in `needsReview` | the claim succeeds — `capIgnores` skipped it | `capability.test.ts` › At the cap, but one assignment sits in `needsReview` |
 | Assigned to a `blocked` issue, `blocked` in `capIgnores` | does not count toward the cap; remove it from the set and it does — the meaning-set decides | `capability.test.ts` › Assigned to a `blocked` issue, `blocked` in `capIgnores` |
 | Maintainer natively assigns someone past the cap | it counts; their next `/assign` is refused — native bypasses the gates, never the arithmetic | `capability.test.ts` › Maintainer natively assigns someone past the cap |
-| Skill or block label added after a claim | nothing — an `issues` delivery stops at `factsUnread` and asks nothing, so gates run at claim time and this capability never releases | `engine-matrix.test.ts` › never evaluates on an `issues` delivery: a label or an assignee changed by hand |
+| Skill or block label added after a claim | nothing — an `issues` delivery issues no command and asks nothing, so gates run at claim time and this capability never releases | `engine-matrix.test.ts` › asks and does nothing on an `issues` delivery: a label or an assignee changed by hand |
 | Issue carrying both `ready` and `blocked` | not claimable — deny wins; the assign, which carries its notice, claims `blocked` absent | `capability.test.ts` › Issue carrying both `ready` and `blocked` |
 | Issue carrying a `notClaimableWhen` meaning and none of `claimableOnlyWhen` | the deny notice, never the not-yet one — deny is asked first | `capability.test.ts` › denies before it asks for a required meaning |
 | Issue carrying two `notClaimableWhen` meanings | both named — `blocked` and `awaitingTriage` | `capability.test.ts` › names two denying meanings as `a` and `b` |
@@ -363,7 +363,7 @@ Each built row names the test that proves it, as file › title; `·` separates 
 | `/assign` in a PR comment | nothing — the delivery is malformed, `commentUnreadable`, so no record reaches a capability | `issue-comment.test.ts` › a comment on a pull request is consumed and unreadable, not ignored |
 | A count or holder list nobody could answer | an operator skip, never an assignment (unknown ≠ under the cap) | `capability.test.ts` › A count or holder list nobody could answer · assigns nobody when the holders cannot be read |
 | `maxOpen: 0` | assigned past any number held, and `openAssignments` never asked | `capability.test.ts` › asks no count when the cap is 0, and assigns past any number held |
-| Maintainer assigns via the UI over every gate | untouched — the `issues` delivery stops at `factsUnread`, so nothing counter-writes | `engine-matrix.test.ts` › never evaluates on an `issues` delivery: a label or an assignee changed by hand |
+| Maintainer assigns via the UI over every gate | untouched — the `issues` delivery issues no command, so nothing counter-writes | `engine-matrix.test.ts` › asks and does nothing on an `issues` delivery: a label or an assignee changed by hand |
 | A claim GitHub takes | assigned, read back on the issue's assignees, and only then the notice | `apply.test.ts` › assigns, proves it on the list, and only then posts the notice the assign carries |
 | A claim GitHub declines while answering `201` | `postconditionUnconfirmed`; the notice is never posted (6.16) | `apply.test.ts` › never announces an assign GitHub declined while answering 201 (6.16) |
 | A refusal, then a claim, by one person | one comment, rewritten — the claim's notice carries the refusal's identity | `engine-matrix.test.ts` › rewrites one comment per person: a refusal and the claim after it share an identity |
@@ -419,7 +419,7 @@ Each built row names the test that proves it, as file › title; `·` separates 
 | A refused claim, the welcome on | the refusal as it was, and completions never asked | `capability.test.ts` › never asks for a refused claim, and welcomes nobody it refuses |
 | `newcomerWelcome` off, or absent | the plain confirmation, and nothing asked for it | `capability.test.ts` › says nothing, and asks nothing, while newcomerWelcome is off |
 | A resource that is a number, a list or two lines | rejected with the file, at its own path | `settings.test.ts` › reports every entry that is not one line of text at its own dotted path |
-| A maintainer assigns a newcomer through GitHub | no welcome — the `issues` delivery stops at `factsUnread`, and there is no confirmation to carry one | `engine-matrix.test.ts` › never evaluates on an `issues` delivery: a label or an assignee changed by hand |
+| A maintainer assigns a newcomer through GitHub | no welcome — the `issues` delivery issues no command, and there is no confirmation to carry one | `engine-matrix.test.ts` › asks and does nothing on an `issues` delivery: a label or an assignee changed by hand |
 | At a tier's `maxOpen`, under the default cap (phase 2) | refused — the tier override governs | not built |
 | `/unassign` then `/assign` the same day (phase 2) | `maxPerDay` counts the earlier claim; releasing is not a refund | not built |
 | `/assign` from a 2-day-old account, `minAccountAge: 7d` (phase 2) | refused, naming the age rule | not built |

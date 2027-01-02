@@ -13,7 +13,7 @@ Every table is generated from the code by `pnpm contracts`.
 
 | Producer | Kind | position | locked | skills | assignees | links | review | readiness | command |
 |---|---|---|---|---|---|---|---|---|---|
-| `issues` | `issue` | read | read | read | unread | unread | — | — | unread |
+| `issues` | `issue` | read | read | read | unread | unread | — | — | read |
 | `issue_comment` | `issue` | read | read | read | unread | unread | — | — | read |
 | `pull_request` | `pullRequest` | read | — | — | unread | unread | unread | read | — |
 | `sweep` | `issue` | read | read | read | read | read | — | — | unread |
@@ -34,6 +34,7 @@ Every table is generated from the code by `pnpm contracts`.
 | `changesRequested` | `item` | `Date | null` |
 | `reviewActivity` | `item` | `ReviewActivity` |
 | `contributionCounts` | `login` | `ContributionCounts` |
+| `noticesOn` | `item, capability` | `{ login, body }[]` |
 
 ## 4. Intents
 

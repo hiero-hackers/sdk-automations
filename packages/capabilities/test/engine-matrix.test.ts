@@ -468,7 +468,7 @@ describe("assignment through the engine", () => {
         expect(claimed[0]!.managedComment!.marker).toBe(refused[0]!.managedComment!.marker);
     });
 
-    it("never evaluates on an `issues` delivery: a label or an assignee changed by hand", async () => {
+    it("asks and does nothing on an `issues` delivery: a label or an assignee changed by hand", async () => {
         const asked: string[] = [];
         const changed = webhookIssue({
             arrival: null,
@@ -488,7 +488,7 @@ describe("assignment through the engine", () => {
         });
 
         expect(decision.approved).toEqual([]);
-        expect(decision.report.findings.map((finding) => finding.code)).toEqual(["factsUnread"]);
+        expect(decision.report.findings).toEqual([]);
         expect(asked).toEqual([]);
     });
 });

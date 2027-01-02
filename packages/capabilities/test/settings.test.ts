@@ -79,8 +79,8 @@ function watch<D extends TypedDeclaration>(
     return { platform: handle as unknown as PlatformHandle<D>, explained: handle.explanations };
 }
 
-/** triageQueue reads a webhook record; it declares no need, so every group is unread. */
-const issue = webhookIssue({ repository: REPO, observedAt: AT });
+/** A webhook record as triageQueue sees it: the groups it never declared projected away (D211). */
+const issue = factsFor(triageQueue.declaration, webhookIssue({ repository: REPO, observedAt: AT }));
 
 /** A sweep record as inactivity sees it: every declared group read, the two it never declared projected away (D211). */
 const swept = factsFor(
