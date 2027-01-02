@@ -261,6 +261,22 @@ describe("triageQueue", () => {
         },
     );
 
+    it("updates the welcome checklist while waiting for details", async () => {
+        const record = issue(
+            { meaning: "needsInfo" },
+            {
+                locked: false,
+                skills: ["beginner"],
+                arrival: { kind: "label", change: "added", meaning: null, skill: "beginner" },
+            },
+        );
+        const intents = await triageQueue.evaluate(record, advisoryView, watch(record).platform);
+        expect(intents[0]?.desired).toMatchObject({
+            topic: "welcome",
+            body: expect.stringContaining("[x] Skill level"),
+        });
+    });
+
     /** The skill label may come from anyone; the issue must still be a person's. */
     it.each([
         ["added", ["beginner"], "- [x] Skill level — beginner"],
@@ -414,7 +430,7 @@ describe("triageQueue", () => {
         expect(intents[1]?.desired).toEqual({
             kind: "notice",
             topic: "welcome",
-            body: "👋 Hi @opener — thanks for opening this issue. It is in the triage queue, and the conversation is locked until the team has triaged it. You do not need to do anything: the lock lifts when the issue is marked ready, and we will follow up here.",
+            body: "👋 Hi @opener — thanks for opening this issue. It is in the triage queue, and the conversation is locked until the team has triaged it. The conversation will reopen when the team marks the issue ready or asks you for more information.",
         });
         expect(intents[2]?.desired).toEqual({
             reason: "the issue is waiting for triage",
@@ -432,6 +448,38 @@ describe("triageQueue", () => {
             "lockIssue",
         ]);
     });
+
+    it.each(["added", "removed"] as const)(
+        "lets the author answer a request for information (%s)",
+        async (change) => {
+            const record = issue(
+                { meaning: "needsInfo" },
+                {
+                    arrival: {
+                        kind: "label",
+                        change,
+                        meaning: change === "added" ? "needsInfo" : "awaitingTriage",
+                        skill: null,
+                    },
+                    locked: true,
+                },
+            );
+            const intents = await triageQueue.evaluate(
+                record,
+                quarantineView,
+                watch(record).platform,
+            );
+            expect(intents.map((intent) => intent.operation)).toEqual([
+                "unlockIssue",
+                "postManagedComment",
+            ]);
+            expect(intents[1]?.desired).toEqual({
+                kind: "notice",
+                topic: "needs-info",
+                body: "Hi @opener, the team needs more information. Please reply here with the requested details.",
+            });
+        },
+    );
 
     it("unlocks and confirms when a person marks the issue ready", async () => {
         const record = issue(
@@ -513,35 +561,68 @@ describe("triageQueue", () => {
         ).toEqual(["unlockIssue", "postManagedComment"]);
     });
 
-    it("posts nothing for a ready label on an issue it never locked", async () => {
+    it.each(["added", "removed"] as const)(
+        "announces ready after needsInfo without a second unlock (%s)",
+        async (change) => {
+            const record = issue(
+                { meaning: "ready" },
+                {
+                    locked: false,
+                    arrival: {
+                        kind: "label",
+                        change,
+                        meaning: change === "added" ? "ready" : "needsInfo",
+                        skill: null,
+                    },
+                },
+            );
+            expect(
+                await triageQueue.evaluate(record, quarantineView, watch(record).platform),
+            ).toEqual([
+                expect.objectContaining({
+                    operation: "postManagedComment",
+                    desired: expect.objectContaining({
+                        topic: "unlock",
+                        body: expect.stringContaining("marked ready"),
+                    }),
+                }),
+            ]);
+            expect(await triageQueue.evaluate(record, lockingView, watch(record).platform)).toEqual(
+                [],
+            );
+        },
+    );
+
+    it("skips a needsInfo unlock notice when already open", async () => {
         const record = issue(
-            { meaning: "ready" },
+            { meaning: "needsInfo" },
             {
-                arrival: { kind: "label", change: "added", meaning: "ready", skill: null },
                 locked: false,
+                arrival: { kind: "label", change: "added", meaning: "needsInfo", skill: null },
             },
         );
-
-        const intents = await triageQueue.evaluate(record, quarantineView, watch(record).platform);
-
-        // The confirmation announces an unlock; with nothing to unlock there is nothing to say.
-        expect(intents).toEqual([]);
-    });
-
-    /** A lock the repository never asked for is a human's, and stays. */
-    it("leaves a locked issue alone when lockUntilTriaged is off", async () => {
-        const record = issue(
-            { meaning: "ready" },
-            {
-                arrival: { kind: "label", change: "added", meaning: "ready", skill: null },
-                locked: true,
-            },
-        );
-
-        expect(await triageQueue.evaluate(record, announcingView, watch(record).platform)).toEqual(
+        expect(await triageQueue.evaluate(record, quarantineView, watch(record).platform)).toEqual(
             [],
         );
     });
+
+    /** A lock the repository never asked for is a human's, and stays. */
+    it.each(["ready", "needsInfo"] as const)(
+        "%s — leaves a locked issue alone when lockUntilTriaged is off",
+        async (meaning) => {
+            const record = issue(
+                { meaning },
+                {
+                    arrival: { kind: "label", change: "added", meaning, skill: null },
+                    locked: true,
+                },
+            );
+
+            expect(
+                await triageQueue.evaluate(record, announcingView, watch(record).platform),
+            ).toEqual([]);
+        },
+    );
 
     it("does not re-triage or re-lock a human label removal", async () => {
         const record = issue({}, { arrival: null, locked: false });
@@ -580,20 +661,23 @@ describe("triageQueue", () => {
         );
     });
 
-    it("does not accept a ready label from an automation", async () => {
-        const record = issue(
-            { meaning: "ready" },
-            {
-                actor: { login: "triage-bot[bot]" },
-                arrival: { kind: "label", change: "added", meaning: "ready", skill: null },
-                locked: true,
-            },
-        );
-        const { platform, asked } = watch(record, { ok: true, value: true });
+    it.each(["ready", "needsInfo"] as const)(
+        "%s — does not accept a label from an automation",
+        async (meaning) => {
+            const record = issue(
+                { meaning },
+                {
+                    actor: { login: "triage-bot[bot]" },
+                    arrival: { kind: "label", change: "added", meaning, skill: null },
+                    locked: true,
+                },
+            );
+            const { platform, asked } = watch(record, { ok: true, value: true });
 
-        expect(await triageQueue.evaluate(record, quarantineView, platform)).toEqual([]);
-        expect(asked).toEqual(["triage-bot[bot]"]);
-    });
+            expect(await triageQueue.evaluate(record, quarantineView, platform)).toEqual([]);
+            expect(asked).toEqual(["triage-bot[bot]"]);
+        },
+    );
 });
 
 describe("triageQueue — the issue's header and footer", () => {

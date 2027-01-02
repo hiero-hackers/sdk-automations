@@ -60,11 +60,12 @@ describe("projectCapabilityView (authoring.md §3.2)", () => {
     /** D71 — availability of a meaning, never the repository's word for it. */
     it("reports mapped meanings without exposing a label string", () => {
         const view = projectCapabilityView(declaration, config);
-        // Every label meaning is mapped, the two spelled by the file and the five by default (D203).
+        // Every label meaning is mapped, the two spelled by the file and the six by default (D203).
         expect([...view.mapped.labels].sort()).toEqual([
             "awaitingTriage",
             "blocked",
             "inProgress",
+            "needsInfo",
             "needsReview",
             "needsRevision",
             "ready",

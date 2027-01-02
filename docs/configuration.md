@@ -199,6 +199,7 @@ and description below; a label you created is never edited.
 | Meaning | Typical use | Default spelling | Defined as, when the repository lacks it |
 |---|---|---|---|
 | `awaitingTriage` | New, nobody has looked yet | `status: triage` | `#fbca04` New; waiting for a maintainer to triage |
+| `needsInfo` | Author input requested before work can start | `status: needs info` | `#d4c5f9` Waiting for more information from the issue author |
 | `ready` | Triaged and available to pick up | `status: ready` | `#0e8a16` Triaged and ready to be picked up |
 | `inProgress` | Someone is on it | `status: in progress` | `#1d76db` Someone is working on it |
 | `needsReview` | Waiting on a reviewer | `status: needs review` | `#5319e7` Waiting for a maintainer's review |

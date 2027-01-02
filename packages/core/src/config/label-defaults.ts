@@ -20,6 +20,11 @@ export const LABEL_DEFAULTS: { readonly [M in MappableMeaning]: LabelDefault } =
         color: "fbca04",
         description: "New; waiting for a maintainer to triage",
     },
+    needsInfo: {
+        name: "status: needs info",
+        color: "d4c5f9",
+        description: "Waiting for more information from the issue author",
+    },
     ready: {
         name: "status: ready",
         color: "0e8a16",

@@ -315,7 +315,7 @@ describe("claims, refusals and releases", () => {
         expectClaim(accepted.intents);
         // Both acts stand on the deny set still being absent when they apply.
         for (const intent of accepted.intents) {
-            expect(intent.claims.meaningsAbsent).toEqual(["blocked"]);
+            expect(intent.claims.meaningsAbsent).toEqual(["blocked", "needsInfo"]);
         }
     });
 
@@ -743,6 +743,15 @@ describe("the switches, the guard and the lists", () => {
         expectRelease(person.intents);
     });
 
+    it("keeps needsInfo unclaimable with the original triage deny list", async () => {
+        const view = viewWith({ notClaimableWhen: ["blocked", "awaitingTriage"] });
+        const refused = await run(comment("assign", "alice", { meaning: "needsInfo" }), {}, view);
+        expect(noticeOf(refused.intents).body).toContain("needsInfo");
+        expectClaim(
+            (await run(comment("assign", "alice", { meaning: "ready" }), {}, view)).intents,
+        );
+    });
+
     it("names two denying meanings as `a` and `b`", async () => {
         const view = viewWith({ notClaimableWhen: ["blocked", "awaitingTriage"] });
 
@@ -782,7 +791,7 @@ describe("the switches, the guard and the lists", () => {
         const accepted = await run(ready, {}, view);
         expectClaim(accepted.intents);
         expect(accepted.intents.map(({ claims }) => claims.meaningsAbsent)).toEqual([
-            ["awaitingTriage"],
+            ["awaitingTriage", "needsInfo"],
         ]);
     });
 });
@@ -979,7 +988,9 @@ describe("the skill gate", () => {
         const text = "open, unassigned <skill:beginner> issues</issues>.";
 
         const plain = await run(claimAt("intermediate"), {}, gated(linking));
-        expect(noticeOf(plain.intents).body).toBe(`${start}<issues:beginner;any=;none=>${text}`);
+        expect(noticeOf(plain.intents).body).toBe(
+            `${start}<issues:beginner;any=;none=needsInfo>${text}`,
+        );
 
         // The search is the block's own claimability, by name: any of one list, none of the other.
         const guarded = gated(linking, TIERS, {
@@ -989,7 +1000,7 @@ describe("the skill gate", () => {
         const ready = comment("assign", "alice", { meaning: "ready", skills: ["intermediate"] });
         const refused = await run(ready, {}, guarded);
         expect(noticeOf(refused.intents).body).toBe(
-            `${start}<issues:beginner;any=ready,inProgress;none=blocked>${text}`,
+            `${start}<issues:beginner;any=ready,inProgress;none=blocked,needsInfo>${text}`,
         );
     });
 

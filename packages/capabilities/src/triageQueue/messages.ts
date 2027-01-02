@@ -33,7 +33,7 @@ export function welcome(
 ): string {
     const opening = `👋 Hi ${mentions([author])} — thanks for opening this issue. It is in the triage queue`;
     const message = locked
-        ? `${opening}, and the conversation is locked until the team has triaged it. You do not need to do anything: the lock lifts when the issue is marked ready, and we will follow up here.`
+        ? `${opening}, and the conversation is locked until the team has triaged it. The conversation will reopen when the team marks the issue ready or asks you for more information.`
         : `${opening}; the team will triage it and follow up here.`;
     if (checklist.length === 0) return message;
     const rows = checklist.map((row) => `- [${row.done ? "x" : " "}] ${row.text}`);
@@ -41,9 +41,10 @@ export function welcome(
 }
 
 /** The notice a released issue earns when the repository asked for one. */
-/** The second sentence only when a lock was lifted: `ready` can arrive before the lock did. */
-export const unlocked = (author: string): string =>
-    `✅ Hi ${mentions([author])} — this issue has been triaged and marked ready. The conversation is open again.`;
+export const unlocked = (author: string, outcome: "ready" | "needsInfo"): string =>
+    outcome === "needsInfo"
+        ? `Hi ${mentions([author])}, the team needs more information. Please reply here with the requested details.`
+        : `✅ Hi ${mentions([author])} — this issue has been triaged and marked ready. The conversation is open again.`;
 
 /** One tier's built-in words: the header, naming the label as this repository spells it, and the step only that tier asks for. */
 interface TierWords {

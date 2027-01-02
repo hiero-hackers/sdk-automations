@@ -32,11 +32,11 @@ export const TRIAGE_QUEUE_SETTINGS = spec({
     }),
     lockUntilTriaged: flag({
         default: false,
-        doc: 'Lock a new issue\'s conversation until someone with triage access adds the ready label — mappings.labels.ready, default "status: ready", which no capability creates; the welcome is posted either way',
+        doc: 'Lock a new issue\'s conversation until someone with triage access marks it ready or requests more information — use mappings.labels.ready and mappings.labels.needsInfo to override "status: ready" and "status: needs info". Locking always posts the welcome',
     }),
     confirmUnlock: flag({
         default: false,
-        doc: "Post a comment when the ready label unlocks the issue; does nothing unless lockUntilTriaged is on",
+        doc: "Mention the author when needsInfo unlocks the issue or the team marks it ready; does nothing unless lockUntilTriaged is on",
     }),
     requirements: section(
         {

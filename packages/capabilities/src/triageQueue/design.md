@@ -17,8 +17,8 @@ On open, when the repository locks until triage. This welcome is posted whether 
 is on, because a lock with no word about why is the one outcome an author resents:
 
 > 👋 Hi @alice — thanks for opening this issue. It is in the triage queue, and the conversation is
-> locked until the team has triaged it. You do not need to do anything: the lock lifts when the
-> issue is marked ready, and we will follow up here.
+> locked until the team has triaged it. The conversation will reopen when the team
+> marks the issue ready or asks you for more information.
 
 On open, when the repository asked for a skill requirement. The row is status for the author, who
 cannot add labels; the team sets the tier, and the row is rewritten as labels move:
@@ -84,7 +84,7 @@ capabilities:
     welcome: true
 ```
 
-Quarantine — label, welcome, lock; release when a person adds the `ready` label:
+Quarantine — label, welcome, lock; release when a person adds `ready` or `needsInfo`:
 
 ```yaml
 capabilities:
@@ -175,15 +175,18 @@ repository creates the tiers it maps.
 Two label events on one issue inside one second once shared an occasion, so the second rewrite was
 refused as a repeat; #193 keyed event effects by delivery id and closed that.
 
-`lockUntilTriaged` needs no release list: the workflow map has one edge out of `awaitingTriage`,
-and it goes to `ready`, so the arrival of that meaning is what completes triage. The label that
-means `ready` is the repository's to spell under `mappings.labels.ready`; unmapped, it is read at
-the default `status: ready`. The App creates the labels it sets (D202), so `awaitingTriage` appears
-on its own where the repository lacks it — but no capability sets `ready` (D271), so nothing creates
-it: a maintainer adds it from GitHub's label picker, at the mapped or default spelling. A
-repository whose ready label is spelled another way must map it, or the lock never lifts. The people who can
-add the label are the authorization — GitHub lets triage access and above apply labels — and no
-role is ever read, so "triaged" means exactly that: someone with that access marked it ready. `confirmUnlock` is inert without `lockUntilTriaged`.
+With `lockUntilTriaged`, a person with triage access can replace `awaitingTriage` with either
+`ready` or `needsInfo`. For the latter, ask the question in a comment and apply `status: needs info`.
+The author can reply without marking the issue ready. The assign command refuses needsInfo even when the configured deny list omits it. After the reply, a
+maintainer can mark it ready or close it. A reply alone changes nothing.
+
+GitHub grants label access to people with triage permission or higher. The App relies on that
+permission and ignores automated senders without looking up roles. It creates labels it applies
+(D202), including `awaitingTriage`. No capability applies `ready` or `needsInfo` (D271).
+Create these labels in GitHub or map existing names under `mappings.labels.ready` and
+`mappings.labels.needsInfo`. The default ready label is `status: ready`. With `confirmUnlock`,
+separate managed comments invite a reply and announce readiness. Both mention the author.
+Skill changes refresh the welcome checklist during either waiting state.
 
 ## How it works
 
@@ -191,15 +194,9 @@ Two stations on a new issue's front gate, both webhook-driven. On `issues.opened
 `awaitingTriage` label where the issue has no position yet, the welcome where asked or where
 locking, then the lock — last, so the author can read why. An issue a template already labelled
 `awaitingTriage` is still at the gate, so it is welcomed and locked without a second label. On
-`issues.labeled` carrying `ready`: the unlock where the issue is locked, then the confirmation
-where asked. If `awaitingTriage` is still present, the safety gate refuses that conflicted state;
-removing it produces an `issues.unlabeled` delivery and retries the release from the clean `ready`
-position.
-
-The release starts when `ready` arrives, or when `awaitingTriage` is removed from an issue already
-at `ready`. The platform never repairs a two-position conflict (D35). It waits for the person to
-remove the stale triage label, then unlocks from the clean position. A conflicted issue at open is
-skipped, as before.
+arrival of either outcome, a locked issue is unlocked and optionally receives a confirmation.
+If both labels are present, the safety gate refuses the conflict (D35). Removing the stale
+triage label retries release from the clean outcome.
 
 The header and footer are a third station on the same deliveries. On `issues.opened`, and when a
 skill label arrives or leaves, an issue that now carries exactly one mapped tier gets that tier's
@@ -232,10 +229,7 @@ automation: it only rewrites the welcome and the header and footer, and only on 
 arrival, so triageQueue asks for nothing on it: a missed `opened` webhook is not repaired on the
 next sweep (D206).
 
-Triaging an issue has more than one outcome: ready for work, blocked on something, more
-information needed from the author, or closed as invalid, duplicate or out of scope. This phase
-handles the first and knows nothing of the others. Limits until phase 3, for whoever turns
-`lockUntilTriaged` on:
+Limits of `lockUntilTriaged`:
 
 - The 8.6 run found that the apply gate compared against the observation time, so the person's own
   label event refused its release (D207). The shell now dates approved effects at evaluation and
@@ -245,9 +239,7 @@ handles the first and knows nothing of the others. Limits until phase 3, for who
   cause's result, one same-second entry per label whose result it shows no longer counts (D219).
   The delivery that sees the clean `ready` releases; live rehearsals confirmed this on candidate
   `282255b` and twice on main, in both delivery orders (8.6). Default locking remains off.
-- `ready` is the only release asked for. A triage that ends in `blocked`, in a request for more
-  information, or in an area label asks for nothing — and for the author who was asked for more
-  information, the lock is exactly what stops them answering.
+- A blocked or area label alone does not trigger release.
 - An issue opened already carrying the triage label — a template applied it — is welcomed and
   locked without writing the label again. Its own creation-time label no longer refuses the
   welcome and lock (D213), confirmed live through the API and a real issue form.
@@ -264,12 +256,12 @@ handles the first and knows nothing of the others. Limits until phase 3, for who
 flowchart LR
     E["issues event"] --> A{"arrival?"}
     A -->|"none, or an unrelated label"| N["nothing"]
-    A -->|"opened, ready added, or stale triage removed"| B{"a machine's?"}
+    A -->|"opened, ready or needsInfo added, or stale triage removed"| B{"a machine's?"}
     B -->|yes| N
     B -->|"opened"| C{"conflict, or already past triage?"}
     C -->|yes| N
     C -->|no| O["label · welcome · lock"]
-    B -->|"ready, lockUntilTriaged"| R["unlock · confirm"]
+    B -->|"ready or needsInfo, lockUntilTriaged"| R["unlock · confirm"]
     A -->|"a skill label moved"| K{"a requirement, still awaiting triage, a person's issue?"}
     K -->|yes| W["rewrite the welcome"]
     K -->|no| N
@@ -282,7 +274,7 @@ flowchart LR
 |---|---|
 | `triggers` | `issues` |
 | `facts` / `needs` | `issue`, needing `locked` and `skills` — both on the payload |
-| `resolvers` | `isAutomationActor` — asked about the author on `opened` and on a skill label, about the sender on `ready` |
+| `resolvers` | `isAutomationActor` — asked about the author on `opened` and on a skill label, about the sender on `ready` or `needsInfo` |
 | `intents` | `applyMappedLabel` · `postManagedComment` · `lockIssue` · `unlockIssue` · `frameIssueBody` |
 | `requiredMappings` | `labels: awaitingTriage` |
 | Permissions | repository `issues:read`, `issues:write` |
@@ -294,7 +286,7 @@ flowchart LR
 | 2 | lock on open, unlock on `ready`, optional confirmation | shipped — protocol 6.15 confirmed both endpoints; `locked` and `arrival` ride on the issue record |
 | 3a | the checklist in the welcome, rewritten as labels move; `requirements.skill` | shipped — live-verified both ways (8.6, 2026-10-15) |
 | 3c | a tier's header and footer in the issue body; `issueHeaderAndFooter` | built — protocol 6.18 measured the write; its rehearsal on a built engine has not run |
-| 3b | more rows — type, area — each a flag and a row; `blocked` and needs-more-information outcomes | a `types` mapping family · a `needsInfo` meaning · the unlock exempted from the blocked pause, a safety-rule change with its own row |
+| 3b | more rows — type, area — each a flag and a row; `blocked` outcomes | a `types` mapping family · the unlock exempted from the blocked pause, a safety-rule change with its own row |
 | 4 | native items on the checklist: GitHub's issue type, and project fields such as priority | issue type and field values on the observation, a fact-shape change · the reads they need confirmed in the lab · the org-wide ceiling question the register parks (D57) |
 
 ## Verified by
@@ -304,12 +296,13 @@ flowchart LR
 | Issue opened, `lockUntilTriaged` | label, welcome, then lock — in that order (8.6: 18:41:20, :24, :25) |
 | Issue opened, `lockUntilTriaged` and `welcome: false` | the welcome still posts |
 | Issue opened already carrying the triage label (a template applied it) | welcome and lock asked for, no second label (8.6, 2026-10-01: API and issue form) |
+| `needsInfo` added or left after triage removal | unlock and optionally invite the author to reply |
 | `ready` added by a person to a locked issue | unlock, then the confirmation where asked |
 | `ready` added while the triage label is still on | the conflict is not repaired; removing the stale triage label retries the release from `ready` (8.6, 2026-10-01) |
 | `ready` added on a clean position | unlock and optional confirmation (8.6, 2026-10-01) |
 | `ready` added and triage removed by one person in the same second | unlocked ready, one confirmation, in either delivery order (8.6, 2026-10-05 on candidate `282255b`; 2026-10-15 twice on main) |
 | `ready` added to a locked issue that carries `blocked`, then `blocked` removed | refused `itemBlocked`, and nothing on the removal: a person unlocks (8.6, 2026-10-15) |
-| `ready` arrives before the lock landed | nothing: the confirmation announces an unlock, and there was none (9.9, 2026-10-17: a confirmation on a never-locked issue was noise) |
+| `ready` added while already open | announce readiness when both locking and confirmation are enabled, without unlocking again |
 | a skill label added or removed while awaiting triage, by anyone | the welcome is rewritten with the row's new state, in place (8.6, 2026-10-15) |
 | a skill label on a bot-opened issue, or off the gate, or without the requirement | nothing, and no question asked off the gate |
 | a skill label leaves the issue with exactly one tier, at any position | its header and footer are asked for: the tier, both texts, no claim on a position |
@@ -328,7 +321,7 @@ flowchart LR
 | a conflicted issue at open, `issueHeaderAndFooter` on | both written: the tier is not a position |
 | `ready` added to a locked issue where `lockUntilTriaged` is off | nothing — the lock is a human's |
 | `ready` added by an automation | nothing |
-| A label other than `ready`, or an unrelated label removed | nothing, and the resolver is not asked |
+| A label other than `ready` or `needsInfo`, or an unrelated label removed | nothing, and the resolver is not asked |
 | Issue opened by a bot | nothing, silently |
 | Conflicted issue at open | skipped and reported (D35) |
 | Sweep record | nothing — no arrival |

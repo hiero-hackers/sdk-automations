@@ -16,7 +16,7 @@ One comment per pull request, updated in place. When the file parses and GitHub 
 >
 > - **Close** a draft pull request idle for 60 days, after a reminder at 30 days —
 >   `inactivity.pullRequests.reapWhen.draft.reap`
-> - Lock a new issue's conversation until someone with triage access adds the ready label —
+> - Lock a new issue's conversation until someone with triage access marks it ready or requests more information —
 >   `triageQueue.lockUntilTriaged`
 > - Remind the author of a draft pull request idle for 30 days —
 >   `inactivity.pullRequests.reapWhen.draft`

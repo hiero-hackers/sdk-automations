@@ -113,7 +113,9 @@ which the platform builds (D274). The view still carries mapped names only
 
 ## What the config looks like
 
-Claim and release on any open issue, at the default cap:
+An issue waiting for information cannot be claimed. The App always includes `needsInfo` in the deny list, including for suggested issues. Releasing an assignment remains possible.
+
+Claim and release at the default cap:
 
 ```yaml
 capabilities:
@@ -139,7 +141,7 @@ capabilities:
         enabled: true
         autoAssign:
             enabled: true
-            claimableOnlyWhen: [ready] # any-of; empty = any open issue
+            claimableOnlyWhen: [ready] # any-of; empty = no additional requirement
             notClaimableWhen: [blocked, awaitingTriage] # deny wins over claimableOnlyWhen
             capIgnores: [blocked] # an assignment carrying one of these does not count
             maxOpen: 3 # 0 = uncapped

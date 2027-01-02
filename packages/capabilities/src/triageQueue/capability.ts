@@ -1,6 +1,6 @@
 /**
  * triageQueue — put a new issue in the triage queue: label it, welcome its author, hold it until triaged (`design.md`).
- * The lock lifts when someone with triage access adds the ready label. The words are `messages.ts`.
+ * The lock lifts when someone with triage access marks it ready or requests information. The words are `messages.ts`.
  */
 
 import {
@@ -40,8 +40,7 @@ type Platform = PlatformHandle<TriageQueueDeclaration>;
 type Intents = readonly IntentFor<TriageQueueDeclaration>[];
 type LabelArrival = Extract<Facts["arrival"], { readonly kind: "label" }>;
 
-/** The meaning whose arrival completes triage: the map's one edge out of `awaitingTriage`. */
-const TRIAGED = "ready";
+type Outcome = "ready" | "needsInfo";
 
 /** The rows the repository asked for, in a fixed order; empty when it asked for none. */
 function checklist(facts: Facts, config: View): readonly ChecklistRow[] {
@@ -63,7 +62,12 @@ function welcomeIntent(
         desired: {
             kind: "notice",
             topic: "welcome",
-            body: welcome(facts.author, config.settings.lockUntilTriaged, rows),
+            body: welcome(
+                facts.author,
+                config.settings.lockUntilTriaged &&
+                    (facts.arrival?.kind === "opened" || facts.locked),
+                rows,
+            ),
         },
         cause: occasion.cause,
         explain: occasion.explain,
@@ -122,7 +126,8 @@ function onChecklistChanged(facts: Facts, config: View, platform: Platform): Int
     const rows = checklist(facts, config);
     if (rows.length === 0) return [];
     if (facts.position.kind !== "position") return [];
-    if (facts.position.state.meaning !== "awaitingTriage") return [];
+    const { meaning } = facts.position.state;
+    if (meaning !== "awaitingTriage" && meaning !== "needsInfo") return [];
     return [
         welcomeIntent(facts, config, platform, rows, {
             cause: "triageChecklistChanged",
@@ -131,22 +136,37 @@ function onChecklistChanged(facts: Facts, config: View, platform: Platform): Int
     ];
 }
 
-/** The release: a person's `ready` unlocks whatever else the labels say, and the unlock may be announced. */
-function onTriaged(facts: Facts, config: View, platform: Platform): Intents {
-    if (!config.settings.lockUntilTriaged || !facts.locked) return [];
-    const intents: IntentFor<TriageQueueDeclaration>[] = [
-        platform.intent({
-            operation: "unlockIssue",
-            desired: { reason: "a person marked the issue ready" },
-            explain: "Unlocked the conversation: the issue was marked ready.",
-        }),
-    ];
+function onTriaged(facts: Facts, config: View, platform: Platform, outcome: Outcome): Intents {
+    const needsInfo = outcome === "needsInfo";
+    if (!config.settings.lockUntilTriaged) return [];
+    if (!facts.locked && needsInfo) return [];
+    const intents: IntentFor<TriageQueueDeclaration>[] = [];
+    if (facts.locked)
+        intents.push(
+            platform.intent({
+                operation: "unlockIssue",
+                desired: {
+                    reason: needsInfo
+                        ? "a person requested more information"
+                        : "a person marked the issue ready",
+                },
+                explain: needsInfo
+                    ? "Unlocked the conversation so the author can reply."
+                    : "Unlocked the conversation: the issue was marked ready.",
+            }),
+        );
     if (config.settings.confirmUnlock) {
         intents.push(
             platform.intent({
                 operation: "postManagedComment",
-                desired: { kind: "notice", topic: "unlock", body: unlocked(facts.author) },
-                explain: "Said the issue is ready and its conversation open.",
+                desired: {
+                    kind: "notice",
+                    topic: needsInfo ? "needs-info" : "unlock",
+                    body: unlocked(facts.author, outcome),
+                },
+                explain: needsInfo
+                    ? "Invited the author to reply with more information."
+                    : "Said the issue is ready and its conversation open.",
             }),
         );
     }
@@ -185,14 +205,23 @@ function frameIntent(tier: Skill | null, facts: Facts, config: View, platform: P
     ];
 }
 
-/** `ready` arrived, or the stale triage label left an issue already at `ready`. */
-function completesTriage(facts: Facts, arrival: LabelArrival): boolean {
-    if (arrival.change === "added") return arrival.meaning === TRIAGED;
-    return (
-        arrival.meaning === "awaitingTriage" &&
-        facts.position.kind === "position" &&
-        facts.position.state.meaning === TRIAGED
-    );
+/** Either label order can leave the issue at a clean triage outcome. */
+function triageOutcome(facts: Facts, arrival: LabelArrival): Outcome | null {
+    if (arrival.change === "added") {
+        return arrival.meaning === "ready" || arrival.meaning === "needsInfo"
+            ? arrival.meaning
+            : null;
+    }
+    if (facts.position.kind !== "position") return null;
+    if (
+        arrival.meaning === "needsInfo" &&
+        facts.position.state.meaning === "ready" &&
+        !facts.locked
+    )
+        return "ready";
+    if (arrival.meaning !== "awaitingTriage" || !facts.locked) return null;
+    const { meaning } = facts.position.state;
+    return meaning === "ready" || meaning === "needsInfo" ? meaning : null;
 }
 
 export const triageQueue: Capability<TriageQueueDeclaration> = {
@@ -210,10 +239,11 @@ export const triageQueue: Capability<TriageQueueDeclaration> = {
             const frame = frameIntent(tierToFrame(facts, config), facts, config, platform);
             return [...onOpened(facts, config, platform), ...frame];
         }
-        if (completesTriage(facts, arrival)) {
+        const outcome = triageOutcome(facts, arrival);
+        if (outcome !== null) {
             const actor = facts.actor?.login ?? null;
             if (actor === null || (await machine(actor))) return [];
-            return onTriaged(facts, config, platform);
+            return onTriaged(facts, config, platform, outcome);
         }
         if (arrival.skill === null) return [];
         const update = onChecklistChanged(facts, config, platform);
