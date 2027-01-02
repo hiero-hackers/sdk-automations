@@ -256,12 +256,17 @@ jobs:
       # `stryker.config.json` files on purpose: a local run stays full by
       # default, which is what the parity measurement (4m05s full on core
       # against 9s incremental with nothing changed) compares against.
-      - run: pnpm --filter @hiero-hackers/automation-${{ matrix.package }} exec stryker run --incremental${{ github.event_name == 'push' && ' --force' || steps.mode.outputs.flags }} # zizmor: ignore[template-injection] the flags come from this job's own checkout, which Stryker runs anyway
+      # Vitest appends one Actions summary per mutant run. Keep those reports
+      # out of the 1 MiB step-summary file; Stryker still writes its JSON report.
+      - run: env -u GITHUB_STEP_SUMMARY pnpm --filter @hiero-hackers/automation-${{ matrix.package }} exec stryker run --incremental${{ github.event_name == 'push' && ' --force' || steps.mode.outputs.flags }} # zizmor: ignore[template-injection] the flags come from this job's own checkout, which Stryker runs anyway
       # The gate: Stryker's own `break` is off, and each source path is held
       # to its floor in the package's `mutation-floors.json`.
-      - env:
+      - shell: bash # pipefail preserves a failed mutation floor through tee
+        env:
           PACKAGE: ${{ matrix.package }}
-        run: node packages/dev/checks/test/mutation-floors.ts "packages/${PACKAGE}/reports/stryker-report.json" "packages/${PACKAGE}/mutation-floors.json"
+        run: |
+          printf '## Mutation floors\n\n' >> "$GITHUB_STEP_SUMMARY"
+          node packages/dev/checks/test/mutation-floors.ts "packages/${PACKAGE}/reports/stryker-report.json" "packages/${PACKAGE}/mutation-floors.json" 2>&1 | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
       # The other half of the restore above, and the reason the seed stays
       # authoritative: `push` is the same condition that adds `--force`, and
       # `on.push.branches` admits only main — so the single entry any run can
