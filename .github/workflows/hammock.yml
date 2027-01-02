@@ -44,7 +44,7 @@ jobs:
           run-id: ${{ steps.previous.outputs.run-id }}
           github-token: ${{ github.token }}
       # The major tag tracks the built Action. Patch tags point to source.
-      - uses: hiero-hackers/sdk-automations@02e1936137c3a6b9c561b4a9ff6052dede39fa86 # v0
+      - uses: hiero-hackers/sdk-automations@73294a25019908dcc5a267e640e5f90bbd84fd49 # v0
         with:
           arm-writes: "false"
           sweep-cursor: hammock-cursor.json

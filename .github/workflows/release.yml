@@ -1,6 +1,6 @@
 # On a version tag: the Action bundle, attested with its provenance and SBOM and committed on
-# `release/<tag>`, with `releases/v<major>` and the major tag moved to it, so no source commit
-# carries it.
+# `release/<tag>`, with the version tag, `releases/v<major>` and the major tag moved to it, so no
+# source commit carries it.
 name: release
 
 on:
@@ -78,10 +78,12 @@ jobs:
       # The bundle goes through the contents API, which GitHub signs, onto `release/<tag>`, cut at
       # the tagged commit and kept, so each release SHA a consumer pins stays on a branch after the
       # major moves on. A re-run resets that branch and publishes a fresh SHA, which the notes below
-      # then name. The release branch and the major tag move only once it has landed, so a failed
-      # publish strips nothing. The body travels as a file: a bundle is larger than one argument may
-      # be. No `git push`, and no credential is ever written to the checkout.
-      - name: publish the bundle and move the major tag
+      # then name. The release branch and the tags move only once it has landed, so a failed
+      # publish strips nothing. The version tag moves off its source commit too, so `@<tag>` runs
+      # and a pin's version comment names the commit it holds. The body travels as a file: a bundle
+      # is larger than one argument may be. No `git push`, and no credential is ever written to the
+      # checkout.
+      - name: publish the bundle and move the tags
         env:
           GH_TOKEN: ${{ github.token }}
           FILE: packages/runtime/dist/action.js
@@ -101,6 +103,7 @@ jobs:
             || gh api -X POST "${REPO}/git/refs" -f ref="refs/heads/releases/${MAJOR}" -f sha="${HEAD}" >/dev/null
           gh api -X PATCH "${REPO}/git/refs/tags/${MAJOR}" -f sha="${HEAD}" -F force=true >/dev/null \
             || gh api -X POST "${REPO}/git/refs" -f ref="refs/tags/${MAJOR}" -f sha="${HEAD}" >/dev/null
+          gh api -X PATCH "${REPO}/git/refs/tags/${GITHUB_REF_NAME}" -f sha="${HEAD}" -F force=true >/dev/null
           echo "RELEASE_SHA=${HEAD}" >> "${GITHUB_ENV}"
       # The Release page is where a consumer finds the SHA to pin or roll back to: the one the
       # publish step landed, not the branch head, which another tag's run may have moved since.
@@ -115,7 +118,7 @@ jobs:
           MAJOR="${GITHUB_REF_NAME%%.*}"
           # The backticks are Markdown for the Release page, not command substitution.
           # shellcheck disable=SC2016
-          NOTES="$(printf 'Bundle built from commit %s.\nPin `%s`, or the release SHA %s on `release/%s`.\nThe Action is pre-1.0: expect it to change, and start in `dry-run`.' "${GITHUB_SHA}" "${MAJOR}" "${RELEASE_SHA}" "${GITHUB_REF_NAME}")"
+          NOTES="$(printf 'Bundle built from commit %s.\nPin `%s`, or the release SHA %s, which `%s` names.\nThe Action is pre-1.0: expect it to change, and start in `dry-run`.' "${GITHUB_SHA}" "${MAJOR}" "${RELEASE_SHA}" "${GITHUB_REF_NAME}")"
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release edit "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes "${NOTES}" --prerelease="$([ "${MAJOR}" = v0 ] && echo true || echo false)"
             gh release upload "${GITHUB_REF_NAME}" "${FILE}" --clobber
