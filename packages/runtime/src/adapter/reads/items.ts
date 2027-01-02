@@ -80,8 +80,8 @@ export function isConfirmed(read: SweepRead): boolean {
 
 // ─── The paging ──────────────────────────────────────────────────────
 
-/** GitHub's maximum, so a sweep spends as few calls per item as it can. */
-const PAGE_SIZE = 100;
+/** GitHub's maximum, so a read spends as few calls as it can. */
+export const PAGE_SIZE = 100;
 
 /**
  * How many pages one read may walk before it gives up and answers unread.
@@ -278,7 +278,6 @@ export async function readOpenItems(context: ReadContext): Promise<OpenItemsOutc
             return { ok: false, detail: "the open-item list carried an unreadable item" };
         }
         // An item opened while the list is paged moves the rest down a row, onto the next page too.
-
         if (listed.has(number)) continue;
         listed.add(number);
         items.push({

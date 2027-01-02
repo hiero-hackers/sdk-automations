@@ -183,12 +183,10 @@ export function createFactsReader(options: FactsReaderOptions): FactsReader {
         logins: readonly string[],
     ): Promise<Read<readonly AssigneeClock[]>> => {
         // Nobody assigned, no clock: neither page is worth a call.
-
         if (logins.length === 0) return { ok: true, value: [] };
         const assigned = await readAssignedAt(context, number, walk);
         if (!assigned.ok) return assigned;
         // No spelling, no command: no comment page is worth a call.
-
         const worked =
             working === undefined
                 ? { ok: true as const, value: new Map<string, Date>() }
@@ -241,7 +239,6 @@ export function createFactsReader(options: FactsReaderOptions): FactsReader {
         const merges = wantsMerges();
         if (numbers.length === 0 || !(links || merges)) return nobodyAnswered();
         // One malformed alias refuses the batch, so no pull request keeps a half answer.
-
         const read = await readLinkedIssuesBatch(context, numbers);
         if (!read.ok) return nobodyAnswered();
         if (merges && read.value.unjudged) await judged();

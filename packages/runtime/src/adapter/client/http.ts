@@ -197,7 +197,6 @@ function createRepresentationCache(): RepresentationCache {
         lookup(url: string, variant: string): CachedRepresentation | undefined {
             const entry = entries.get(url);
             // Reading an entry makes it newest in the bounded LRU.
-
             if (entry === undefined || entry.variant !== variant) return undefined;
             entries.delete(url);
             entries.set(url, entry);
@@ -213,7 +212,6 @@ function createRepresentationCache(): RepresentationCache {
                 retainedBytes > DEFAULT_ETAG_CACHE_BYTES
             ) {
                 // `size > a non-negative limit` proves an entry exists.
-
                 remove(entries.keys().next().value as string);
             }
         },
@@ -308,7 +306,6 @@ function prepareHeaders(request: GitHubRequest, token: InstallationToken): Prepa
     headers.delete("user-agent");
     headers.delete("x-github-api-version");
     // A content type describes a body; the label removal is a DELETE with none.
-
     if (bodyOf(request) !== undefined) {
         headers.delete("content-length");
         headers.set("content-type", "application/json");
@@ -320,7 +317,6 @@ function prepareHeaders(request: GitHubRequest, token: InstallationToken): Prepa
         headers.set("x-github-api-version", GITHUB_API_VERSION);
     } catch {
         // Only the token value can make this throw.
-
         return { ok: false, refusal: brokenSeamFailure("tokenValue") };
     }
     return { ok: true, headers, variant };
@@ -328,6 +324,81 @@ function prepareHeaders(request: GitHubRequest, token: InstallationToken): Prepa
 
 /** A settled promise's value discarded — both arms of "that one finished". */
 const settled = (): undefined => undefined;
+
+/** The creation lane's seams: the client's own clock, sleep and hourly ceiling, and its secondary-limit hold. */
+interface CreationLaneOptions {
+    readonly clock: () => Date;
+    readonly sleep: (milliseconds: number) => Promise<void>;
+    readonly contentCreationHourly: number;
+    readonly heldBySecondaryLimit: () => GitHubFailure | null;
+}
+
+/** One creation through the lane: its outcome, or what stopped it before it was sent. */
+type CreationLane = (work: () => Promise<GitHubOutcome>) => Promise<GitHubOutcome>;
+
+/**
+ * The content-creation lane: one comment creation at a time, spaced by the constant above.
+ * The lane holds until the request FINISHES, so two creations never overlap in flight.
+ */
+function createCreationLane({
+    clock,
+    sleep,
+    contentCreationHourly,
+    heldBySecondaryLimit,
+}: CreationLaneOptions): CreationLane {
+    let creationLane: Promise<void> = Promise.resolve();
+    let lastCreationAt: number | null = null;
+    /** The hour both lanes share, anchored at its own first creation (F11). */
+    let creationHourFrom: number | null = null;
+    let createdThisHour = 0;
+
+    /** Take this hour's next creation slot, or answer that the hour is full. */
+    const takeCreationSlot = (at: number): boolean => {
+        if (creationHourFrom === null || at - creationHourFrom >= HOUR_MS) {
+            creationHourFrom = at;
+            createdThisHour = 0;
+        }
+        if (createdThisHour >= contentCreationHourly) return false;
+        createdThisHour += 1;
+        return true;
+    };
+
+    /** Wait out this creation's turn, or name what stops it. */
+    const spaceCreation = async (): Promise<GitHubFailure | null> => {
+        let startedAt: number;
+        try {
+            startedAt = clock().getTime();
+        } catch {
+            return brokenSeamFailure("clock");
+        }
+        if (!takeCreationSlot(startedAt)) return notSentFailure("contentCreationCeiling");
+        const due = lastCreationAt === null ? 0 : lastCreationAt + CONTENT_CREATION_SPACING_MS;
+        if (due > startedAt) {
+            try {
+                await sleep(due - startedAt);
+            } catch {
+                return brokenSeamFailure("sleep");
+            }
+        }
+        try {
+            lastCreationAt = clock().getTime();
+        } catch {
+            return brokenSeamFailure("clock");
+        }
+        return null;
+    };
+
+    return (work) => {
+        const run = creationLane.then(async (): Promise<GitHubOutcome> => {
+            // A held creation takes no slot of the hour and waits no spacing.
+            const stopped = heldBySecondaryLimit() ?? (await spaceCreation());
+            return stopped ?? work();
+        });
+        // The lane tracks completion, not success.
+        creationLane = run.then(settled, settled);
+        return run;
+    };
+}
 
 export function createGitHubHttpClient({
     tokenSource,
@@ -413,12 +484,10 @@ export function createGitHubHttpClient({
         const requestBody = bodyOf(request);
 
         // A write is never a GET, so it never carries a validator.
-
         const cached = request.method === "GET" ? cache.lookup(request.url, variant) : undefined;
         if (cached !== undefined) headers.set("if-none-match", cached.etag);
 
         // Capture the local age at send time; a later clock read could diagnose a false expiry.
-
         let tokenPastExpiry: boolean;
         try {
             tokenPastExpiry = isPastExpiry(token, clock());
@@ -435,7 +504,6 @@ export function createGitHubHttpClient({
             method: request.method,
             headers,
             // Following is not delegated to fetch: a hidden 3xx would evade every check here.
-
             redirect: "manual",
             signal,
             ...(requestBody === undefined ? {} : { body: requestBody }),
@@ -458,7 +526,6 @@ export function createGitHubHttpClient({
 
         if (response.status === 304) {
             // A 304 with nothing to reuse: a full re-read fixes it.
-
             if (cached === undefined) {
                 return {
                     ok: false,
@@ -500,7 +567,6 @@ export function createGitHubHttpClient({
 
         if (response.ok) {
             // Only a 200 speaks about the representation.
-
             if (response.status === 200 && request.method === "GET") {
                 const etag = response.headers.get("etag");
                 if (etag !== null && body.length <= DEFAULT_ETAG_CACHE_ENTRY_BYTES) {
@@ -512,7 +578,6 @@ export function createGitHubHttpClient({
                     });
                 } else {
                     // A 200 with no retainable validator leaves any kept entry stale.
-
                     cache.remove(request.url);
                 }
             }
@@ -539,64 +604,12 @@ export function createGitHubHttpClient({
         };
     };
 
-    /**
-     * The content-creation lane: one comment creation at a time, spaced by the constant above.
-     * The lane holds until the request FINISHES, so two creations never overlap in flight.
-     */
-    let creationLane: Promise<void> = Promise.resolve();
-    let lastCreationAt: number | null = null;
-    /** The hour both lanes share, anchored at its own first creation (F11). */
-    let creationHourFrom: number | null = null;
-    let createdThisHour = 0;
-
-    /** Take this hour's next creation slot, or answer that the hour is full. */
-    const takeCreationSlot = (at: number): boolean => {
-        if (creationHourFrom === null || at - creationHourFrom >= HOUR_MS) {
-            creationHourFrom = at;
-            createdThisHour = 0;
-        }
-        if (createdThisHour >= contentCreationHourly) return false;
-        createdThisHour += 1;
-        return true;
-    };
-
-    /** Wait out this creation's turn, or name what stops it. */
-    const spaceCreation = async (): Promise<GitHubFailure | null> => {
-        let startedAt: number;
-        try {
-            startedAt = clock().getTime();
-        } catch {
-            return brokenSeamFailure("clock");
-        }
-        if (!takeCreationSlot(startedAt)) return notSentFailure("contentCreationCeiling");
-        const due = lastCreationAt === null ? 0 : lastCreationAt + CONTENT_CREATION_SPACING_MS;
-        if (due > startedAt) {
-            try {
-                await sleep(due - startedAt);
-            } catch {
-                return brokenSeamFailure("sleep");
-            }
-        }
-        try {
-            lastCreationAt = clock().getTime();
-        } catch {
-            return brokenSeamFailure("clock");
-        }
-        return null;
-    };
-
-    const throughCreationLane = (work: () => Promise<GitHubOutcome>): Promise<GitHubOutcome> => {
-        const run = creationLane.then(async (): Promise<GitHubOutcome> => {
-            // A held creation takes no slot of the hour and waits no spacing.
-
-            const stopped = heldBySecondaryLimit() ?? (await spaceCreation());
-            return stopped ?? work();
-        });
-        // The lane tracks completion, not success.
-
-        creationLane = run.then(settled, settled);
-        return run;
-    };
+    const throughCreationLane = createCreationLane({
+        clock,
+        sleep,
+        contentCreationHourly,
+        heldBySecondaryLimit,
+    });
 
     return {
         async request(request, allowance): Promise<GitHubOutcome> {
@@ -613,7 +626,6 @@ export function createGitHubHttpClient({
                 const headers = outcome.headers ?? {};
                 const charged = chargedPool(headers, pool);
                 // The window is read before the charge: a rolled window starts at this one.
-
                 allowance.observed(charged, headers);
                 allowance.charge({
                     pool: charged,
@@ -648,7 +660,6 @@ export function createGitHubHttpClient({
             /** Pace, then send until this request's own policy says stop. */
             const deliver = async (): Promise<GitHubOutcome> => {
                 // Pacing runs once, before the first send; it is not a retry.
-
                 const paced = pacingClass(pool);
                 if (paced !== null) {
                     const step = move(paced, 0);
@@ -662,7 +673,6 @@ export function createGitHubHttpClient({
                 for (let attempt = 0; ; attempt += 1) {
                     // GitHub may ban an integration that keeps sending while a secondary limit
                     // holds, and another request may have met one while this one waited.
-
                     const held = heldBySecondaryLimit();
                     if (held !== null) return previous ?? held;
 
@@ -699,7 +709,6 @@ export function createGitHubHttpClient({
                         outcome = await sendOnce(safeRequest, tokenOutcome.token, pool);
                     } catch {
                         // What escapes `sendOnce()` is a response object that broke mid-read.
-
                         return brokenSeamFailure("response");
                     }
                     charge(outcome);
@@ -711,7 +720,6 @@ export function createGitHubHttpClient({
                     }
                     // Core calls a secondary limit's retry-after unusable when it is invalid or
                     // over an hour; such a limit still holds for the minute.
-
                     if (outcome.failure.kind === "rateLimitResponseUnusable") {
                         holdForSecondaryLimit(undefined);
                         return outcome;
@@ -719,7 +727,6 @@ export function createGitHubHttpClient({
                     const responseClass = responseClassOf(outcome.failure);
                     if (responseClass === null) return outcome;
                     // A rejected token is dropped even on the final attempt.
-
                     if (responseClass.kind === "tokenExpired") {
                         try {
                             tokenSource.invalidate(tokenOutcome.token);
@@ -745,7 +752,6 @@ export function createGitHubHttpClient({
 
             // Drop the validators a landed write staled; the test is "may have reached
             // GitHub", not "succeeded" — a 304 from a pre-write body would hide it (D46).
-
             if (write !== null && (outcome.ok || outcome.failure.kind !== "notSent")) {
                 for (const url of write.invalidates) cache.removeResource(url);
             }

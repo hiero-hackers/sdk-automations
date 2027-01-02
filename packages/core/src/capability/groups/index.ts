@@ -29,6 +29,7 @@ import { review } from "./review.ts";
 import { skills } from "./skills.ts";
 
 export * from "./module.ts";
+export { each, itemOf, recordOf } from "./decode.ts";
 
 /** The only place the groups are listed; a group with no module fails to compile here. */
 export const GROUPS = {

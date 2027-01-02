@@ -15,12 +15,12 @@
 
 import type { AdmittedCapability, PermissionGrant } from "@hiero-hackers/automation-core";
 import { describe, expect, it } from "vitest";
+import { readCommitAttestations } from "../../../src/adapter/reads/resolvers/commits.ts";
 import {
     CONFIRMED_RESOLVER_READS,
     createResolverSource,
     readAssigneesOf,
-    readCommitAttestations,
-} from "../../../src/adapter/reads/resolvers.ts";
+} from "../../../src/adapter/reads/resolvers/index.ts";
 import { parseConfigDocument, type RepositoryConfig } from "@hiero-hackers/automation-core";
 import { createAllowance, type Allowance } from "../../../src/adapter/client/allowance.ts";
 import { failure, httpHarness, installationToken, success, type ResponseStep } from "../harness.ts";

@@ -1,7 +1,7 @@
 /**
  * One person's pull requests in one repository, counted by GitHub's issue search in a
  * single POST (protocol 6.17). Search answers 0 for what it cannot see, so every answer
- * carries a control count that cannot be 0. The arm a capability asks through is `resolvers.ts`.
+ * carries a control count that cannot be 0. The arm a capability asks through is `index.ts`.
  */
 
 import {
@@ -9,10 +9,10 @@ import {
     type ContributionCounts,
     type ResolverAnswer,
 } from "@hiero-hackers/automation-core";
-import { GITHUB_GRAPHQL_URL } from "../client/contract.ts";
-import { field, jsonRecordOf } from "../client/untrusted.ts";
-import { graphqlFailure, httpFailure, unavailable } from "./failures.ts";
-import type { RepositoryReads } from "./items.ts";
+import { GITHUB_GRAPHQL_URL } from "../../client/contract.ts";
+import { field, jsonRecordOf } from "../../client/untrusted.ts";
+import { graphqlFailure, httpFailure, unavailable } from "../failures.ts";
+import type { RepositoryReads } from "../items.ts";
 
 const CONTRIBUTION_COUNTS_QUERY = `query ContributionCounts(
   $authored: String!

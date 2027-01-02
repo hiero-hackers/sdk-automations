@@ -197,7 +197,6 @@ export function createAllowance({
             if (reset === null || (ledger.resetAt !== null && reset <= ledger.resetAt)) return;
             // A reset the clock has already passed names a window that is over; the next response
             // names the live one. Adopting it would roll away the charge that carried it (D196).
-
             if (clock !== undefined && reset * 1_000 <= clock()) return;
             if (ledger.resetAt !== null && reset <= ledger.resetAt + WINDOW_SLACK_S) {
                 ledger.resetAt = reset;

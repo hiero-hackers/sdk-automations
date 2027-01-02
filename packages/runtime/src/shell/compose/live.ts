@@ -131,7 +131,6 @@ export function liveGitHub({
             ...(onLegacyPath === undefined ? {} : { onLegacyPath }),
         }),
         // One call per delivery, so the seam below is bound to that delivery.
-
         externals: async ({ payload, deliveryId, config }) => {
             const outcome = await liveExternalsForDelivery(
                 {
@@ -151,7 +150,6 @@ export function liveGitHub({
             // Stryker disable next-line all: see above — no arrangement of the composition lets a test reach this branch; the config read fails on the same token first.
             // The config read always runs first on the same token source, so every way of
             // breaking the token surfaces there; this guards a token dying between reads.
-
             if (!outcome.ok) {
                 // Stryker disable next-line all: as above.
                 throw new Error(`live externals unavailable: ${outcome.failure.kind}`);

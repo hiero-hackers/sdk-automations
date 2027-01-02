@@ -113,7 +113,6 @@ export function groupsNeeded(
         for (const need of declaration.needs[kind]) needed.add(need);
     }
     // `PRODUCERS`, not `ROWS`: the sweep's row makes both kinds, so there is no null arm.
-
     return PRODUCERS.sweep[kind].filter((group) => needed.has(group));
 }
 

@@ -81,7 +81,6 @@ function operationOf(body: string): string | null {
     if (typeof operationName !== "string" || typeof query !== "string") return null;
     if (!Object.hasOwn(GRAPHQL_OPERATIONS, operationName)) return null;
     // Each operation names its own query, so neither may answer for the other.
-
     return new RegExp(`^\\s*query\\s+${operationName}(?:\\s|\\()`).test(query)
         ? operationName
         : null;
@@ -113,7 +112,6 @@ function admitWrite(request: GitHubWriteRequest, url: URL, origin: string): Admi
     const write = writeEndpointOf(request.method, url, origin);
     if (write === null) return refused("disallowedMethod");
     // Unreachable through the type, and the retry policy reads this field.
-
     if (request.idempotency !== "idempotent" && request.idempotency !== "nonIdempotent") {
         return refused("invalidBody");
     }

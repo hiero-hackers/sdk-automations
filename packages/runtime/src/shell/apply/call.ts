@@ -149,7 +149,6 @@ export function createSender(options: CallOptions): SendCall {
             change: request.target.change,
         };
         // The ACT's history, not this comment's, and seq 0 because no call of it (D162).
-
         ledger.record({
             effectId: pass.records.effectId,
             seq: 0,

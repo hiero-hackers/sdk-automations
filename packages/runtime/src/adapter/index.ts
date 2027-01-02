@@ -5,7 +5,7 @@
  */
 
 export { githubConfigSource, type GitHubConfigSourceOptions } from "./reads/config.ts";
-export { createResolverSource, type ResolverSourceOptions } from "./reads/resolvers.ts";
+export { createResolverSource, type ResolverSourceOptions } from "./reads/resolvers/index.ts";
 export {
     pullRequestRunsOf,
     type PullRequestRuns,

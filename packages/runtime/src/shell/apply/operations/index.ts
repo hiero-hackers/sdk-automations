@@ -54,7 +54,6 @@ const OWNER_OF_VERB = new Map<Call["verb"], IntentOperation>(
 /** The operation a call belongs to. */
 export function operationOf(call: Call): IntentOperation {
     // Total by construction: every member of `Call` is some handler's verb.
-
     return OWNER_OF_VERB.get(call.verb)!;
 }
 

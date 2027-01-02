@@ -26,7 +26,7 @@ import {
 import {
     CONFIRMED_RESOLVER_READS,
     createResolverSource,
-} from "../../../src/adapter/reads/resolvers.ts";
+} from "../../../src/adapter/reads/resolvers/index.ts";
 import { VERDICT_GAP_MS } from "../../../src/adapter/reads/test-merge.ts";
 import { httpHarness, installationToken, success, type ResponseStep } from "../harness.ts";
 

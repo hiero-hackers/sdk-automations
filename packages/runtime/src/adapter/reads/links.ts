@@ -4,7 +4,7 @@
  * an invisible cross-repository target comes back as a clean empty connection
  * (`packages/dev/lab/endpoint-permission-matrix.md`).
  * The join to a sweep's own items is `facts.ts`; the arm a capability asks through
- * is `resolvers.ts`.
+ * is `resolvers/index.ts`.
  */
 
 import type { ItemRef, RepositoryRef, ResolverAnswer } from "@hiero-hackers/automation-core";
@@ -191,7 +191,6 @@ function parseBatch(
         if (!parsed.ok) return parsed;
         pages.set(number, parsed.page);
         // Only GitHub's own "not yet" counts: the verdict decides a wait, never a link.
-
         if (field(pullRequest, "mergeable") === "UNKNOWN") unjudged = true;
     }
     return { ok: true, pages, unjudged };
@@ -285,7 +284,6 @@ export async function readLinkedIssuesBatch(
         }
     }
     // The batch asks for one page each. A pull request past it is read on its own.
-
     for (const number of heldBack) {
         const whole = await readLinkedIssues(context, number);
         if (!whole.ok) return whole;

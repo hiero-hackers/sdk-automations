@@ -520,6 +520,109 @@ function readInput(
     return { repository: input.repository, facts: null, findings: [refusal] };
 }
 
+/** What one capability adds to a decision. */
+interface Contribution {
+    readonly findings: readonly Finding[];
+    readonly approved: readonly Effect[];
+}
+
+/** A capability with nothing to say on this record. */
+const SILENT: Contribution = { findings: [], approved: [] };
+
+/**
+ * One capability on one record: what it needs read, what it said, then each
+ * intent through the gates.
+ */
+async function contributionOf(
+    capability: EngineCapability,
+    facts: Facts,
+    config: RepositoryConfig,
+    externals: Externals,
+): Promise<Contribution> {
+    const declaration = capability.declaration;
+    const subject = { kind: "capability", capability: declaration.name } as const;
+    const findings: Finding[] = [];
+    const approved: Effect[] = [];
+    if (config.capabilities[declaration.name]?.enabled !== true) return SILENT;
+    if (!declaration.facts.includes(facts.kind)) return SILENT;
+    const unread = declaration.needs[facts.kind].filter((group) => factGroupUnread(facts, group));
+    if (unread.length > 0) {
+        findings.push(
+            finding(
+                "info",
+                "factsUnread",
+                `"${declaration.name}" needs ${unread.join(", ")}, which this producer did not read`,
+                subject,
+            ),
+        );
+        return { findings, approved };
+    }
+
+    // A closed issue and a merged pull request have both left (D59): routine, so silent.
+    if (declaration.closed !== true && closureOf(facts.position) !== null) return SILENT;
+
+    const handle = new EngineHandle(declaration, facts, externals.resolve);
+    const view = projectCapabilityView(declaration, config);
+    const evaluated = await intentsFrom(capability, facts, view, handle);
+
+    for (const explanation of handle.explanations) {
+        findings.push(explanationFinding(explanation, subject));
+    }
+    for (const exemption of handle.exemptions) {
+        findings.push(exemptionFinding(exemption, subject));
+    }
+    for (const resolver of handle.violations) {
+        findings.push(
+            finding(
+                "problem",
+                "undeclaredResolver",
+                `"${declaration.name}" asked for undeclared resolver "${resolver}"`,
+                subject,
+            ),
+        );
+    }
+    for (const failure of handle.failures) {
+        findings.push(
+            finding(
+                "problem",
+                "resolverFailed",
+                `the resolver failed answering "${declaration.name}" — ${failure}`,
+                subject,
+            ),
+        );
+    }
+    if (evaluated.defect !== null) {
+        findings.push(
+            finding(
+                "problem",
+                "capabilityFailed",
+                `"${declaration.name}" failed during evaluation: ${evaluated.defect}`,
+                subject,
+            ),
+        );
+    }
+
+    if (handle.skipped && evaluated.intents.length > 0) {
+        findings.push(
+            finding(
+                "problem",
+                "intentsAfterSkip",
+                `"${declaration.name}" caught the platform's skip and returned ${String(evaluated.intents.length)} intents, which are refused`,
+                subject,
+            ),
+        );
+        return { findings, approved };
+    }
+
+    for (const intent of evaluated.intents) {
+        // The record IS one item: its projection is the only world (architecture.md §2).
+        const gated = await gateIntent(intent, declaration, facts, config, externals);
+        findings.push(...gated.findings);
+        if (gated.approved !== null) approved.push(gated.approved);
+    }
+    return { findings, approved };
+}
+
 /**
  * The entry point: a delivery becomes a report, plus the intents that may act.
  * Total — every fallible seam is contained, so a report always comes back.
@@ -537,96 +640,9 @@ export async function decide(
 
     if (facts !== null) {
         for (const capability of capabilities) {
-            const declaration = capability.declaration;
-            if (config.capabilities[declaration.name]?.enabled !== true) continue;
-            if (!declaration.facts.includes(facts.kind)) continue;
-            const unread = declaration.needs[facts.kind].filter((group) =>
-                factGroupUnread(facts, group),
-            );
-            if (unread.length > 0) {
-                findings.push(
-                    finding(
-                        "info",
-                        "factsUnread",
-                        `"${declaration.name}" needs ${unread.join(", ")}, which this producer did not read`,
-                        { kind: "capability", capability: declaration.name },
-                    ),
-                );
-                continue;
-            }
-
-            // A closed issue and a merged pull request have both left (D59): routine, so silent.
-            if (declaration.closed !== true && closureOf(facts.position) !== null) continue;
-
-            const handle = new EngineHandle(declaration, facts, externals.resolve);
-            const view = projectCapabilityView(declaration, config);
-            const evaluated = await intentsFrom(capability, facts, view, handle);
-
-            for (const explanation of handle.explanations) {
-                findings.push(
-                    explanationFinding(explanation, {
-                        kind: "capability",
-                        capability: declaration.name,
-                    }),
-                );
-            }
-            for (const exemption of handle.exemptions) {
-                findings.push(
-                    exemptionFinding(exemption, {
-                        kind: "capability",
-                        capability: declaration.name,
-                    }),
-                );
-            }
-            for (const resolver of handle.violations) {
-                findings.push(
-                    finding(
-                        "problem",
-                        "undeclaredResolver",
-                        `"${declaration.name}" asked for undeclared resolver "${resolver}"`,
-                        { kind: "capability", capability: declaration.name },
-                    ),
-                );
-            }
-            for (const failure of handle.failures) {
-                findings.push(
-                    finding(
-                        "problem",
-                        "resolverFailed",
-                        `the resolver failed answering "${declaration.name}" — ${failure}`,
-                        { kind: "capability", capability: declaration.name },
-                    ),
-                );
-            }
-            if (evaluated.defect !== null) {
-                findings.push(
-                    finding(
-                        "problem",
-                        "capabilityFailed",
-                        `"${declaration.name}" failed during evaluation: ${evaluated.defect}`,
-                        { kind: "capability", capability: declaration.name },
-                    ),
-                );
-            }
-
-            if (handle.skipped && evaluated.intents.length > 0) {
-                findings.push(
-                    finding(
-                        "problem",
-                        "intentsAfterSkip",
-                        `"${declaration.name}" caught the platform's skip and returned ${String(evaluated.intents.length)} intents, which are refused`,
-                        { kind: "capability", capability: declaration.name },
-                    ),
-                );
-                continue;
-            }
-
-            for (const intent of evaluated.intents) {
-                // The record IS one item: its projection is the only world (architecture.md §2).
-                const gated = await gateIntent(intent, declaration, facts, config, externals);
-                findings.push(...gated.findings);
-                if (gated.approved !== null) approved.push(gated.approved);
-            }
+            const said = await contributionOf(capability, facts, config, externals);
+            findings.push(...said.findings);
+            approved.push(...said.approved);
         }
     }
 

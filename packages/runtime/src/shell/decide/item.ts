@@ -118,7 +118,6 @@ export function createItemDecider(options: ItemDeciderOptions): DecideItem {
             config,
             capabilities,
             // Built per item: the live path binds its ordering-evidence memo to this one.
-
             await externalsFor(
                 {
                     payload: input.kind === "delivery" ? input.payload : undefined,
@@ -138,7 +137,6 @@ export function createItemDecider(options: ItemDeciderOptions): DecideItem {
         const pass = passOf(input);
         const decision = await decideOn(input, config, pass.passId, clock());
         // Only in active mode, so a future mode cannot acquire a write path by accident.
-
         const outcomes =
             active && applier !== undefined
                 ? await applier.applyAll(
@@ -158,7 +156,6 @@ export function createItemDecider(options: ItemDeciderOptions): DecideItem {
             effects: outcomes,
         });
         // One statement each and no transaction: a crash between rows loses only rows.
-
         for (const row of rows) store.ledger.decide(row);
         return { kind: "decided", report: decision.report, outcomes };
     };

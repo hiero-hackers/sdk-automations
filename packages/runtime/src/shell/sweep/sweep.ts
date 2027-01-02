@@ -245,6 +245,48 @@ function storedOf(
     ) as SnapshotFacts;
 }
 
+/** What every listed pull request closes: its stored answer where one stands, one batch read for the rest. */
+async function closesOf(
+    items: readonly SweptItem[],
+    standing: ReadonlyMap<number, SnapshotFacts>,
+    reader: SweepFacts,
+): Promise<ReadonlyMap<number, SweptLinks>> {
+    const closes = new Map<number, SweptLinks>();
+    for (const [number, held] of standing) {
+        if (held.kind === "pullRequest") closes.set(number, held.closes);
+    }
+    const fresh = await reader.linksFor(
+        items
+            .filter(({ item }) => item.kind === "pullRequest" && !closes.has(item.number))
+            .map(({ item }) => item.number),
+    );
+    for (const [number, closing] of fresh) closes.set(number, closing);
+    return closes;
+}
+
+/**
+ * Each issue's open pull requests, reversed from what every pull request closes.
+ * A partial inverse is a shorter list, not a shorter answer, so one unread makes every issue's unread.
+ */
+function openPullRequestsIn(
+    closes: ReadonlyMap<number, SweptLinks>,
+): (issue: number) => readonly ItemRef[] | Unread {
+    const inverse = new Map<number, ItemRef[]>();
+    let linksUnread = false;
+    for (const [number, closing] of closes) {
+        if (closing === "unread") {
+            linksUnread = true;
+            continue;
+        }
+        for (const issue of closing) {
+            const held = inverse.get(issue.number) ?? [];
+            held.push({ kind: "pullRequest", number });
+            inverse.set(issue.number, held);
+        }
+    }
+    return (number) => (linksUnread ? "unread" : (inverse.get(number) ?? []));
+}
+
 export function createSweep(options: SweepOptions): Sweep {
     const {
         reads,
@@ -348,7 +390,6 @@ export function createSweep(options: SweepOptions): Sweep {
             };
         }
         // The list is the whole of what is open, so a read of anything else is past (D193).
-
         const readAt = clock();
         reads.dropSnapshotsNotIn(listed.items.map(({ item }) => item.number));
         const standing = standingReads(listed.items, groups, readAt.getTime());
@@ -358,41 +399,13 @@ export function createSweep(options: SweepOptions): Sweep {
         const eligible = afterCursor(listed.items, firing.resumeAfter);
         // Joined against every listed issue, not this firing's window: reading one more
         // item's clocks is a request, and requests are what the allowance counts (D192).
-
         const issues = listed.items.filter(({ item }) => item.kind === "issue");
 
         // A pull request's `links` are the only read that says which pull requests an
         // issue has, so EVERY listed one is answered before the walk and reversed here.
         // The walk's own bounds then decide nothing about an issue's links.
-
-        const closes = new Map<number, SweptLinks>();
-        for (const [number, held] of standing.held) {
-            if (held.kind === "pullRequest") closes.set(number, held.closes);
-        }
-        const fresh = await reader.linksFor(
-            listed.items
-                .filter(({ item }) => item.kind === "pullRequest" && !closes.has(item.number))
-                .map(({ item }) => item.number),
-        );
-        for (const [number, closing] of fresh) closes.set(number, closing);
-
-        const inverse = new Map<number, ItemRef[]>();
-        let linksUnread = false;
-        for (const [number, closing] of closes) {
-            if (closing === "unread") {
-                linksUnread = true;
-                continue;
-            }
-            for (const issue of closing) {
-                const held = inverse.get(issue.number) ?? [];
-                held.push({ kind: "pullRequest", number });
-                inverse.set(issue.number, held);
-            }
-        }
-
-        /** An issue's open pull requests; a partial inverse is a shorter list, not a shorter answer. */
-        const openPullRequestsOf = (number: number): readonly ItemRef[] | Unread =>
-            linksUnread ? "unread" : (inverse.get(number) ?? []);
+        const closes = await closesOf(listed.items, standing.held, reader);
+        const openPullRequestsOf = openPullRequestsIn(closes);
 
         /** One item's record: from its stored read where one stands, from GitHub otherwise. */
         const recordOf = (
@@ -424,11 +437,9 @@ export function createSweep(options: SweepOptions): Sweep {
         for (const listedItem of eligible) {
             // In number order, one item at a time: what a firing finished is then a prefix
             // of the list, which is what the cursor below hands to the next one.
-
             if (readsStalled()) break;
             // Stopped here, the run still ends in its own time and keeps its place; killed by
             // the workflow's timeout, it would keep none.
-
             if (outOfTime(startedAt)) {
                 stoppedBy = "time";
                 break;
@@ -439,13 +450,11 @@ export function createSweep(options: SweepOptions): Sweep {
             const record = await recordOf(listedItem, stored);
             // A record one refusal short of complete is not kept, and the cursor stays
             // before it: the next firing reads the item again (D192).
-
             if (refusedSince(turnedAway)) break;
             read += 1;
             if (stored === undefined) {
                 // Written back as this firing read it; a reused read keeps its own `readAt`,
                 // so reuse can never carry a read past `SNAPSHOT_MAX_AGE` (D193).
-
                 reads.putSnapshot({
                     item: listedItem.item,
                     updatedAt: listedItem.updatedAt.toISOString(),
@@ -459,7 +468,6 @@ export function createSweep(options: SweepOptions): Sweep {
             }
             if (groups[kind].some((group) => factGroupUnread(record, group))) unread += 1;
             // One mutation lane for the firing: what it holds back is decided again next time.
-
             const answer = await processor.decideItem(
                 { kind: "facts", scheduleId, facts: record },
                 config,
@@ -469,7 +477,6 @@ export function createSweep(options: SweepOptions): Sweep {
             heldBack += heldBackIn(answer);
             decided += 1;
             // An item the request allowance cut is not finished: the next firing starts at it.
-
             if (refusedSince(turnedAway) || cutShort(answer)) break;
             finished += 1;
         }
@@ -517,7 +524,6 @@ export function createSweep(options: SweepOptions): Sweep {
             if (allowance.exhausted() !== null) return ran(deferred(firing, spent()));
             // Neither an unreadable file nor a repository that wants no sweeping is a
             // reason to read twenty items.
-
             if (!read.ok) {
                 const { reason, detail } = read;
                 return {
@@ -540,7 +546,6 @@ export function createSweep(options: SweepOptions): Sweep {
     return {
         async fire(firing) {
             // The pools are GitHub's window; only the mutation lane is this firing's (D192).
-
             allowance.armMutations(writeCap);
             log({ event: "sweepClaimed", scheduleId, dueAt: firing.dueAt });
             const fired = await readingOf(firing);
