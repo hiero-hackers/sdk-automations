@@ -36,7 +36,7 @@ export const TRIAGE_QUEUE_SETTINGS = spec({
     }),
     confirmUnlock: flag({
         default: false,
-        doc: "Post a comment when ready or needsInfo unlocks the issue; does nothing unless lockUntilTriaged is on",
+        doc: "Mention the author when needsInfo unlocks the issue or the team marks it ready; does nothing unless lockUntilTriaged is on",
     }),
     requirements: section(
         {

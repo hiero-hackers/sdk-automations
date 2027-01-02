@@ -182,8 +182,13 @@ async function additionsOf(
 
 /** A claim: block and bot, holders, claimability, the skill gate, the cap, then the assign and its notice. */
 async function onAssign(facts: Facts, view: View, platform: Platform, login: string) {
-    const { autoAssign, unassign } = view.settings;
-    if (!autoAssign.enabled) return [];
+    const { autoAssign: settings, unassign } = view.settings;
+    if (!settings.enabled) return [];
+    // Asking for details opens discussion only, including in repositories with older deny lists.
+    const autoAssign: AutoAssign = {
+        ...settings,
+        notClaimableWhen: [...new Set([...settings.notClaimableWhen, "needsInfo" as const])],
+    };
     const canRelease = unassign.enabled;
     if (await platform.ask("isAutomationActor", { login })) return [];
 

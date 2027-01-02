@@ -177,12 +177,16 @@ refused as a repeat; #193 keyed event effects by delivery id and closed that.
 
 With `lockUntilTriaged`, a person with triage access can replace `awaitingTriage` with either
 `ready` or `needsInfo`. For the latter, ask the question in a comment and apply `status: needs info`.
-The author can reply without marking the issue ready. Assignment rules still apply. After the reply, a
+The author can reply without marking the issue ready. The assign command refuses needsInfo even when the configured deny list omits it. After the reply, a
 maintainer can mark it ready or close it. A reply alone changes nothing.
 
+GitHub grants label access to people with triage permission or higher. The App relies on that
+permission and ignores automated senders without looking up roles. It creates labels it applies
+(D202), including `awaitingTriage`. No capability applies `ready` or `needsInfo` (D271).
 Create these labels in GitHub or map existing names under `mappings.labels.ready` and
 `mappings.labels.needsInfo`. The default ready label is `status: ready`. With `confirmUnlock`,
-the unlock notice invites a reply for `needsInfo` and announces readiness for `ready`.
+separate managed comments invite a reply and announce readiness. Both mention the author.
+Skill changes refresh the welcome checklist during either waiting state.
 
 ## How it works
 
@@ -298,7 +302,7 @@ flowchart LR
 | `ready` added on a clean position | unlock and optional confirmation (8.6, 2026-10-01) |
 | `ready` added and triage removed by one person in the same second | unlocked ready, one confirmation, in either delivery order (8.6, 2026-10-05 on candidate `282255b`; 2026-10-15 twice on main) |
 | `ready` added to a locked issue that carries `blocked`, then `blocked` removed | refused `itemBlocked`, and nothing on the removal: a person unlocks (8.6, 2026-10-15) |
-| `ready` arrives before the lock landed | nothing: the confirmation announces an unlock, and there was none (9.9, 2026-10-17: a confirmation on a never-locked issue was noise) |
+| `ready` added while already open | announce readiness when both locking and confirmation are enabled, without unlocking again |
 | a skill label added or removed while awaiting triage, by anyone | the welcome is rewritten with the row's new state, in place (8.6, 2026-10-15) |
 | a skill label on a bot-opened issue, or off the gate, or without the requirement | nothing, and no question asked off the gate |
 | a skill label leaves the issue with exactly one tier, at any position | its header and footer are asked for: the tier, both texts, no claim on a position |

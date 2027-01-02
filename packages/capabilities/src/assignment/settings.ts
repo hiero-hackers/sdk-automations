@@ -6,7 +6,7 @@ export const ASSIGNMENT_SETTINGS = spec({
     autoAssign: block(
         {
             claimableOnlyWhen: meanings({
-                doc: "An issue is claimable only while it carries one of these meanings; empty means any open issue",
+                doc: "An issue is claimable only while it carries one of these meanings; empty allows any open issue except needsInfo and configured exclusions",
             }),
             notClaimableWhen: meanings({
                 doc: "An issue carrying any of these meanings is not claimable, whatever claimableOnlyWhen says",

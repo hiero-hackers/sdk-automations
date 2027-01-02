@@ -62,7 +62,12 @@ function welcomeIntent(
         desired: {
             kind: "notice",
             topic: "welcome",
-            body: welcome(facts.author, config.settings.lockUntilTriaged, rows),
+            body: welcome(
+                facts.author,
+                config.settings.lockUntilTriaged &&
+                    (facts.arrival?.kind === "opened" || facts.locked),
+                rows,
+            ),
         },
         cause: occasion.cause,
         explain: occasion.explain,
@@ -121,7 +126,8 @@ function onChecklistChanged(facts: Facts, config: View, platform: Platform): Int
     const rows = checklist(facts, config);
     if (rows.length === 0) return [];
     if (facts.position.kind !== "position") return [];
-    if (facts.position.state.meaning !== "awaitingTriage") return [];
+    const { meaning } = facts.position.state;
+    if (meaning !== "awaitingTriage" && meaning !== "needsInfo") return [];
     return [
         welcomeIntent(facts, config, platform, rows, {
             cause: "triageChecklistChanged",
@@ -132,25 +138,32 @@ function onChecklistChanged(facts: Facts, config: View, platform: Platform): Int
 
 function onTriaged(facts: Facts, config: View, platform: Platform, outcome: Outcome): Intents {
     const needsInfo = outcome === "needsInfo";
-    if (!config.settings.lockUntilTriaged || !facts.locked) return [];
-    const intents: IntentFor<TriageQueueDeclaration>[] = [
-        platform.intent({
-            operation: "unlockIssue",
-            desired: {
-                reason: needsInfo
-                    ? "a person requested more information"
-                    : "a person marked the issue ready",
-            },
-            explain: needsInfo
-                ? "Unlocked the conversation so the author can reply."
-                : "Unlocked the conversation: the issue was marked ready.",
-        }),
-    ];
+    if (!config.settings.lockUntilTriaged) return [];
+    if (!facts.locked && needsInfo) return [];
+    const intents: IntentFor<TriageQueueDeclaration>[] = [];
+    if (facts.locked)
+        intents.push(
+            platform.intent({
+                operation: "unlockIssue",
+                desired: {
+                    reason: needsInfo
+                        ? "a person requested more information"
+                        : "a person marked the issue ready",
+                },
+                explain: needsInfo
+                    ? "Unlocked the conversation so the author can reply."
+                    : "Unlocked the conversation: the issue was marked ready.",
+            }),
+        );
     if (config.settings.confirmUnlock) {
         intents.push(
             platform.intent({
                 operation: "postManagedComment",
-                desired: { kind: "notice", topic: "unlock", body: unlocked(facts.author, outcome) },
+                desired: {
+                    kind: "notice",
+                    topic: needsInfo ? "needs-info" : "unlock",
+                    body: unlocked(facts.author, outcome),
+                },
                 explain: needsInfo
                     ? "Invited the author to reply with more information."
                     : "Said the issue is ready and its conversation open.",
@@ -199,7 +212,14 @@ function triageOutcome(facts: Facts, arrival: LabelArrival): Outcome | null {
             ? arrival.meaning
             : null;
     }
-    if (arrival.meaning !== "awaitingTriage" || facts.position.kind !== "position") return null;
+    if (facts.position.kind !== "position") return null;
+    if (
+        arrival.meaning === "needsInfo" &&
+        facts.position.state.meaning === "ready" &&
+        !facts.locked
+    )
+        return "ready";
+    if (arrival.meaning !== "awaitingTriage" || !facts.locked) return null;
     const { meaning } = facts.position.state;
     return meaning === "ready" || meaning === "needsInfo" ? meaning : null;
 }
