@@ -267,3 +267,13 @@ describe("the repository a payload names", () => {
         expect(repositoryNamedBy("not an object")).toBeNull();
     });
 });
+
+describe("the command on an `issues` delivery", () => {
+    it.each(
+        WEBHOOK_CAPTURES.filter(({ event }) => event === "issues").map((c) => [c.name, c] as const),
+    )("is read and empty: %s", (_name, subject) => {
+        const result = normalizeDelivery(subject.event, subject.json(), config);
+
+        expect(result).toMatchObject({ kind: "facts", facts: { command: { issued: null } } });
+    });
+});

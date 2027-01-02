@@ -21,7 +21,15 @@ export const issuesNormalizer = {
     event: "issues",
     itemKey: "issue",
     normalize(facts: DeliveryFacts): NormalizeResult {
-        const delivered = deliveredGroups("issues", "issue", facts);
+        // A change to an issue issues no command, so the group is read and empty, not unread.
+        const delivered = deliveredGroups("issues", "issue", {
+            ...facts,
+            command: {
+                issued: null,
+                by: facts.actor?.login ?? facts.author,
+                at: facts.observedAt,
+            },
+        });
         if (!delivered.ok) return malformed(delivered.code, delivered.detail);
         return {
             kind: "facts",

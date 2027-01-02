@@ -56,7 +56,7 @@ describe("each group module's row", () => {
 
     it("is the producer table, pinned by value", () => {
         expect(PRODUCERS).toEqual({
-            issues: { issue: ["locked", "skills"], pullRequest: null },
+            issues: { issue: ["locked", "skills", "command"], pullRequest: null },
             issue_comment: { issue: ["locked", "skills", "command"], pullRequest: null },
             pull_request: { issue: null, pullRequest: ["readiness"] },
             sweep: {
