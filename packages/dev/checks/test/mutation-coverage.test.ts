@@ -42,6 +42,7 @@ interface Job {
 
 interface Step {
     readonly id?: string;
+    readonly shell?: string;
     readonly uses?: string;
     readonly if?: string;
     readonly env?: Readonly<Record<string, string>>;
@@ -69,7 +70,7 @@ function runCommands(job: Job): string[] {
 
 /** The invocation CI fans out, before the flags that tune how it runs. */
 const STRYKER_RUN =
-    "pnpm --filter @hiero-hackers/automation-${{ matrix.package }} exec stryker run";
+    "env -u GITHUB_STEP_SUMMARY pnpm --filter @hiero-hackers/automation-${{ matrix.package }} exec stryker run";
 
 function strykerCommand(job: Job): string | undefined {
     return runCommands(job).find((run) => run.startsWith(STRYKER_RUN));
@@ -241,8 +242,13 @@ describe("mutation policy stays complete across packages and CI", () => {
             );
         }
         expect(mutation.steps).toContainEqual({
+            shell: "bash",
             env: { PACKAGE: "${{ matrix.package }}" },
-            run: 'node packages/dev/checks/test/mutation-floors.ts "packages/${PACKAGE}/reports/stryker-report.json" "packages/${PACKAGE}/mutation-floors.json"',
+            run: [
+                `printf '## Mutation floors\\n\\n' >> "$GITHUB_STEP_SUMMARY"`,
+                `node packages/dev/checks/test/mutation-floors.ts "packages/\${PACKAGE}/reports/stryker-report.json" "packages/\${PACKAGE}/mutation-floors.json" 2>&1 | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"`,
+                "",
+            ].join("\n"),
         });
     });
 
@@ -287,7 +293,7 @@ describe("mutation policy stays complete across packages and CI", () => {
                 "    name: mutation testing (${{ matrix.package }})",
                 "    steps:",
                 "      - run: >-",
-                "          pnpm --filter",
+                "          env -u GITHUB_STEP_SUMMARY pnpm --filter",
                 "          @hiero-hackers/automation-${{ matrix.package }} exec stryker run",
                 "          --incremental",
                 "",
@@ -296,6 +302,9 @@ describe("mutation policy stays complete across packages and CI", () => {
         expect(matrixPackages(reformatted)).toEqual(matrixPackages(mutation));
         expect(reformatted.name).toBe(mutation.name);
         expect(strykerCommand(reformatted)).toContain("--incremental");
+        expect(
+            strykerCommand(mutationJob(workflowContent.replace("env -u GITHUB_STEP_SUMMARY ", ""))),
+        ).toBeUndefined();
     });
 });
 
