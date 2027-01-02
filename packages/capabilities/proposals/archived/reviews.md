@@ -2,23 +2,26 @@
 
 Archived (D282): `prDashboard`'s `remindReviewers` is the reminder (D278), and the review decision
 is its phase 6. Teams, priority and type clocks and the community stage wait on lab protocol 6.11.
-Reopen as phases of `prDashboard`, once 6.11 has run.
+Reopen as phases of `prDashboard` once their prerequisites are met. For team reminders,
+[protocol 6.11, question 4](../../../dev/lab/protocols/6.11-review-facts-fields-labels-mentions.md#question-4-team-mentions)
+must confirm delivery on pull requests for the chosen token. A reminder mentions a team in a
+conversation comment. It does not request a review or change the requested reviewers.
 
 ## What the output looks like
 
 The reminder:
 
-> @security-team @reviewers-team — 👀 This pull request has waited 3 days for a review. It closes
+> @example/security @example/reviewers — 👀 This pull request has waited 3 days for a review. It closes
 > #1632 (Urgent · Bug).
 
-The reminder again, `remindEvery` later, as a NEW comment — a rewrite notifies nobody:
+The reminder again, `remindEvery` later, as a new comment to test repeat delivery:
 
-> @security-team @reviewers-team — 👀 This pull request has waited 24 days for a review. It closes
+> @example/security @example/reviewers — 👀 This pull request has waited 24 days for a review. It closes
 > #1632 (Urgent · Bug).
 
 On a branch whose rule still wants review after one approval, for issues carrying no priority:
 
-> @reviewers-team — 👀 This pull request has waited 7 days for a review. 1 approval so far; the
+> @example/reviewers — 👀 This pull request has waited 7 days for a review. 1 approval so far; the
 > branch rule still requires review. It closes #1640 (no priority · Feature).
 
 The community invitation, once, posted with the reminder after `afterReminders` unanswered ones, as
@@ -30,7 +33,7 @@ cannot exist in the organization — so the label is the outreach and the commen
 
 Every reminder after the invitation ends with the same welcome:
 
-> @reviewers-team — 👀 This pull request has waited 28 days for a review. It closes #1640 (no
+> @example/reviewers — 👀 This pull request has waited 28 days for a review. It closes #1640 (no
 > priority · Feature). Community reviews are welcome here.
 
 Each comment prints its own THRESHOLD rather than a running total. A change of addressee or of an
@@ -47,7 +50,7 @@ capabilities:
     notify: reviewersTeam # required — who the reminder addresses; remindAfter defaults to 7d
 
 principals:
-  reviewersTeam: "hiero-ledger/hiero-sdk-python-reviewers"
+  reviewersTeam: "example/reviewers"
 ```
 
 The full policy — the defaults first, then the clocks and teams that follow GitHub's own priority
@@ -85,9 +88,9 @@ mappings:
     communityReviewWelcome: "community review welcome" # required when communityReview is enabled; created in the repository if missing
 
 principals:
-  reviewersTeam: "hiero-ledger/hiero-sdk-python-reviewers"
+  reviewersTeam: "example/reviewers"
   sdkLeads: "hiero-ledger/hiero-sdk-leads"
-  securityTeam: "hiero-ledger/hiero-security"
+  securityTeam: "example/security"
   maintainerTeam: "hiero-ledger/hiero-sdk-python-maintainers"
 ```
 

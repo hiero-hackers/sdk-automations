@@ -1,16 +1,18 @@
 # notifications — ping the right people when a configured label arrives
 
 Archived (D282): no repository has asked for it. Hiero's priority is a native field, not a label,
-and whether the Action's token notifies a team is unanswered (lab protocol 6.11). Reopen if a
-repository asks and 6.11 says a team is notified.
+and team delivery remains unverified. Reopen if a repository asks and
+[protocol 6.11, question 4](../../../dev/lab/protocols/6.11-review-facts-fields-labels-mentions.md#question-4-team-mentions)
+confirms delivery for its token on the intended surfaces. Count managed comments for deduplication.
+GitHub controls which members receive them.
 
 ## What the output looks like
 
 One ping per subscription per item, ever:
 
-> 🚨 @maintainers — this issue was marked **priority: critical**.
+> @example/maintainers — 🚨 this issue was marked **priority: critical**.
 
-> ⚠️ @triage-team — this issue was marked **priority: high**.
+> @example/triage — ⚠️ this issue was marked **priority: high**.
 
 ## What the config looks like
 
@@ -30,8 +32,8 @@ mappings:
     high: "priority: high"
 
 principals:
-  maintainerTeam: "hiero-ledger/hiero-sdk-python-maintainers"
-  triageTeam: "hiero-ledger/hiero-sdk-python-triage"
+  maintainerTeam: "example/maintainers"
+  triageTeam: "example/triage"
 ```
 
 The same schema in a repository that spells its priorities its own way:
