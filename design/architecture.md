@@ -121,19 +121,27 @@ cursor the last run carried (D261).
 
 1. It lists open items once, with conditional reads.
 2. It reads the links of every listed pull request before the item walk, one aliased query per
-   hundred (D194). An issue's open linked pull requests are the inverse of that one read.
-3. For each item it reads the groups an enabled capability needs (D195). A read that failed, is
-   unconfirmed, or that nothing enabled needs is marked `unread`, never guessed.
-4. It hands `decide()` one record at a time, with `sweep:{owner}/{repo}` as the cause (D173).
+   hundred (D194). An issue's open linked pull requests are the inverse of that one read. Where an
+   enabled capability asks `mergeability`, the same query asks each merge's verdict, and the sweep
+   waits five seconds once if any was unjudged: GitHub judges a merge when first asked (D286), and
+   the walk leaves it no time.
+3. It walks the items in number order. For each it reads the groups an enabled capability needs
+   (D195). A read that failed, is unconfirmed, or that nothing enabled needs is marked `unread`,
+   never guessed.
+4. It hands `decide()` that item's record, with `sweep:{owner}/{repo}` as the cause (D173), before
+   it reads the next.
 5. It says what it read in `sweepFinished`. A firing that did not finish its list hands its cursor
-   to the next run (D248). The example workflow fires hourly, because `MIN_REAP_HOURS` is two hours.
+   to the next run (D248), which starts at the first item the allowance or the time budget cut.
+   The budget is the workflow's `sweep-minutes`, fifteen by default and under the job's timeout: a
+   run the timeout stops keeps no cursor. The example workflow fires hourly, because
+   `MIN_REAP_HOURS` is two hours.
 
 An item unchanged since a stored read is decided from that read (D193). The Action hands the sweep
-no stored reads, so every firing pays the cold price (D263): an issue costs its timeline and, where
-the repository maps a `working` spelling, its comments; a pull request costs its timeline, comments,
-reviews, the pull request and its commits. Protocol 8.4 measured 362 core requests and one GraphQL
-point over 171 open items. `packages/runtime/test/shell/compose/cost.test.ts` pins the scripted
-count for each capability.
+no stored reads, so every firing pays the cold price (D263): an assigned issue costs its timeline
+and, where the repository maps a `working` spelling, its comments, and an unassigned one costs
+nothing; a pull request costs its timeline, reviews, the pull request and its commits, and its
+comments only where it has an assignee. `packages/runtime/test/shell/compose/cost.test.ts` pins the
+scripted count for each capability.
 
 *Sources: `packages/runtime/src/shell/sweep/sweep.ts`, `packages/runtime/src/adapter/reads/facts.ts`,
 `packages/runtime/src/adapter/reads/items.ts`.*

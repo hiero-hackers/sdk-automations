@@ -20,6 +20,9 @@ inputs:
   sweep-cursor:
     description: A file where the sweep keeps its place between scheduled runs, carried by the workflow's cache; empty starts every sweep at the first item.
     default: ""
+  sweep-minutes:
+    description: How many minutes a sweep may run before it stops and keeps its place for the next scheduled run; keep it under the job's timeout-minutes.
+    default: "15"
 runs:
   using: node24
   main: packages/runtime/dist/action.js

@@ -1,6 +1,7 @@
 /**
- * The world's departures from a plain store, each as GitHub answers it: a paged list, a locked
- * conversation, a transferred item, a label named under another case, and a lost write reply.
+ * The world's departures from a plain store, each as GitHub answers it: a paged list, a repeat
+ * read, a locked conversation, a transferred item, a label named under another case, and a lost
+ * write reply.
  */
 
 import { describe, expect, it } from "vitest";
@@ -11,11 +12,17 @@ const REPO = "/repos/scrubbed-1/scrubbed-2";
 
 function github(world: ReturnType<typeof createWorld>, script: Partial<GitHubScript> = {}) {
     const { answer, calls } = githubScript({ now, config: () => "", world, ...script });
-    const send = (method: string, route: string, body: unknown = null, query = "") =>
+    const send = (
+        method: string,
+        route: string,
+        body: unknown = null,
+        query = "",
+        ifNoneMatch: string | null = null,
+    ) =>
         answer({
             method,
             path: `${REPO}${route}`,
-            ifNoneMatch: null,
+            ifNoneMatch,
             body: body === null ? "" : JSON.stringify(body),
             query,
         });
@@ -47,6 +54,20 @@ describe("the world, where it answers as GitHub does", () => {
         expect(second.headers["link"]).toContain('page=3>; rel="last"');
         expect(JSON.parse(third.body ?? "")).toEqual(comments.slice(200));
         expect(third.headers["link"]).toBeUndefined();
+    });
+
+    it("answers a repeat read 304 by its content, and in full once the item changes", () => {
+        const world = createWorld({ now, items: [{ number: 12, author: "ada" }] });
+        const { send, calls } = github(world);
+
+        const tag = send("GET", "/issues/12").headers["etag"] ?? null;
+        expect(send("GET", "/issues/12", null, "", tag)).toMatchObject({ status: 304, body: null });
+
+        send("POST", "/issues/12/labels", { labels: ["bug"] });
+        const changed = send("GET", "/issues/12", null, "", tag);
+        expect(changed.status).toBe(200);
+        expect(changed.headers["etag"]).not.toBe(tag);
+        expect(calls.map(({ status }) => status)).toEqual([200, 304, 200, 200]);
     });
 
     it("refuses a comment on a locked conversation", () => {

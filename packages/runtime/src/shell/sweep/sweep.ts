@@ -7,6 +7,7 @@ import {
     factGroupUnread,
     groupsNeeded,
     keptOn,
+    resolverAsked,
     UNREAD,
     type Allowance,
     type EngineCapability,
@@ -81,7 +82,12 @@ export interface SweepFacts {
  * A reader built FRESH for each firing.
  * Never one for the process: it memoises each item's clocks for one sweep only.
  */
-export type SweepFactsSource = (config: RepositoryConfig, groups: NeededGroups) => SweepFacts;
+export type SweepFactsSource = (
+    config: RepositoryConfig,
+    groups: NeededGroups,
+    /** An enabled capability asks `mergeability`, so the reader has GitHub judge every merge first. */
+    mergesAsked: boolean,
+) => SweepFacts;
 
 /** How ONE repository is swept: its reader, the shared box, and the file both lanes gate on. */
 export interface SweepProcessor {
@@ -103,6 +109,8 @@ export interface SweepOptions {
     readonly allowance: Allowance;
     /** How long a stored read may be decided from; the default is `SNAPSHOT_MAX_AGE_MS` (D193). */
     readonly snapshotMaxAgeMs?: number;
+    /** How long one firing may walk before it stops and keeps its place; unset never stops it. */
+    readonly timeBudgetMs?: number;
     readonly log: Log;
 }
 
@@ -134,8 +142,10 @@ export interface Swept {
     readonly unread: number;
     readonly writes: number;
     readonly heldBack: number;
-    /** Items the allowance left for the next firing (D192). */
+    /** Items the allowance or the time budget left for the next firing (D192). */
     readonly remaining: number;
+    /** What left them: the run's time budget, or GitHub's request allowance; null when none were left. */
+    readonly stoppedBy: "time" | "allowance" | null;
     /** Where the next firing starts reading; null reads the list again from the beginning. */
     readonly resumeAfter: number | null;
     /** Items answered from their stored read rather than read again (D193). */
@@ -181,6 +191,7 @@ const nothingRead = (firing: Firing, spent: Spent = NOTHING): Swept => ({
     writes: 0,
     heldBack: 0,
     remaining: 0,
+    stoppedBy: null,
     resumeAfter: firing.resumeAfter,
     reused: 0,
     spent,
@@ -194,6 +205,11 @@ const deferred = (firing: Firing, spent: Spent = NOTHING): Swept => ({
 
 /** A firing nothing stopped. */
 const ran = (swept: Swept): Fired => ({ swept, stopped: null, failure: null });
+
+/** Did the request allowance hold back one of this item's effects? The write cap is not that. */
+const cutShort = (decided: Decided): boolean =>
+    decided.kind === "decided" &&
+    decided.outcomes.some((outcome) => outcome.code === "sweepRequestCap");
 
 /** How many of one item's effects the write cap turned away. */
 const heldBackIn = (decided: Decided): number =>
@@ -239,6 +255,7 @@ export function createSweep(options: SweepOptions): Sweep {
         writeCap,
         allowance,
         snapshotMaxAgeMs = SNAPSHOT_MAX_AGE_MS,
+        timeBudgetMs = Number.POSITIVE_INFINITY,
         log,
     } = options;
 
@@ -249,6 +266,13 @@ export function createSweep(options: SweepOptions): Sweep {
         const lane = allowance.exhausted();
         return lane === "core" || lane === "graphql";
     };
+
+    /** Has a firing that began at `startedAt` walked for its whole time budget? */
+    const outOfTime = (startedAt: number): boolean => clock().getTime() - startedAt >= timeBudgetMs;
+
+    /** Has a pool turned a request away since `turnedAway` refusals? The write cap is not a pool. */
+    const refusedSince = (turnedAway: number): boolean =>
+        allowance.refusals() > turnedAway && allowance.lastRefusal()?.lane !== "mutations";
 
     /** What this repository's enabled capabilities need read, per kind (D195). */
     const groupsFor = (config: RepositoryConfig): NeededGroups => ({
@@ -297,17 +321,22 @@ export function createSweep(options: SweepOptions): Sweep {
     };
 
     /**
-     * Every open item the allowance reaches, read once, in number order.
+     * Every open item the allowance reaches, in number order: read once, then decided, before the next.
      * One list call covers both kinds because GitHub's issue list carries pull requests too.
      */
-    const readRecords = async (
+    const walkItems = async (
         firing: Firing,
         config: RepositoryConfig,
         before: Spent,
+        startedAt: number,
     ): Promise<Fired> => {
         const spent = (): Spent => since(before, allowance.charged());
         const groups = groupsFor(config);
-        const reader = processor.facts(config, groups);
+        const reader = processor.facts(
+            config,
+            groups,
+            resolverAsked(config, capabilities, "mergeability"),
+        );
         const listed = await reader.openItems();
         if (!listed.ok) {
             const { detail } = listed;
@@ -385,14 +414,25 @@ export function createSweep(options: SweepOptions): Sweep {
                   );
         };
 
-        const records: (IssueFacts | PullRequestFacts)[] = [];
         let read = 0;
+        let finished = 0;
         let reused = 0;
+        let decided = 0;
+        let unread = 0;
+        let heldBack = 0;
+        let stoppedBy: "time" | "allowance" = "allowance";
         for (const listedItem of eligible) {
-            // In number order, one item at a time: what a firing answered is then a prefix
+            // In number order, one item at a time: what a firing finished is then a prefix
             // of the list, which is what the cursor below hands to the next one.
 
             if (readsStalled()) break;
+            // Stopped here, the run still ends in its own time and keeps its place; killed by
+            // the workflow's timeout, it would keep none.
+
+            if (outOfTime(startedAt)) {
+                stoppedBy = "time";
+                break;
+            }
             const turnedAway = allowance.refusals();
             const { kind, number } = listedItem.item;
             const stored = standing.held.get(number);
@@ -400,35 +440,26 @@ export function createSweep(options: SweepOptions): Sweep {
             // A record one refusal short of complete is not kept, and the cursor stays
             // before it: the next firing reads the item again (D192).
 
-            if (allowance.refusals() > turnedAway) break;
+            if (refusedSince(turnedAway)) break;
             read += 1;
-            records.push(record);
-            if (stored !== undefined) {
+            if (stored === undefined) {
+                // Written back as this firing read it; a reused read keeps its own `readAt`,
+                // so reuse can never carry a read past `SNAPSHOT_MAX_AGE` (D193).
+
+                reads.putSnapshot({
+                    item: listedItem.item,
+                    updatedAt: listedItem.updatedAt.toISOString(),
+                    readAt: readAt.toISOString(),
+                    facts: encodeSnapshot(
+                        storedOf(record, groups[kind], closes.get(number) ?? UNREAD),
+                    ),
+                });
+            } else {
                 reused += 1;
-                continue;
             }
-            // Written back as this firing read it; a reused read keeps its own `readAt`,
-            // so reuse can never carry a read past `SNAPSHOT_MAX_AGE` (D193).
+            if (groups[kind].some((group) => factGroupUnread(record, group))) unread += 1;
+            // One mutation lane for the firing: what it holds back is decided again next time.
 
-            reads.putSnapshot({
-                item: listedItem.item,
-                updatedAt: listedItem.updatedAt.toISOString(),
-                readAt: readAt.toISOString(),
-                facts: encodeSnapshot(storedOf(record, groups[kind], closes.get(number) ?? UNREAD)),
-            });
-        }
-        const reading = spent();
-        const remaining = eligible.length - read;
-        const resumeAfter =
-            remaining === 0 ? null : (eligible[read - 1]?.item.number ?? firing.resumeAfter);
-
-        // One mutation lane for the firing: what it holds back is decided again next time.
-
-        let decided = 0;
-        let unread = 0;
-        let heldBack = 0;
-        for (const record of records) {
-            if (groups[record.kind].some((group) => factGroupUnread(record, group))) unread += 1;
             const answer = await processor.decideItem(
                 { kind: "facts", scheduleId, facts: record },
                 config,
@@ -437,18 +468,26 @@ export function createSweep(options: SweepOptions): Sweep {
             );
             heldBack += heldBackIn(answer);
             decided += 1;
+            // An item the request allowance cut is not finished: the next firing starts at it.
+
+            if (refusedSince(turnedAway) || cutShort(answer)) break;
+            finished += 1;
         }
+        const total = spent();
+        const remaining = eligible.length - finished;
+        const resumeAfter =
+            remaining === 0 ? null : (eligible[finished - 1]?.item.number ?? firing.resumeAfter);
         if (resumeAfter !== null) {
             log({
                 event: "sweepPartial",
                 scheduleId,
                 read,
                 remaining,
+                stoppedBy,
                 resumeAfter,
-                requests: reading.core,
+                requests: total.core,
             });
         }
-        const total = spent();
         return ran({
             items: listed.items.length,
             decided,
@@ -456,6 +495,7 @@ export function createSweep(options: SweepOptions): Sweep {
             writes: total.mutations,
             heldBack,
             remaining,
+            stoppedBy: remaining === 0 ? null : stoppedBy,
             resumeAfter,
             reused,
             spent: total,
@@ -468,6 +508,7 @@ export function createSweep(options: SweepOptions): Sweep {
      * Contained: a reading that failed still ends in the firing's last line.
      */
     const readingOf = async (firing: Firing): Promise<Fired> => {
+        const startedAt = clock().getTime();
         if (allowance.exhausted() !== null) return ran(deferred(firing));
         const before = allowance.charged();
         const spent = (): Spent => since(before, allowance.charged());
@@ -486,7 +527,7 @@ export function createSweep(options: SweepOptions): Sweep {
                 };
             }
             if (wantsSweeping(read.config, capabilities)) {
-                return await readRecords(firing, read.config, before);
+                return await walkItems(firing, read.config, before, startedAt);
             }
             return ran(nothingRead(firing, spent()));
         } catch (error) {

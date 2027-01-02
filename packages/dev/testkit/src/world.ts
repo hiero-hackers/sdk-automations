@@ -136,6 +136,8 @@ function linkedIssues(
         if (item?.pullRequest !== true) return undefined;
         answered[name === "number" ? "pullRequest" : `p${name.slice(1)}`] = {
             number: item.number,
+            // The world's pull requests merge cleanly, as its REST read of one says.
+            ...(query.includes("mergeable") ? { mergeable: "MERGEABLE" } : {}),
             closingIssuesReferences: {
                 nodes: item.pull.closes.map((number) => ({
                     number,

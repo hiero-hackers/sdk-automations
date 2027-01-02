@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for the idea. Search existing issues first, and read
-        [the capabilities](https://github.com/hiero-hackers/hammock/blob/main/docs/capabilities.md):
+        [the capabilities](https://github.com/hiero-hackers/sdk-automations/blob/main/docs/capabilities.md):
         what you need may be one setting away.
   - type: textarea
     id: problem

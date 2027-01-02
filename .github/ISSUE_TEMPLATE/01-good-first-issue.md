@@ -8,7 +8,7 @@ labels: "good first issue"
 
 > 🐥 **Good First Issue** — a small, well-contained change designed for first-time contributors.
 > **Time:** ~4 hours including setup · **Prerequisites:** none.
-> Setup takes minutes: see the [contributor guide](https://github.com/hiero-hackers/hammock/blob/main/CONTRIBUTING.md#setup).
+> Setup takes minutes: see the [contributor guide](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md#setup).
 
 ## The task
 
@@ -30,8 +30,8 @@ labels: "good first issue"
 ## How to work on this
 
 1. **Claim it:** comment `/assign` on the issue and wait to be assigned before opening a PR.
-2. **Get oriented:** read [ground rules](https://github.com/hiero-hackers/hammock/blob/main/CONTRIBUTING.md#ground-rules-for-changes) and [signing requirements](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md)
-3. **Set up and solve it** research the related part of the codebase and follow the formatting and test requirements in the [contributor guide](https://github.com/hiero-hackers/hammock/blob/main/CONTRIBUTING.md). AI assistance is welcome within the [AI policy](https://github.com/hiero-hackers/hammock/blob/main/AI_POLICY.md); purely AI generated PRs are not accepted.
+2. **Get oriented:** read [ground rules](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md#ground-rules-for-changes) and [signing requirements](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md)
+3. **Set up and solve it** research the related part of the codebase and follow the formatting and test requirements in the [contributor guide](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md). AI assistance is welcome within the [AI policy](https://github.com/hiero-hackers/sdk-automations/blob/main/AI_POLICY.md); purely AI generated PRs are not accepted.
 
 **Before opening your PR:**
 

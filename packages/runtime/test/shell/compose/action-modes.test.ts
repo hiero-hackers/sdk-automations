@@ -325,4 +325,21 @@ capabilities:
             expect.stringContaining("❌ **Merge conflicts**"),
         ]);
     });
+
+    it("asks GitHub about every pull request's merge in one query, before it reads any of them", async () => {
+        const sweeps = sweeping({
+            config: CHECKING,
+            capabilities: prDashboard,
+            from: START,
+            seeds: [34, 35, 36].map((number) => ({ number, pullRequest: true, author: "ada" })),
+        });
+
+        expect((await sweeps.sweepAt(START)).exitCode).toBe(0);
+
+        const paths = sweeps.calls.map(({ path }) => path);
+        expect(paths.filter((path) => path === "/graphql")).toHaveLength(1);
+        expect(paths.indexOf("/graphql")).toBe(
+            paths.findIndex((path) => path.includes("/pulls/")) - 1,
+        );
+    });
 });

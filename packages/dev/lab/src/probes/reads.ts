@@ -71,7 +71,7 @@ const LINKED_ISSUES_QUERY = `query LinkedIssues($owner: String!, $repo: String!,
  * The same connection, aliased. The batched query is this a hundred times over,
  * one `$n{i}` and one `p{i}:` per pull request; one alias is enough to check the shape.
  */
-const LINKED_ISSUES_BATCH_QUERY = `query LinkedIssuesBatch($owner: String!, $repo: String!, $n0: Int!) { repository(owner: $owner, name: $repo) { p0: pullRequest(number: $n0) { number closingIssuesReferences(first: 100, excludeUserLinked: true) { nodes { number repository { nameWithOwner } } pageInfo { hasNextPage endCursor } } } } }`;
+const LINKED_ISSUES_BATCH_QUERY = `query LinkedIssuesBatch($owner: String!, $repo: String!, $n0: Int!) { repository(owner: $owner, name: $repo) { p0: pullRequest(number: $n0) { number mergeable closingIssuesReferences(first: 100, excludeUserLinked: true) { nodes { number repository { nameWithOwner } } pageInfo { hasNextPage endCursor } } } } }`;
 
 /** The query `contributionCounts` sends; each variable is one search. */
 const CONTRIBUTION_COUNTS_QUERY = `query ContributionCounts($authored: String!, $merged: String!, $reviewed: String!) {
@@ -209,6 +209,7 @@ export const SHAPE_RECORDS: readonly ShapeRecord[] = [
             conditional: "none",
             fields: [
                 "data.repository.p0.number",
+                "data.repository.p0.mergeable",
                 `${LINKED_BATCH}.nodes[].number`,
                 `${LINKED_BATCH}.nodes[].repository.nameWithOwner`,
                 `${LINKED_BATCH}.pageInfo.hasNextPage`,

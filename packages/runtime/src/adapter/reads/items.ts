@@ -89,6 +89,12 @@ const PAGE_SIZE = 100;
  */
 const MAX_PAGES = 10;
 
+/**
+ * How many pages the open-item list may run to: 5,000 open items.
+ * It is the sweep's whole input, read once a run, so it gets more room than one item's own lists.
+ */
+const MAX_OPEN_ITEM_PAGES = 50;
+
 /** A read that answered, or the reason it established nothing. */
 export type Read<T> =
     { readonly ok: true; readonly value: T } | { readonly ok: false; readonly detail: string };
@@ -97,16 +103,17 @@ export const unreadable = (detail: string): Read<never> => ({ ok: false, detail 
 
 /**
  * Every entry of a paged list, or the reason there is no complete answer.
- * Walking past `MAX_PAGES` with a successor still advertised is unread, not shorter.
+ * Walking past `maxPages` with a successor still advertised is unread, not shorter.
  */
 async function allPages(
     reads: RepositoryReads,
     pageUrl: (page: number) => string,
     what: string,
+    maxPages: number = MAX_PAGES,
 ): Promise<Read<readonly unknown[]>> {
     const entries: unknown[] = [];
     let lastPage = 1;
-    for (let page = 1; page <= MAX_PAGES; page += 1) {
+    for (let page = 1; page <= maxPages; page += 1) {
         const at = `${what} page ${String(page)}`;
         const outcome: GitHubOutcome = await reads.http.request(
             { url: pageUrl(page), method: "GET" },
@@ -120,7 +127,7 @@ async function allPages(
         if (page === 1) lastPage = lastPageFromLink(link) ?? lastPage;
         if (page >= lastPage && !advertisesNextPage(link)) return { ok: true, value: entries };
     }
-    return unreadable(`${what}: the list is longer than ${String(MAX_PAGES)} pages`);
+    return unreadable(`${what}: the list is longer than ${String(maxPages)} pages`);
 }
 
 /** One JSON object from a single unpaged GET, or the reason there is none. */
@@ -235,7 +242,7 @@ const everyTime = (context: RepositoryReads): ItemWalk => ({
 });
 
 /**
- * Every open item, with the fields the list carries.
+ * Every open item once, with the fields the list carries.
  * A row this cannot read makes the WHOLE list unusable.
  */
 export async function readOpenItems(context: ReadContext): Promise<OpenItemsOutcome> {
@@ -244,10 +251,12 @@ export async function readOpenItems(context: ReadContext): Promise<OpenItemsOutc
         context,
         (page) => `${paged(url, page)}&state=open`,
         "the open-item list",
+        MAX_OPEN_ITEM_PAGES,
     );
     if (!read.ok) return read;
 
     const items: OpenItem[] = [];
+    const listed = new Set<number>();
     for (const entry of read.value) {
         const number = field(entry, "number");
         const state = field(entry, "state");
@@ -268,6 +277,10 @@ export async function readOpenItems(context: ReadContext): Promise<OpenItemsOutc
         ) {
             return { ok: false, detail: "the open-item list carried an unreadable item" };
         }
+        // An item opened while the list is paged moves the rest down a row, onto the next page too.
+
+        if (listed.has(number)) continue;
+        listed.add(number);
         items.push({
             item: {
                 kind: field(entry, "pull_request") === undefined ? "issue" : "pullRequest",

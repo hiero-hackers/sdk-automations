@@ -321,6 +321,52 @@ describe("the opening notices", () => {
     });
 });
 
+describe("a sweep that stopped short of its list", () => {
+    const swept = (over: Partial<NonNullable<RunOutcome["swept"]>>): RunOutcome["swept"] => ({
+        items: 900,
+        decided: 488,
+        unread: 0,
+        writes: 3,
+        heldBack: 0,
+        remaining: 412,
+        stoppedBy: "time",
+        resumeAfter: 1204,
+        reused: 0,
+        spent: { core: 1900, graphql: 3, mutations: 3 },
+        deferred: false,
+        ...over,
+    });
+    const rendered = (over: Partial<NonNullable<RunOutcome["swept"]>>): string =>
+        renderSummary(new Store(), RUN, outcomeOf({ kind: "sweep", swept: swept(over) }));
+
+    it("says the time budget stopped it, how much is left, and where the next run continues", () => {
+        expect(prose(rendered({}))).toEqual([
+            "The sweep stopped at its time budget (`sweep-minutes`) with 412 of 900 open items still to decide. " +
+                "A workflow that carries `sweep-cursor` continues after #1204 on its next scheduled run.",
+        ]);
+    });
+
+    it("names the request allowance when that is what stopped it", () => {
+        expect(rendered({ stoppedBy: "allowance" })).toContain(
+            "The sweep stopped at GitHub's request allowance with 412 of 900 open items still to decide.",
+        );
+    });
+
+    it("says the next run starts again where the sweep kept no place", () => {
+        expect(rendered({ resumeAfter: null })).toContain(
+            "A workflow that carries `sweep-cursor` starts again at the first open item on its next scheduled run.",
+        );
+    });
+
+    it("says nothing of a sweep that finished, or of a run that swept nothing", () => {
+        const finished = rendered({ remaining: 0, stoppedBy: null, resumeAfter: null });
+        const delivery = renderSummary(new Store(), RUN, outcomeOf());
+
+        expect(finished).not.toContain("The sweep stopped");
+        expect(delivery).not.toContain("The sweep stopped");
+    });
+});
+
 describe("the stop a run ended on", () => {
     /** Every stop is named as the log line that says it, with the record or the read it was. */
     it.each([

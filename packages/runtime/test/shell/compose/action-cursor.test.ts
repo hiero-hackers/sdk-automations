@@ -54,6 +54,26 @@ function carried(outcome: RunOutcome): number | null {
 
 const numbers = (outcome: RunOutcome): number[] => outcome.items.map(({ number }) => number);
 
+/** One scheduled run from the first item, where reading item 12 takes `minutes` of the run's clock. */
+async function sweepTaking(minutes: number): Promise<RunOutcome> {
+    scriptedGitHub({ now: () => START, config: () => configFor("inactivity") });
+    let now = START;
+    const scripted = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string | URL, init: RequestInit) => {
+        if (String(input).includes("/issues/12/")) {
+            now = new Date(START.getTime() + minutes * 60_000);
+        }
+        return await scripted(input, init);
+    });
+    return await runAction(runFor({ event: "schedule" }), {
+        payload: Buffer.from("{}"),
+        store: runStore(),
+        clock: () => now,
+        log: () => undefined,
+        resumeAfter: null,
+    });
+}
+
 describe("the sweep's cursor across runs", () => {
     it("lets the run after one that stopped short continue past where it stopped", async () => {
         const first = await sweepOnce(null, true);
@@ -67,6 +87,22 @@ describe("the sweep's cursor across runs", () => {
         expect(numbers(last)).toEqual([34]);
         const next = await sweepOnce(carried(last));
         expect(numbers(next)).toEqual([12, 34]);
+    });
+});
+
+describe("the sweep's time budget across runs", () => {
+    it("stops a run that has walked its fifteen minutes, and the next continues past it", async () => {
+        const first = await sweepTaking(15);
+        expect(numbers(first)).toEqual([12]);
+        expect(first.swept).toMatchObject({ remaining: 1, stoppedBy: "time" });
+        const next = await sweepOnce(carried(first));
+        expect(numbers(next)).toEqual([34]);
+    });
+
+    it("finishes the list in a run that stays inside them", async () => {
+        const run = await sweepTaking(14);
+        expect(numbers(run)).toEqual([12, 34]);
+        expect(run.swept).toMatchObject({ remaining: 0, stoppedBy: null });
     });
 });
 

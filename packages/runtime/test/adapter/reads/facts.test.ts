@@ -35,8 +35,10 @@ import {
     SWEEP_READS,
     type ClosedIssues,
     type FactsReader,
+    type FactsReaderOptions,
     type OpenItem,
 } from "../../../src/adapter/reads/facts.ts";
+import { VERDICT_GAP_MS } from "../../../src/adapter/reads/test-merge.ts";
 import {
     httpHarness,
     failure,
@@ -132,19 +134,23 @@ const CLOSES_12 = {
 };
 
 /** That answer in whichever shape the query asked for — aliased, or one pull request. */
-const linkAnswer: ResponseStep = (_url, init) =>
-    success(
-        JSON.stringify({
-            data: {
-                repository: String(init.body).includes('"LinkedIssuesBatch"')
-                    ? { p0: { number: 34, closingIssuesReferences: CLOSES_12 } }
-                    : {
-                          nameWithOwner: `${TEST_REPOSITORY.owner}/${TEST_REPOSITORY.repo}`,
-                          pullRequest: { number: 34, closingIssuesReferences: CLOSES_12 },
-                      },
-            },
-        }),
-    );
+const linkAnswerJudged =
+    (mergeable: string): ResponseStep =>
+    (_url, init) =>
+        success(
+            JSON.stringify({
+                data: {
+                    repository: String(init.body).includes('"LinkedIssuesBatch"')
+                        ? { p0: { number: 34, mergeable, closingIssuesReferences: CLOSES_12 } }
+                        : {
+                              nameWithOwner: `${TEST_REPOSITORY.owner}/${TEST_REPOSITORY.repo}`,
+                              pullRequest: { number: 34, closingIssuesReferences: CLOSES_12 },
+                          },
+                },
+            }),
+        );
+
+const linkAnswer = linkAnswerJudged("MERGEABLE");
 
 /** The whole happy repository: one issue, one pull request that closes it. */
 function wholeRepository(): Readonly<Record<string, ResponseStep>> {
@@ -215,6 +221,7 @@ function readerOver(
     routes: Readonly<Record<string, ResponseStep>>,
     config = configWith(),
     groups: NeededGroups = EVERY_GROUP,
+    merges: Pick<FactsReaderOptions, "mergesAsked" | "sleep"> = {},
 ): Harness {
     const http = httpHarness([routed(routes)], { outcomes: SWEEP_GRANTS });
     return {
@@ -224,6 +231,7 @@ function readerOver(
             config,
             clock: () => NOW,
             groups,
+            ...merges,
         }),
         urls: () => http.scripted.calls.map((call) => call.url),
         operations: () =>
@@ -356,9 +364,59 @@ describe("the open-item list", () => {
 
         await expect(reader.openItems()).resolves.toEqual({
             ok: false,
-            detail: "the open-item list: the list is longer than 10 pages",
+            detail: "the open-item list: the list is longer than 50 pages",
         });
-        expect(urls()).toHaveLength(10);
+        expect(urls()).toHaveLength(50);
+    });
+
+    it("reads a list of fifty pages whole: five thousand open items", async () => {
+        const row = (number: number) => ({ ...ISSUE_ROW, number, assignees: [] });
+        const pages = Object.fromEntries(
+            Array.from({ length: 50 }, (_, index) => [
+                // The trailing `&` keeps page 5 from answering for page 50.
+                `&page=${String(index + 1)}&`,
+                json(
+                    [row(index + 1)],
+                    index < 49 ? { link: '<https://api.github.com/x?after=c>; rel="next"' } : {},
+                ),
+            ]),
+        );
+        const { reader, urls } = readerOver(pages);
+
+        const items = await listed(reader);
+
+        expect(items.map(({ item }) => item.number)).toEqual(
+            Array.from({ length: 50 }, (_, index) => index + 1),
+        );
+        expect(urls()).toHaveLength(50);
+    });
+
+    it("lists once an item a shifting list carried onto the next page too", async () => {
+        const moved = { ...ISSUE_ROW, number: 98, assignees: [] };
+        const { reader } = readerOver({
+            "&page=1": json([ISSUE_ROW, moved], {
+                link: '<https://api.github.com/x?after=c1>; rel="next"',
+            }),
+            "&page=2": json([moved, { ...ISSUE_ROW, number: 99, assignees: [] }]),
+        });
+
+        const items = await listed(reader);
+
+        expect(items.map(({ item }) => item.number)).toEqual([12, 98, 99]);
+    });
+
+    it("is unusable when the second copy of an item cannot be read", async () => {
+        const { reader } = readerOver({
+            "&page=1": json([ISSUE_ROW], {
+                link: '<https://api.github.com/x?after=c1>; rel="next"',
+            }),
+            "&page=2": json([{ ...ISSUE_ROW, updated_at: "never" }]),
+        });
+
+        await expect(reader.openItems()).resolves.toEqual({
+            ok: false,
+            detail: "the open-item list carried an unreadable item",
+        });
     });
 
     it.each([
@@ -547,6 +605,21 @@ describe("the links group", () => {
         expect(urls().some((url) => url.includes("/issues/12/"))).toBe(false);
     });
 
+    it("lists a linked issue nobody is assigned to, and reads no page of it", async () => {
+        const { reader, urls } = readerOver({
+            ...wholeRepository(),
+            "/issues?": json([{ ...ISSUE_ROW, assignees: [] }, PULL_ROW]),
+        });
+        const items = await listed(reader);
+
+        const record = await pullFacts(reader, items[1]!, [items[0]!]);
+
+        expect(record.links).toEqual({
+            issues: [{ item: { kind: "issue", number: 12 }, assignees: [] }],
+        });
+        expect(urls().some((url) => url.includes("/issues/12/"))).toBe(false);
+    });
+
     it("goes unread when a linked issue's clocks cannot be read", async () => {
         const { reader } = readerOver({
             ...wholeRepository(),
@@ -638,6 +711,110 @@ describe("the links group", () => {
         await reader.issueFacts(items[0]!, []);
 
         expect(urls().filter((url) => url.includes("/issues/12/timeline"))).toHaveLength(1);
+    });
+});
+
+describe("the merges the batch has GitHub judge before the walk (D286)", () => {
+    /** Nothing enabled needs links: what a repository running the dashboard alone asks for. */
+    const NO_LINKS: NeededGroups = { issue: [], pullRequest: ["readiness"] };
+
+    /** A reader whose waits are recorded, over a batch that answers `mergeable`. */
+    function judging(mergeable: string, groups: NeededGroups, mergesAsked: boolean) {
+        const waits: number[] = [];
+        const harness = readerOver(
+            { ...wholeRepository(), "/graphql": linkAnswerJudged(mergeable) },
+            configWith(),
+            groups,
+            {
+                mergesAsked,
+                sleep: (milliseconds) => {
+                    waits.push(milliseconds);
+                    return Promise.resolve();
+                },
+            },
+        );
+        return { ...harness, waits };
+    }
+
+    it("sends the batch for the merges alone, keeps no link from it, and waits once", async () => {
+        const { reader, operations, waits } = judging("UNKNOWN", NO_LINKS, true);
+
+        const answered = await reader.linksFor([34]);
+
+        expect(operations()).toEqual(["LinkedIssuesBatch"]);
+        expect(answered.get(34)).toBe(UNREAD);
+        expect(waits).toEqual([VERDICT_GAP_MS]);
+    });
+
+    it("does not wait when GitHub had judged every merge", async () => {
+        const { reader, operations, waits } = judging("MERGEABLE", NO_LINKS, true);
+
+        await reader.linksFor([34]);
+
+        expect(operations()).toEqual(["LinkedIssuesBatch"]);
+        expect(waits).toEqual([]);
+    });
+
+    it("answers the links and waits, in the one POST, where both are wanted", async () => {
+        const { reader, operations, waits } = judging("UNKNOWN", EVERY_GROUP, true);
+
+        const answered = await reader.linksFor([34]);
+
+        expect(operations()).toEqual(["LinkedIssuesBatch"]);
+        expect(answered.get(34)).toEqual([{ kind: "issue", number: 12 }]);
+        expect(waits).toEqual([VERDICT_GAP_MS]);
+    });
+
+    it("does not wait for a merge no enabled capability asks about", async () => {
+        const { reader, waits } = judging("UNKNOWN", EVERY_GROUP, false);
+
+        const answered = await reader.linksFor([34]);
+
+        expect(answered.get(34)).toEqual([{ kind: "issue", number: 12 }]);
+        expect(waits).toEqual([]);
+    });
+
+    it("sends nothing when there is no pull request to ask about", async () => {
+        const { reader, urls, waits } = judging("UNKNOWN", NO_LINKS, true);
+
+        await reader.linksFor([]);
+
+        expect(urls()).toEqual([]);
+        expect(waits).toEqual([]);
+    });
+
+    it("does not wait on a batch GitHub refused", async () => {
+        const waits: number[] = [];
+        const { reader } = readerOver(
+            { ...wholeRepository(), "/graphql": refuses(502) },
+            configWith(),
+            NO_LINKS,
+            {
+                mergesAsked: true,
+                sleep: (milliseconds) => {
+                    waits.push(milliseconds);
+                    return Promise.resolve();
+                },
+            },
+        );
+
+        const answered = await reader.linksFor([34]);
+
+        expect(answered.get(34)).toBe(UNREAD);
+        expect(waits).toEqual([]);
+    });
+
+    it("goes on with the links when the wait itself breaks", async () => {
+        const { reader } = readerOver(
+            { ...wholeRepository(), "/graphql": linkAnswerJudged("UNKNOWN") },
+            configWith(),
+            EVERY_GROUP,
+            { mergesAsked: true, sleep: () => Promise.reject(new Error("no timer")) },
+        );
+
+        const answered = await reader.linksFor([34]);
+
+        expect(answered.get(34)).toEqual([{ kind: "issue", number: 12 }]);
     });
 });
 
@@ -954,6 +1131,20 @@ describe("what one cold item sends", () => {
         expect(walked(urls, listCalls)).toEqual([`${REPO}/issues/12/timeline`]);
     });
 
+    it("sends nothing for an issue nobody is assigned to", async () => {
+        const { reader, urls } = readerOver({
+            ...coldRepository(),
+            "/issues?": json([{ ...ISSUE_ROW, assignees: [] }, PULL_ROW]),
+        });
+        const items = await listed(reader);
+        const listCalls = urls().length;
+
+        const record = await reader.issueFacts(items[0]!, []);
+
+        expect(record.assignees).toEqual([]);
+        expect(walked(urls, listCalls)).toEqual([]);
+    });
+
     it("reads a pull request in five: timeline, comments, reviews, pull, commits", async () => {
         const { reader, urls } = readerOver(coldRepository());
         const items = await listed(reader);
@@ -1055,6 +1246,27 @@ describe("what one cold item sends", () => {
             `${REPO}/issues/34/timeline`,
             `${REPO}/pulls/34/reviews`,
             `${REPO}/pulls/34`,
+            `${REPO}/pulls/34/commits`,
+        ]);
+    });
+
+    it("reads a pull request nobody is assigned to in four, with no comments", async () => {
+        const { reader, urls } = readerOver({
+            ...coldRepository(),
+            "/issues?": json([ISSUE_ROW, { ...PULL_ROW, assignees: [] }]),
+        });
+        const items = await listed(reader);
+        const closes = await closesFor(reader, 34);
+        const listCalls = urls().length;
+
+        const record = await reader.pullRequestFacts(items[1]!, [], closes);
+
+        expect(record.assignees).toEqual([]);
+        expect(record.review).not.toBe(UNREAD);
+        expect(walked(urls, listCalls)).toEqual([
+            `${REPO}/pulls/34/reviews`,
+            `${REPO}/pulls/34`,
+            `${REPO}/issues/34/timeline`,
             `${REPO}/pulls/34/commits`,
         ]);
     });

@@ -244,6 +244,7 @@ export async function runAction(run: ActionRun, options: RunActionOptions): Prom
         writeCap: SWEEP_WRITE_CALLS,
         allowance,
         snapshotMaxAgeMs: SNAPSHOT_MAX_AGE_MS,
+        timeBudgetMs: run.sweepMinutes * 60_000,
         log,
     });
     const fired = wantsSweeping(config, capabilities)

@@ -7,7 +7,7 @@ labels: "intermediate"
 <!-- Everything outside "The task" is boilerplate — leave it, or trim what doesn't apply. -->
 
 > 🧑‍💻 **Intermediate Issue** — a complex task spanning multiple modules, with real design decisions to own.
-> **Time:** ~25 hours · **Prerequisites:** comfortable navigating this repo and good understanding of context (4+ [beginner issues](https://github.com/hiero-hackers/hammock/issues?q=is%3Aissue+state%3Aopen+no%3Aassignee+label%3Abeginner) is the usual route; demonstrated CI/CD proficiency substitutes for workflow-focused issues).
+> **Time:** ~25 hours · **Prerequisites:** comfortable navigating this repo and good understanding of context (4+ [beginner issues](https://github.com/hiero-hackers/sdk-automations/issues?q=is%3Aissue+state%3Aopen+no%3Aassignee+label%3Abeginner) is the usual route; demonstrated CI/CD proficiency substitutes for workflow-focused issues).
 > We expect more than "it works": maintainable code that fits the existing architecture.
 
 ## The task
@@ -35,13 +35,13 @@ labels: "intermediate"
 
 1. **Claim it:** comment `/assign` on the issue and wait to be assigned before opening a PR.
 2. **Propose your approach as a comment before coding.** A paragraph is enough; early feedback here routinely saves days of rework.
-3. **Check the house invariants** in the [contributor guide](https://github.com/hiero-hackers/hammock/blob/main/CONTRIBUTING.md#ground-rules-for-changes) — one fact, one place; every check gets a negative control; never weaken a mutation threshold — and the [signing requirements](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md). AI assistance is welcome within the [AI policy](https://github.com/hiero-hackers/hammock/blob/main/AI_POLICY.md); purely AI generated PRs are not accepted.
+3. **Check the house invariants** in the [contributor guide](https://github.com/hiero-hackers/sdk-automations/blob/main/CONTRIBUTING.md#ground-rules-for-changes) — one fact, one place; every check gets a negative control; never weaken a mutation threshold — and the [signing requirements](https://github.com/hiero-ledger/sdk-collaboration-hub/blob/main/guides/issue-progression/for-developers/signing.md). AI assistance is welcome within the [AI policy](https://github.com/hiero-hackers/sdk-automations/blob/main/AI_POLICY.md); purely AI generated PRs are not accepted.
 
 **Research is the job at this tier.** A design that fights the existing architecture costs more to
 review than it saves to write, so read before you decide:
 
-- [architecture](https://github.com/hiero-hackers/hammock/blob/main/design/architecture.md) — the system as diagrams, each naming the code that falsifies it
-- [decision register](https://github.com/hiero-hackers/hammock/blob/main/design/decisions.md) — why things are the way they are, and what would reopen them
+- [architecture](https://github.com/hiero-hackers/sdk-automations/blob/main/design/architecture.md) — the system as diagrams, each naming the code that falsifies it
+- [decision register](https://github.com/hiero-hackers/sdk-automations/blob/main/design/decisions.md) — why things are the way they are, and what would reopen them
 - the README of every package you plan to touch — each states its own boundary
 
 **Before opening your PR:**

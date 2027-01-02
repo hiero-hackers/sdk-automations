@@ -46,7 +46,7 @@ grants.
 ## Reporting a vulnerability
 
 **Report privately at
-<https://github.com/hiero-hackers/hammock/security/advisories/new>** —
+<https://github.com/hiero-hackers/sdk-automations/security/advisories/new>** —
 GitHub's private vulnerability reporting. Please do not open a public issue for
 a suspected vulnerability.
 

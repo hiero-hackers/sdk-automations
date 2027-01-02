@@ -25,6 +25,8 @@ export const ACTION_REFUSAL = {
     apiUrl: "GITHUB_API_URL must be an https origin with no path (http only on loopback); the runner sets it.",
     identity:
         "bot-login must end in [bot] and app-id must be a whole number: the identity the token writes as, so a run recognises its own comments.",
+    sweepMinutes:
+        "sweep-minutes must be a whole number of minutes, 1 to 350: how long a sweep may run before it stops and keeps its place.",
 } as const;
 
 /** What one run is, read from the runner's environment and the action's inputs. */
@@ -46,6 +48,8 @@ export interface ActionRun {
     readonly workflow: string | null;
     /** The file the workflow's cache carries the sweep's cursor in; `null` starts every sweep over (D248). */
     readonly sweepCursor: string | null;
+    /** How long a sweep may walk before it stops and keeps its place; under the job's own timeout. */
+    readonly sweepMinutes: number;
 }
 
 export type ParsedRun =
@@ -108,6 +112,19 @@ function apiOriginOf(spelled: string): string | null {
     return bare ? url.origin : null;
 }
 
+/** What `sweep-minutes` is when the workflow sets none: the documented job stops at twenty. */
+export const SWEEP_MINUTES = 15;
+
+/** The longest a sweep may be told to run: under the six hours GitHub gives any job. */
+const MAX_SWEEP_MINUTES = 350;
+
+/** The minutes a `sweep-minutes` input names, or `null` for anything but a whole number in range. */
+function sweepMinutesOf(spelled: string | undefined): number | null {
+    if (spelled === undefined || spelled === "") return SWEEP_MINUTES;
+    const minutes = /^\d+$/.test(spelled) ? Number(spelled) : 0;
+    return minutes >= 1 && minutes <= MAX_SWEEP_MINUTES ? minutes : null;
+}
+
 /** Pure: every refusal the environment earns, or the run it describes. */
 export function parseActionEnvironment(env: Environment): ParsedRun {
     const errors: string[] = [];
@@ -129,7 +146,11 @@ export function parseActionEnvironment(env: Environment): ParsedRun {
     const apiOrigin = apiUrl === undefined ? null : apiOriginOf(apiUrl);
     if (apiUrl !== undefined && apiOrigin === null) errors.push(ACTION_REFUSAL.apiUrl);
     const sweepCursor = env["INPUT_SWEEP-CURSOR"] ?? "";
-    if (errors.length > 0 || repository === null) return { ok: false, errors };
+    const sweepMinutes = sweepMinutesOf(env["INPUT_SWEEP-MINUTES"]);
+    if (sweepMinutes === null) errors.push(ACTION_REFUSAL.sweepMinutes);
+    if (errors.length > 0 || repository === null || sweepMinutes === null) {
+        return { ok: false, errors };
+    }
     const server = env["GITHUB_SERVER_URL"];
     return {
         ok: true,
@@ -148,6 +169,7 @@ export function parseActionEnvironment(env: Environment): ParsedRun {
                     : `${server}/${repository.owner}/${repository.repo}/actions/runs/${runId}`,
             workflow: workflowFileOf(env["GITHUB_WORKFLOW_REF"]),
             sweepCursor: sweepCursor === "" ? null : sweepCursor,
+            sweepMinutes,
         },
     };
 }
