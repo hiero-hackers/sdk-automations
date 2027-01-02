@@ -173,6 +173,7 @@ export const RESOLVER_NAMES = [
     "changesRequested",
     "reviewActivity",
     "contributionCounts",
+    "noticesOn",
 ] as const;
 
 export type ResolverName = (typeof RESOLVER_NAMES)[number];
@@ -295,6 +296,11 @@ export interface ResolverCatalogue extends Record<ResolverName, unknown> {
     readonly contributionCounts: {
         readonly input: { readonly login: string };
         readonly output: ContributionCounts;
+    };
+    /** One capability's notices on an item, each with the login its marker proves it addresses. */
+    readonly noticesOn: {
+        readonly input: { readonly item: ItemRef; readonly capability: string };
+        readonly output: readonly { readonly login: string; readonly body: string }[];
     };
 }
 type _ResolverCatalogueNamesAreExact = AssertNever<Exclude<keyof ResolverCatalogue, ResolverName>>;

@@ -23,7 +23,7 @@ import {
 } from "../client/contract.ts";
 import type { Allowance } from "../client/allowance.ts";
 import { labelNamesOf, loginsOf } from "./items.ts";
-import { createResolverSource } from "./resolvers.ts";
+import { createResolverSource, type ResolverSourceOptions } from "./resolvers.ts";
 import type { TokenSource } from "../client/token.ts";
 import { field, jsonArrayOf } from "../client/untrusted.ts";
 
@@ -477,6 +477,8 @@ export interface LiveExternalsOptions {
     /** Both passed straight to `OrderingEvidenceOptions`. */
     readonly ownWrites: (item: ItemRef) => readonly LandedWrite[];
     readonly onUnknownOrdering?: (detail: string) => void;
+    /** Passed straight to the resolver source. */
+    readonly comments?: ResolverSourceOptions["comments"];
 }
 
 /** Call once per delivery: the ordering memo inside must not outlive it. */
@@ -490,6 +492,7 @@ export async function liveExternalsForDelivery(
         allowance,
         ownWrites,
         onUnknownOrdering,
+        comments,
     }: LiveExternalsOptions,
     payload: unknown,
 ): Promise<LiveExternalsOutcome> {
@@ -518,6 +521,7 @@ export async function liveExternalsForDelivery(
                 config,
                 knownCapabilities,
                 ...charged,
+                ...(comments === undefined ? {} : { comments }),
             }),
         },
     };

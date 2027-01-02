@@ -133,6 +133,7 @@ export function liveGitHub({
                     config,
                     knownCapabilities,
                     ...charged,
+                    comments: reader.comments,
                     ownWrites,
                     onUnknownOrdering: (detail) => {
                         log({ event: "orderingUnknown", deliveryId, detail });
