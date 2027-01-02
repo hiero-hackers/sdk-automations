@@ -1,24 +1,38 @@
 # reviews — when a pull request has waited on its reviewers, say so
 
 Archived (D282): `prDashboard`'s `remindReviewers` is the reminder (D278), and the review decision
-is its phase 6. Teams, priority and type clocks and the community stage wait on lab protocol 6.11.
-Reopen as phases of `prDashboard`, once 6.11 has run.
+is its phase 6. Priority and type clocks and the community stage wait on lab protocol 6.11.
+Reopen as phases of `prDashboard` once their prerequisites are met. For reminders,
+[protocol 6.11, question 4](../../../dev/lab/protocols/6.11-review-facts-fields-labels-mentions.md#question-4-action-mentions)
+records initial and repeat PR results with `GITHUB_TOKEN`. Test individual logins and lists
+separately. Organization teams are optional and require their own evidence. A reminder uses a
+conversation comment. It does not request a review or change the requested reviewers.
+
+In a personal repository, the Action used the default `GITHUB_TOKEN` to post one or two
+individual mentions in a single comment. All addressed users reported GitHub inbox alerts
+on both issues and PRs. Nobody reported alerts for the plain control comments.
+PR comments returned 403 with `issues: write` alone and succeeded after adding `pull-requests: write`.
+
+In both trials, recipients marked the PR read and saw it become unread again after a new
+comment repeated the mentions. Existing subscriptions could explain the repeat alerts.
+Use a new conversation comment for each reminder. Edits were not tested.
+Delivery to organization teams remains untested.
 
 ## What the output looks like
 
 The reminder:
 
-> @security-team @reviewers-team — 👀 This pull request has waited 3 days for a review. It closes
+> @example-security @example-reviewer — 👀 This pull request has waited 3 days for a review. It closes
 > #1632 (Urgent · Bug).
 
-The reminder again, `remindEvery` later, as a NEW comment — a rewrite notifies nobody:
+The reminder again, `remindEvery` later, as a new comment to test repeat delivery:
 
-> @security-team @reviewers-team — 👀 This pull request has waited 24 days for a review. It closes
+> @example-security @example-reviewer — 👀 This pull request has waited 24 days for a review. It closes
 > #1632 (Urgent · Bug).
 
 On a branch whose rule still wants review after one approval, for issues carrying no priority:
 
-> @reviewers-team — 👀 This pull request has waited 7 days for a review. 1 approval so far; the
+> @example-reviewer — 👀 This pull request has waited 7 days for a review. 1 approval so far; the
 > branch rule still requires review. It closes #1640 (no priority · Feature).
 
 The community invitation, once, posted with the reminder after `afterReminders` unanswered ones, as
@@ -30,7 +44,7 @@ cannot exist in the organization — so the label is the outreach and the commen
 
 Every reminder after the invitation ends with the same welcome:
 
-> @reviewers-team — 👀 This pull request has waited 28 days for a review. It closes #1640 (no
+> @example-reviewer — 👀 This pull request has waited 28 days for a review. It closes #1640 (no
 > priority · Feature). Community reviews are welcome here.
 
 Each comment prints its own THRESHOLD rather than a running total. A change of addressee or of an
@@ -38,19 +52,19 @@ issue's priority rewrites the comment it belongs to in place; neither is part of
 
 ## What the config looks like
 
-The smallest policy — one team, the default clock:
+The smallest policy — one user, the default clock:
 
 ```yaml
 capabilities:
   reviews:
     enabled: true
-    notify: reviewersTeam # required — who the reminder addresses; remindAfter defaults to 7d
+    notify: reviewer # required — who the reminder addresses; remindAfter defaults to 7d
 
 principals:
-  reviewersTeam: "hiero-ledger/hiero-sdk-python-reviewers"
+  reviewer: "example-reviewer"
 ```
 
-The full policy — the defaults first, then the clocks and teams that follow GitHub's own priority
+The full policy — the defaults first, then the clocks and recipients that follow GitHub's own priority
 and type:
 
 ```yaml
@@ -59,7 +73,7 @@ capabilities:
     enabled: true
     remindAfter: 7d # default 7d — waited this long for a review, counted from entering review
     remindEvery: 21d # default 21d — remind again this long after each reminder, until a review lands
-    notify: [reviewersTeam, sdkLeads] # one principal or a list; every name must be declared below
+    notify: [reviewer, sdkLeads] # one principal or a list; every name must be declared below
     onlyWhen: [needsReview] # meanings a pull request must carry to be considered; empty = every pull request in review
     communityReview: # default off — absent, or enabled: false, and only owners, members and collaborators count
       enabled: true
@@ -68,7 +82,7 @@ capabilities:
       Urgent:
         remindAfter: 1d
         remindEvery: 3d
-        notify: [securityTeam, maintainerTeam] # this entry's addressees, replacing the root list
+        notify: [securityContact, reviewer] # this entry's addressees, replacing the root list
         byType: # the pair — an urgent bug, as distinct from an urgent anything
           Bug:
             remindAfter: 1h # hours are clocks too; the sweep's cadence (default hourly) is how soon an hour is seen
@@ -85,10 +99,9 @@ mappings:
     communityReviewWelcome: "community review welcome" # required when communityReview is enabled; created in the repository if missing
 
 principals:
-  reviewersTeam: "hiero-ledger/hiero-sdk-python-reviewers"
+  reviewer: "example-reviewer"
   sdkLeads: "hiero-ledger/hiero-sdk-leads"
-  securityTeam: "hiero-ledger/hiero-security"
-  maintainerTeam: "hiero-ledger/hiero-sdk-python-maintainers"
+  securityContact: "example-security"
 ```
 
 Priority and type are GitHub's native issue fields, never labels, read from the issues the pull
@@ -97,7 +110,7 @@ none runs on the root clocks. An organization spells its own options (Urgent, Hi
 Bug, Feature, Task are the defaults, and both are editable), so the keys of `byPriority` and
 `byType` are those spellings and there is nothing to map. The price is that a misspelt key never
 matches and is never refused — no offline check can know an organization's options — so keys match
-case-insensitively and trimmed, `configReport` prints every key the App read, and the reminder
+case-insensitively and trimmed, `configReport` prints every key the Action read, and the reminder
 restates the values it saw.
 
 Which entry governs: for each closing issue, the most specific entry it matches — a priority entry's
@@ -206,12 +219,12 @@ this pull request.", "Marked this pull request as welcoming community review." a
 | `resolvers` | none — reviewers' bot flags are on each review as the sweep reads it, and a bot-authored pull request is reminded about like any other: it waits the same |
 | `intents` | `postManagedComment` (`notice`; topics the window instant and `community`; `mention` one principal or several) · `addMarkerLabel` and `removeMarkerLabel` (`communityReviewWelcome`) |
 | `requiredMappings` | `communityReviewWelcome` when `communityReview` is enabled — the stage cannot label with no spelling to write. `needsRevision` is a guard over what the repository happens to have mapped; `onlyWhen` naming an unmapped meaning is the meaning list's own refusal |
-| Permissions | repository: `pull_requests:read`, `issues:read` (the closing issues' fields) and `issues:write` (the comments and the label) · organization: none |
+| Permissions | repository: `pull_requests:write` (PR comments), `issues:read` (the closing issues' fields) and `issues:write` (the label) · organization: none |
 | Platform needs | durableState: none — one comment per topic per item is the platform's own identity · crossItemCoordination: false · externalDelivery: false |
 
 | Phase | Ships | Needs first |
 |---|---|---|
-| 1 | everything above | **Four fields on the `review` group**, a fact-shape change from reads the sweep already makes: `awaitingReviewSince`, folded from `ready_for_review` and `review_requested` on the timeline call that fills `reapableSince` (`packages/runtime/src/adapter/reads/items.ts`, `readReapableSince`) and from the commits call that fills `lastCommitAt` — the oldest commit newer than a standing change request; `lastReviewAt` and `approvals`, from the reviews call that fills `changesRequested`; `decision`, from the GraphQL query that reads the closing issues — the first three under their existing rows in `packages/dev/lab/endpoint-permission-matrix.md`. **The outstanding rule reads the review request too**: `changesOutstanding` is the platform's one rule (D241) and `inactivity` and prDashboard read it, so it widens with these facts or a re-requested pull request with no new commit sits on both clocks. **Two fields on `LinkedIssue`**, `priority` and `type`: the same `closingIssuesReferences` query asks `reviewDecision`, `issueType { name }` and the Priority value, and the changed query is a lab probe before a matrix row — which grant answers `issueFieldValues`, and whether a field edit delivers a webhook. **A list of teams on one comment**: `mention` widens to a string or a list, joined in `addressManagedComment`, and the toolkit gains a `principals()` reader — one constructor, its rule stated in `packages/capabilities/authoring.md` §2. **A marker meaning**: `communityReviewWelcome` in `MEANING_FACTS` with a new flow, `marker`, which the projection carries beside the position instead of refusing as a second one and `meaningsOf` reports; `addMarkerLabel` and `removeMarkerLabel` over the add and remove endpoints the matrix already confirms; and one probe — whether adding a label the repository lacks creates it, which the documentation does not say. If not, `POST /repos/{o}/{r}/labels` needs its own matrix row and a create before the first add |
+| 1 | everything above | **Four fields on the `review` group**, a fact-shape change from reads the sweep already makes: `awaitingReviewSince`, folded from `ready_for_review` and `review_requested` on the timeline call that fills `reapableSince` (`packages/runtime/src/adapter/reads/items.ts`, `readReapableSince`) and from the commits call that fills `lastCommitAt` — the oldest commit newer than a standing change request; `lastReviewAt` and `approvals`, from the reviews call that fills `changesRequested`; `decision`, from the GraphQL query that reads the closing issues — the first three under their existing rows in `packages/dev/lab/endpoint-permission-matrix.md`. **The outstanding rule reads the review request too**: `changesOutstanding` is the platform's one rule (D241) and `inactivity` and prDashboard read it, so it widens with these facts or a re-requested pull request with no new commit sits on both clocks. **Two fields on `LinkedIssue`**, `priority` and `type`: the same `closingIssuesReferences` query asks `reviewDecision`, `issueType { name }` and the Priority value, and the changed query is a lab probe before a matrix row — which grant answers `issueFieldValues`, and whether a field edit delivers a webhook. **A list of recipients on one comment**: `mention` widens to a string or a list, joined in `addressManagedComment`, and the toolkit gains a `principals()` reader — one constructor, its rule stated in `packages/capabilities/authoring.md` §2. **A marker meaning**: `communityReviewWelcome` in `MEANING_FACTS` with a new flow, `marker`, which the projection carries beside the position instead of refusing as a second one and `meaningsOf` reports; `addMarkerLabel` and `removeMarkerLabel` over the add and remove endpoints the matrix already confirms; and one probe — whether adding a label the repository lacks creates it, which the documentation does not say. If not, `POST /repos/{o}/{r}/labels` needs its own matrix row and a create before the first add |
 
 Not planned: addressing the reviewers GitHub requested, reading a rule's required count, business-day
 clocks, and a weekly digest — each a read the platform does not have, and none needed for the job.
@@ -259,14 +272,14 @@ clocks, and a weekly digest — each a read the platform does not have, and none
 | The label goes on beside `needsReview` | no conflict — a marker is not a position |
 | The clock restarts on a protected branch and the reminders run unanswered again | the label goes back on; no second invitation |
 | A human removes the label while the invitation stands | it stays off — the human change survives |
-| The repository has no label spelled as mapped | it is created on first use, or the probe says the App must create it first |
+| The repository has no label spelled as mapped | it is created on first use, or the probe says the Action must create it first |
 | `communityReview` enabled with no `communityReviewWelcome` mapping | rejected with the file |
 | Closes an Urgent Bug, `Urgent.byType.Bug: 1h`, ready 1 hour, sweep fires | the reminder — the pair entry governs, and the `Urgent` entry's cadence and teams with it |
 | Closes an Urgent Feature, `Urgent: 1d`, `Bug: 3d` | the `Urgent` entry — no pair entry matches, and priority beats a top-level type |
 | Closes an Urgent issue and a Low issue | the `Urgent` entry — the shortest clock across every closing issue |
 | Closes a Medium Bug, `Medium` unset, `Bug: 3d`, waited 3 days | the reminder on the type entry |
-| The `Urgent` entry sets no `notify` | the root teams |
-| Closes no issue, or issues with neither field set, or issues in another repository | the root clocks and teams; "no priority" printed |
+| The `Urgent` entry sets no `notify` | the root recipients |
+| Closes no issue, or issues with neither field set, or issues in another repository | the root clocks and recipients; "no priority" printed |
 | `byPriority` key spelled unlike any option the organization has | never matches, never refused — `configReport` names the key |
 | Key `urgent` against the option `Urgent` | matches — case and surrounding space are not spelling |
 | A closing issue's priority changes after the reminder | the same comment, rewritten with the new value; the clock it governs may shorten |

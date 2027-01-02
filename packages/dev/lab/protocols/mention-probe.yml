@@ -1,0 +1,48 @@
+name: Mention probe 6.11
+on:
+  workflow_dispatch:
+    inputs:
+      thread:
+        description: Open issue or PR number in this sandbox
+        type: string
+        required: true
+      recipients:
+        description: Leave blank for control, or enter one or two consenting logins separated by a space, or org/team
+        type: string
+        required: false
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post one conversation comment
+        env:
+          TOKEN: ${{ github.token }}
+          THREAD: ${{ inputs.thread }}
+          RECIPIENTS: ${{ inputs.recipients }}
+        run: |
+          node --input-type=module <<'NODE'
+          const { THREAD, RECIPIENTS, TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL } = process.env;
+          if (!/^[1-9][0-9]*$/.test(THREAD)) throw Error("Invalid thread number");
+          const names = RECIPIENTS.trim().split(/\s+/).filter(Boolean);
+          const login = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+          const team = /^[a-z0-9-]+\/[a-z0-9_-]+$/i;
+          if (names.length > 2 || new Set(names.map(n => n.toLowerCase())).size !== names.length ||
+              !(names.every(n => login.test(n)) || (names.length === 1 && team.test(names[0])))) {
+            throw Error("Expected distinct logins, one org/team or a blank control");
+          }
+          const prefix = names.map(n => '@' + n + ' ').join('');
+          const response = await fetch(GITHUB_API_URL + '/repos/' + GITHUB_REPOSITORY + '/issues/' + THREAD + '/comments', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ body: prefix + 'probe 6.11' })
+          });
+          console.log('HTTP', response.status);
+          if (response.status !== 201) throw Error("Comment creation failed");
+          const comment = await response.json();
+          console.log(comment.created_at, comment.user.login, comment.html_url);
+          NODE
