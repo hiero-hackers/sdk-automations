@@ -21,7 +21,7 @@ const CONFIG_READ = "config";
 
 const LISTS = [
     ["packages/runtime/src/adapter/reads/items.ts", "CONFIRMED_SWEEP_READS"],
-    ["packages/runtime/src/adapter/reads/resolvers.ts", "CONFIRMED_RESOLVER_READS"],
+    ["packages/runtime/src/adapter/reads/resolvers/index.ts", "CONFIRMED_RESOLVER_READS"],
 ] as const;
 
 interface ProbeResult {

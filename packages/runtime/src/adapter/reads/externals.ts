@@ -23,7 +23,7 @@ import {
 } from "../client/contract.ts";
 import type { Allowance } from "../client/allowance.ts";
 import { labelNamesOf, loginsOf } from "./items.ts";
-import { createResolverSource } from "./resolvers.ts";
+import { createResolverSource } from "./resolvers/index.ts";
 import type { TokenSource } from "../client/token.ts";
 import { field, jsonArrayOf } from "../client/untrusted.ts";
 
@@ -165,7 +165,6 @@ function humanChangeAt(entry: unknown, landed: readonly LandedWrite[]): Date | n
     const at = new Date(createdAt);
     if (!Number.isFinite(at.getTime())) return "unparsable";
     // GitHub names the ASSIGNEE as the actor of a release the App made (D159).
-
     if (kind === "unassigned" && releasedByApp(changeTarget(entry, kind), at, landed)) {
         return null;
     }
@@ -286,7 +285,6 @@ function parsePage(outcome: GitHubOutcome): PageOutcome {
     const link = outcome.headers.link;
     const lastPage = lastPageFromLink(link);
     // This reader walks newest-first from the last page, so it cannot start without one.
-
     if (lastPage === null && link?.includes('rel="next"')) {
         return { unreadable: "GitHub advertised a next page without naming the last" };
     }
@@ -344,13 +342,11 @@ async function readOrdering(
             return unknown(`page ${String(page)}: ${outcome.unreadable}`);
         }
         // Keep the visited block together: the cause can be excluded only once.
-
         recent.push(...outcome.events);
         const newest = newestOf(recent);
         if (newest !== null) return newest;
     }
     // Nothing in the newest block; only complete coverage may answer null.
-
     return lastPage <= 1 + descending.length
         ? newestOf([...recent, ...first.events])
         : unknown(`the timeline is longer than ${String(TIMELINE_READ_CAP)} reads may cover`);

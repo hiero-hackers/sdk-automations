@@ -235,7 +235,6 @@ export function createGate(options: GateOptions): Gate {
         };
         // The same two gates the decision used (architecture.md §5): the record is re-read
         // here, so a re-warned repository changes the answer.
-
         const verdict =
             intent.grace === null
                 ? evaluateWrite(request, pass.config, context)

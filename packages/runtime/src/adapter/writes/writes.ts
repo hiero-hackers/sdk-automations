@@ -45,7 +45,6 @@ function resultOfFailure(
         case "notSent":
             // The hourly ceiling refused this creation locally, so nothing was sent
             // and the comment is owed, not lost (D192).
-
             if (failure.reason === "contentCreationCeiling") {
                 return retryLater("this hour's content-creation ceiling is reached");
             }
@@ -123,7 +122,6 @@ export function createWriteVerbs({ http, repository }: WriteVerbsOptions): Write
         if (outcome.ok) return { outcome: "applied" };
         // A failure carries no body when no response arrived, and an absent body
         // cannot name a label — the empty string reads the same way.
-
         return resultOfFailure(request, outcome.failure, notFound, outcome.body ?? "");
     };
 

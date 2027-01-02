@@ -18,7 +18,15 @@ import {
     sandboxOwner,
     type Call,
 } from "../github.ts";
-import { appOf, credentialsOf, expiryNotice, reachNotice, standingOf, tokenOf } from "./auth.ts";
+import {
+    appOf,
+    credentialsOf,
+    expiryNotice,
+    reachNotice,
+    standingOf,
+    tokenOf,
+    type Credentials,
+} from "./auth.ts";
 import { keepAwake } from "./awake.ts";
 import { parseArgs, planOf, type Options } from "./cli.ts";
 import { createPerson } from "./person.ts";
@@ -34,6 +42,8 @@ import {
     REF_VARIABLE,
     withMode,
     WORKFLOW_PATH,
+    type Sandbox,
+    type SandboxFacts,
 } from "./sandbox.ts";
 import { execute, exitCodeOf, skippedOutcomes, verdictTable } from "./session.ts";
 import { createEngineGuard, createWatch } from "./watch.ts";
@@ -77,6 +87,74 @@ function rateReader(call: Call): RateReader {
     };
 }
 
+/** Where a run points, and the credentials it starts with. */
+interface Target {
+    readonly slug: string;
+    readonly owner: string;
+    readonly repo: string;
+    readonly credentials: Credentials;
+    /** The engine commit this run sets, or `null` to keep the sandbox's own. */
+    readonly engine: string | null;
+}
+
+/** The run's target from its flags and environment, or the line that says what to set. */
+function targetOf(
+    options: Options,
+): { readonly ok: true; readonly target: Target } | { readonly ok: false; readonly error: string } {
+    const slug = options.sandbox ?? process.env["SANDBOX_REPO"]?.trim() ?? "";
+    const [owner, repo, extra] = slug.split("/");
+    const credentials = credentialsOf(process.env);
+    const missing = [
+        ...(owner && repo && extra === undefined ? [] : ["SANDBOX_REPO or --sandbox (owner/repo)"]),
+        ...(Array.isArray(credentials) ? credentials : []),
+    ];
+    if (missing.length > 0 || Array.isArray(credentials) || !owner || !repo) {
+        return { ok: false, error: `set ${missing.join(", ")}; see packages/dev/lab/README.md` };
+    }
+    const engine = options.engine ?? process.env["ENGINE_COMMIT"]?.trim() ?? null;
+    if (engine !== null && !FULL_SHA.test(engine)) {
+        return { ok: false, error: "ENGINE_COMMIT takes the full sha" };
+    }
+    return { ok: true, target: { slug, owner, repo, credentials, engine } };
+}
+
+/** Who the run acts as, said aloud: the person's token, or the App where GitHub refused the token. */
+async function actorOf(
+    credentials: Credentials,
+): Promise<{ readonly acting: Credentials; readonly refused: boolean }> {
+    const standing = credentials.kind === "token" ? await standingOf(credentials.token) : null;
+    const refused = standing?.refused === true;
+    const acting = refused ? appOf(process.env) : credentials;
+    if (acting === null) throw new Halt(`${REFUSED_TOKEN} and no App is set to run as`);
+    const expiry =
+        standing?.refused === false ? expiryNotice(standing.expiresAt, new Date()) : null;
+    if (expiry !== null) console.log(expiry.soon ? annotated("warning", expiry.text) : expiry.text);
+    // A person's own shell holds their own token; a workflow's secret is every writer's to run.
+    const reach = standing?.refused === false && IN_ACTIONS ? reachNotice(standing.scopes) : null;
+    if (reach !== null) console.log(annotated("warning", reach));
+    if (refused) console.log(`${REFUSED_TOKEN}: running as the App`);
+    return { acting, refused };
+}
+
+/** The backstop: `ARM_WRITES` false and an active config lowered to dry-run, nothing run. */
+async function disarm(sandbox: Sandbox, facts: SandboxFacts, slug: string): Promise<void> {
+    await sandbox.setVariable(ARM_VARIABLE, "false");
+    const config = facts.configMode === "active" ? await sandbox.fileAt(CONFIG_PATH) : null;
+    if (config !== null)
+        await sandbox.switchConfig(withMode(config.text, "dry-run"), "lab: disarm");
+    console.log(
+        `disarmed ${slug}: ${ARM_VARIABLE} false (was ${facts.armWrites ?? "unset"}), config ${config === null ? (facts.configMode ?? "absent") : "active -> dry-run"}`,
+    );
+}
+
+/** The rate-limit reader: a token set for it, else the App's own; a person's token reads none. */
+function rateFor(call: Call, token: string, human: boolean): RateReader | null {
+    const rateToken = process.env["RATE_LIMIT_TOKEN"]?.trim() || (human ? null : token);
+    return rateToken === null
+        ? null
+        : rateReader(rateToken === token ? call : createGitHub(rateToken));
+}
+
 async function main(argv: readonly string[]): Promise<number> {
     const parsed = parseArgs(
         argv,
@@ -96,34 +174,14 @@ async function main(argv: readonly string[]): Promise<number> {
         return 0;
     }
 
-    const slug = options.sandbox ?? process.env["SANDBOX_REPO"]?.trim() ?? "";
-    const [owner, repo, extra] = slug.split("/");
-    const credentials = credentialsOf(process.env);
-    const missing = [
-        ...(owner && repo && extra === undefined ? [] : ["SANDBOX_REPO or --sandbox (owner/repo)"]),
-        ...(Array.isArray(credentials) ? credentials : []),
-    ];
-    if (missing.length > 0 || Array.isArray(credentials) || !owner || !repo) {
-        console.error(`set ${missing.join(", ")}; see packages/dev/lab/README.md`);
+    const aimed = targetOf(options);
+    if (!aimed.ok) {
+        console.error(aimed.error);
         return 2;
     }
-    const engine = options.engine ?? process.env["ENGINE_COMMIT"]?.trim() ?? null;
-    if (engine !== null && !FULL_SHA.test(engine)) {
-        console.error("ENGINE_COMMIT takes the full sha");
-        return 2;
-    }
+    const { slug, owner, repo, credentials, engine } = aimed.target;
 
-    const standing = credentials.kind === "token" ? await standingOf(credentials.token) : null;
-    const refused = standing?.refused === true;
-    const acting = refused ? appOf(process.env) : credentials;
-    if (acting === null) throw new Halt(`${REFUSED_TOKEN} and no App is set to run as`);
-    const expiry =
-        standing?.refused === false ? expiryNotice(standing.expiresAt, new Date()) : null;
-    if (expiry !== null) console.log(expiry.soon ? annotated("warning", expiry.text) : expiry.text);
-    // A person's own shell holds their own token; a workflow's secret is every writer's to run.
-    const reach = standing?.refused === false && IN_ACTIONS ? reachNotice(standing.scopes) : null;
-    if (reach !== null) console.log(annotated("warning", reach));
-    if (refused) console.log(`${REFUSED_TOKEN}: running as the App`);
+    const { acting, refused } = await actorOf(credentials);
 
     const token = await tokenOf(acting);
     const call = createGitHub(token);
@@ -135,13 +193,7 @@ async function main(argv: readonly string[]): Promise<number> {
     if (!facts.workflowPresent)
         throw new Halt(`${WORKFLOW_PATH} is absent from ${facts.defaultBranch}`);
     if (options.disarm) {
-        await sandbox.setVariable(ARM_VARIABLE, "false");
-        const config = facts.configMode === "active" ? await sandbox.fileAt(CONFIG_PATH) : null;
-        if (config !== null)
-            await sandbox.switchConfig(withMode(config.text, "dry-run"), "lab: disarm");
-        console.log(
-            `disarmed ${slug}: ${ARM_VARIABLE} false (was ${facts.armWrites ?? "unset"}), config ${config === null ? (facts.configMode ?? "absent") : "active -> dry-run"}`,
-        );
+        await disarm(sandbox, facts, slug);
         if (refused) console.error(annotated("error", REFUSAL));
         return 0;
     }
@@ -156,11 +208,7 @@ async function main(argv: readonly string[]): Promise<number> {
         (facts.engineRef !== null && FULL_SHA.test(facts.engineRef) ? facts.engineRef : null);
     const guard = createEngineGuard(expected);
     const stamp = stampOf(new Date());
-    const rateToken = process.env["RATE_LIMIT_TOKEN"]?.trim() || (human ? null : token);
-    const rate =
-        rateToken === null
-            ? null
-            : rateReader(rateToken === token ? call : createGitHub(rateToken));
+    const rate = rateFor(call, token, human);
     const reader = createRunReader({ call, token, owner, repo });
     const provoker = createProvoker({
         call,

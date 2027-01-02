@@ -1,7 +1,7 @@
 /**
  * A failed GitHub call as the answer a capability gets: one `ResolverAnswer`
  * failure per class the client reports, and the same for a GraphQL body that
- * carried errors. No read lives here; the reads are `resolvers.ts` and `links.ts`.
+ * carried errors. No read lives here; the reads are `resolvers/index.ts` and `links.ts`.
  */
 
 import type { Lane, ResolverAnswer } from "@hiero-hackers/automation-core";

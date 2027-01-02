@@ -6,9 +6,12 @@
 
 import {
     decodeKept,
+    each,
     ENTITY_KINDS,
     FACT_GROUPS,
+    itemOf,
     keptOn,
+    recordOf,
     UNREAD,
     type FactGroup,
     type FactKind,
@@ -78,38 +81,9 @@ export function encodeSnapshot(facts: SnapshotFacts): string {
     return JSON.stringify(facts);
 }
 
-function recordOf(value: unknown): Record<string, unknown> | null {
-    // Stryker disable next-line ConditionalExpression,LogicalOperator: only an object carries a name read here, so anything else misses either way; the arms are for readers.
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : null;
-}
-
 /** A group's value, or the sentinel; `null` is a shape this file did not write. */
 function groupOf<T>(value: unknown, read: (value: unknown) => T | null): T | Unread | null {
     return value === UNREAD ? UNREAD : read(value);
-}
-
-function itemOf(value: unknown): ItemRef | null {
-    const ref = recordOf(value);
-    const kind = ENTITY_KINDS.find((named) => named === ref?.["kind"]);
-    const number = ref?.["number"];
-    if (kind === undefined) return null;
-    // Stryker disable next-line ConditionalExpression: isSafeInteger answers false for any non-number; the typeof arm is for readers.
-    if (typeof number !== "number" || !Number.isSafeInteger(number)) return null;
-    return { kind, number };
-}
-
-/** Every entry of an array read by one reader, or `null` if any entry is not that shape. */
-function each<T>(value: unknown, read: (entry: unknown) => T | null): readonly T[] | null {
-    if (!Array.isArray(value)) return null;
-    const entries: T[] = [];
-    for (const entry of value) {
-        const one = read(entry);
-        if (one === null) return null;
-        entries.push(one);
-    }
-    return entries;
 }
 
 const groupNameOf = (value: unknown): FactGroup | null =>

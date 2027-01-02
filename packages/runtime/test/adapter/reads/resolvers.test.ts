@@ -1,7 +1,7 @@
 import type { PermissionGrant, ResolverSource } from "@hiero-hackers/automation-core";
 import { describe, expect, it } from "vitest";
 import { NO_CONFIG } from "@hiero-hackers/automation-core";
-import { createResolverSource } from "../../../src/adapter/reads/resolvers.ts";
+import { createResolverSource } from "../../../src/adapter/reads/resolvers/index.ts";
 import { failure, httpHarness, installationToken, success, type ResponseStep } from "../harness.ts";
 
 const REPOSITORY = { owner: "Hiero-Hackers", repo: "SDK-Automations" } as const;

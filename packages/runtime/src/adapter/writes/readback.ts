@@ -31,7 +31,7 @@ import {
     readPullRequestActivity,
     readWorkingBy,
 } from "../reads/facts.ts";
-import { readAssigneesOf } from "../reads/resolvers.ts";
+import { readAssigneesOf } from "../reads/resolvers/index.ts";
 import { field, jsonArrayOf, jsonRecordOf } from "../client/untrusted.ts";
 
 // ─── The chosen bounds ───────────────────────────────────────────────
@@ -350,11 +350,9 @@ export function createReadBack({
                 ? readPullRequestActivity(reads, item.number, working)
                 : readWorkingBy(reads, item.number, working, login),
         // The resolvers' reader, not a second one: assignees arrive whole on the item (6.9).
-
         assignees: (item) => readAssigneesOf(reads, item.number),
         commentPresence: (item, matches) => presenceOf(() => comments(item), matches),
         // GitHub keeps a label's own spelling when one is added under another case (D55).
-
         labelPresence: (item, label) =>
             presenceOf(
                 () => labels(item),

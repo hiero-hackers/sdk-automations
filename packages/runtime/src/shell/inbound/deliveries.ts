@@ -181,7 +181,6 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
                     result: {
                         ok: false,
                         // documentUnparseable, not a new code: the catalogue only admits codes a DOCUMENT can reach (D76).
-
                         errors: [
                             {
                                 code: "documentUnparseable",
@@ -193,7 +192,6 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
                 };
             }
             // Transient: the throw fails this run, and the next event reads the file again.
-
             throw new Error(`configuration unavailable: ${loaded.detail}`);
         }
         const { document } = loaded;
@@ -202,7 +200,6 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
             result: parseConfigDocument(document.text, {
                 revision: document.revision,
                 // Full declarations, not names: the parser reads each settings block against its own spec.
-
                 knownCapabilities: capabilities.map((c) => c.declaration),
             }),
         };
@@ -241,12 +238,10 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
         const config = await loadConfig();
         // One instant is the record's `decidedAt` AND the rows' `at`, so the ledger
         // never disagrees with the record it holds.
-
         const identity = identityFor(delivery, config.revision, clock());
 
         if (!config.result.ok) {
             // Fail closed and COMPLETE: the fixed file arrives as its own future delivery.
-
             return { kind: "configRejected", ...identity, errors: config.result.errors };
         }
         const parsed = config.result.config;
@@ -299,7 +294,6 @@ export function createDeliveries(options: DeliveriesOptions): Deliveries {
             try {
                 const record = await recordFor(delivery);
                 // A record decided around a refused read is not this delivery's answer (D192).
-
                 const refusal = refusedSince(turnedAway);
                 if (refusal !== null) {
                     const spent = new Error(

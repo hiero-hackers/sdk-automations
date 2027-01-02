@@ -1,7 +1,7 @@
 /**
  * A pull request's test merge and one file on each side of it, in a single GraphQL
  * read (protocol 6.19). The merge's first parent is the base it was made on, so the
- * two copies differ by the pull request alone. The arm that asks is `resolvers.ts`.
+ * two copies differ by the pull request alone. The arm that asks is `resolvers/index.ts`.
  */
 
 import type { ResolverAnswer } from "@hiero-hackers/automation-core";

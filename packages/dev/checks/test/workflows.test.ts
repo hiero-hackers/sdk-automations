@@ -537,6 +537,13 @@ describe("the release workflow keeps every published bundle", () => {
         expect(script).not.toContain("DELETE");
     });
 
+    /** A version tag left on source has no bundle, and no pin's version comment matches it. */
+    it("moves the version tag to the bundle commit", () => {
+        expect(script).toContain(
+            'git/refs/tags/${GITHUB_REF_NAME}" -f sha="${HEAD}" -F force=true',
+        );
+    });
+
     /** A tag on unreviewed code would reach every consumer of the major tag. */
     it("refuses a tag the default branch does not hold, before any other step", () => {
         const [first] = steps(text);
