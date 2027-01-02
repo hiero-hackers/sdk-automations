@@ -880,8 +880,8 @@ describe("noticesOn", () => {
     const ask = { item: ITEM, capability: "assignment" };
 
     it("answers each claimant the marker proves", async () => {
-        const alice = `${marker("alice")}\nHi @alice, only an issue marked ready can be claimed here.`;
-        const bob = `${marker("bob")}\nHi @bob, only an issue marked ready can be claimed here.`;
+        const alice = `${marker("alice")}\n\nHi @alice, only an issue marked ready can be claimed here.`;
+        const bob = `${marker("bob")}\n\nHi @bob, only an issue marked ready can be claimed here.`;
 
         expect(await resolveNotices([comment(alice), comment(bob)])).toEqual({
             ok: true,
@@ -893,23 +893,32 @@ describe("noticesOn", () => {
     });
 
     it.each([
-        ["another author's copy", comment(`${marker("alice")}\nHi @alice`, false)],
-        ["a login the marker does not publish", comment(`${marker("alice")}\nHi @mallory`)],
-        ["another capability's notice", comment(`${marker("alice", "prDashboard")}\nHi @alice`)],
+        ["another author's copy", comment(`${marker("alice")}\n\nHi @alice`, false)],
+        ["a login the marker does not publish", comment(`${marker("alice")}\n\nHi @mallory`)],
+        ["another capability's notice", comment(`${marker("alice", "prDashboard")}\n\nHi @alice`)],
         ["a comment with no marker", comment("Hi @alice")],
-        ["a notice that names nobody", comment(`${marker("alice")}\nHi`)],
-        ["a mention outside the greeting", comment(`${marker("alice")}\nPlease contact @alice`)],
+        ["a notice that names nobody", comment(`${marker("alice")}\n\nHi`)],
+        ["a mention outside the greeting", comment(`${marker("alice")}\n\nPlease contact @alice`)],
         [
             "an unrelated managed notice",
-            comment(`${marker("alice")}\nHi @alice, your assignment was denied.`),
+            comment(`${marker("alice")}\n\nHi @alice, your assignment was denied.`),
         ],
     ])("leaves out %s", async (_, entry) => {
         expect(await resolveNotices([entry])).toEqual({ ok: true, value: [] });
     });
 
+    it("answers a claimant refused while the issue awaited triage", async () => {
+        const refused = `${marker("alice")}\n\nHi @alice, this issue cannot be claimed while it is marked \`awaitingTriage\`.`;
+
+        expect(await resolveNotices([comment(refused)])).toEqual({
+            ok: true,
+            value: [{ login: "alice", body: refused }],
+        });
+    });
+
     it("returns each claimant only once", async () => {
-        const first = `${marker("alice")}\nHi @alice, only an issue marked ready can be claimed here.`;
-        const second = `${marker("alice")}\nHi @alice, this issue is at the starter tier.`;
+        const first = `${marker("alice")}\n\nHi @alice, only an issue marked ready can be claimed here.`;
+        const second = `${marker("alice")}\n\nHi @alice, this issue is at the starter tier.`;
 
         expect(await resolveNotices([comment(first), comment(second)])).toEqual({
             ok: true,

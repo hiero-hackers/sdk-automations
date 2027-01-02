@@ -100,7 +100,10 @@ export const CONFIRMED_RESOLVER_READS = [
     "contributionCounts",
 ] as const satisfies readonly ResolverName[];
 
-function isConfirmedRead(query: ResolverName): boolean {
+/** One of `CONFIRMED_RESOLVER_READS` — a name the dispatch below must answer. */
+type ConfirmedRead = (typeof CONFIRMED_RESOLVER_READS)[number];
+
+function isConfirmedRead(query: ResolverName): query is ConfirmedRead {
     return (CONFIRMED_RESOLVER_READS as readonly ResolverName[]).includes(query);
 }
 
@@ -289,10 +292,10 @@ async function assigneesOf(
 
 /** GitHub login syntax, anchored to the greeting rather than any mention in the body. */
 const REFUSAL_GREETING =
-    /^<!-- hiero-automation:\{[^\r\n]*\} -->\r?\nHi @([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?), (?:only an issue marked\b|this issue is at the\b)/;
+    /^<!-- hiero-automation:\{[^\r\n]*\} -->\r?\n\r?\nHi @([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?), (?:only an issue marked\b|this issue is at the\b|this issue cannot be claimed\b)/;
 
 /**
- * The `noticesOn` arm. The marker publishes only a digest, so recover the topic from
+ * Implemented but not dispatched until the lab probe has a result for it. The marker publishes only a digest, so recover the topic from
  * the exact refusal greeting and retain it only when the reconstructed identity matches.
  */
 export async function readNoticesOn(
@@ -720,8 +723,6 @@ export function createResolverSource(options: ResolverSourceOptions): ResolverSo
                 return reviewActivity(options, input);
             case "contributionCounts":
                 return contributionCounts(options, input);
-            case "noticesOn":
-                return readNoticesOn(options, input);
         }
     };
     // The one erasure: the switch above is what makes the per-name pairing true.
